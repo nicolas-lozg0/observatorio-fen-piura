@@ -85,7 +85,11 @@ python3 scripts/test_pagina.py
 
 ## Precios de alimentos del SISAP (a mano, cada semana)
 
-El SISAP del Midagri no tiene descarga automática, así que la tabla se exporta a mano. Unos 3 minutos:
+El SISAP del Midagri no tiene descarga automática documentada, así que la tabla se exporta a mano. En la revisión del 30/11/2026 no se encontró una API pública ni un conjunto en datosabiertos.gob.pe con los precios por ciudad. El portal SIEA del Midagri (siea.midagri.gob.pe/portal/precios) cubre solo Lima. La tabla del SISAP se arma con llamadas internas de la página, que no están documentadas, y por regla del proyecto no se usan.
+
+**Cada cuánto:** una vez por semana, de preferencia el lunes, porque el SISAP de Piura registra 2 o 3 fechas por semana. La página avisa «Dato no actualizado» a los 14 días. Para el gráfico mensual basta con que cada mes tenga al menos 2 fechas, pero la infografía de la quincena necesita los datos de la semana.
+
+Son unos 3 minutos:
 
 1. Entra a http://sistemas.midagri.gob.pe/sisap/portal2/ciudades/ y elige la región **Piura**.
 2. Pestaña **Intervalo de tiempo**: «Desde» el 1 de enero del año en curso, «Hasta» hoy.
@@ -100,7 +104,20 @@ El script suma los precios nuevos al historial `data/sisap_piura.json`, que sí 
 
 - **Si una consulta larga vuelve vacía:** pasó con todo 2023. El script se detiene con un aviso; exporta por trimestres.
 - **Si el SISAP cambia el nombre de un producto:** ese alimento queda «sin dato». Hay que actualizar la lista `PRODUCTOS`
-  en `scripts/precios_sisap.py`.
+  en `scripts/precios_sisap.py`, y su artículo en `ARTICULO` (el script se detiene si falta).
+- **Si el SISAP cambia la unidad de un producto** (por ejemplo, la caja de aceite pasó de «10.8» a «12 kg./lt.» en enero de
+  2026 con el mismo precio): el precio por kg salta sin razón. Se corrige en `EQUIVALENCIA` (`scripts/precios_sisap.py`). Para
+  revisarlo, busca en el .xls el atributo `rel` del producto: trae la unidad y su equivalencia.
+- **Precios atípicos:** el script quita solo los que son más de 3 veces mayores o menores que la mediana de ±15 días.
+
+### Comparar con Lima (cuando haga falta, no cada semana)
+
+Para contrastar un producto de Piura con Lima (por ejemplo, el plátano seda congo, pendiente desde el 30/11/2026):
+
+1. En la misma página del SISAP, elige la región **Lima** y el mercado **Gran Mercado Mayorista de Lima**.
+2. «Desde» el 1 de diciembre de 2023, «Hasta» hoy. Si la consulta vuelve vacía, exporta por años.
+3. Marca solo el producto (por ejemplo, «Platano seda») y **May. Precio Promedio**. Luego **Consultar → Herramientas → Exportar a Excel**.
+4. Guárdalo **fuera** de `data/raw/sisap/` (por ejemplo, `data/raw/sisap_lima/`), porque el script lee todo lo que hay en esa carpeta como si fuera Piura.
 
 ## Comunicado del ENFEN (a mano, cada 15 días aproximadamente)
 
