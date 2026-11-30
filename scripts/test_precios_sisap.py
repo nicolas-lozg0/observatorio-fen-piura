@@ -67,8 +67,15 @@ x = c["minorista"]
 assert 30 < x["cobertura"] < 40 and abs(c["fuera_del_hogar"] - 31.3) < 0.1
 for a, r in x["anios"].items():  # (b) = cubierta × cobertura + resto con el IPC (alimentos dentro del hogar, restaurantes fuera)
     cob, f = x["cobertura"] / 100, c["fuera_del_hogar"] / 100
-    assert abs(r["b"] - (cob * r["cubierta"] + (1 - cob - f) * r["ipc"]["alimentos"] + f * r["ipc"]["restaurantes"])) < 0.02, a
-assert x["anios"]["2026"]["ipc"] == {"alimentos": 5.86, "restaurantes": 3.83}, "IPC nacional ene.-oct. 2026 (INEI, Cuadro 1)"
+    assert abs(r["b_actual"] - (cob * r["cubierta"] + (1 - cob - f) * r["ipc"]["alimentos"] + f * r["ipc"]["restaurantes"])) < 0.02, a
+    # (i): solo cambia el aporte del azúcar (peso × (IPC de azúcar − SISAP)); (b) es la variante elegida
+    w = next(q["peso"] for q in c["correspondencia"] if q["sisap"] == "Azúcar rubia") / 100
+    assert abs(r["b_azucar_ipc"] - r["b_actual"] - w * (r["ipc"]["azucar"] - r["productos"]["Azúcar rubia"])) < 0.02, a
+    assert r["b"] == r[c["variante"]] and r["b_sin_azucar"] is not None, a
+assert x["anios"]["2026"]["ipc"] == {"alimentos": 5.86, "restaurantes": 3.83, "azucar": 19.73}, "IPC nacional ene.-oct. 2026 (INEI, Cuadro 1)"
+# ajustes finales (30/11/2026): con el azúcar del SISAP la canasta queda debajo de lo habitual y con el IPC, encima: la tarjeta usa (i)
+assert c["variante"] == "b_azucar_ipc" and x["anios"]["2026"]["b"] - x["habitual"]["b"] > 0.1
+assert [q["nombre"] for q in json.loads((DATOS / "precios_mensual.json").read_text(encoding="utf-8"))["productos"] if q["revision"]] == ["Palta", "Plátano seda congo"]
 m = json.loads((DATOS / "precios_mensual.json").read_text(encoding="utf-8"))
 pm = {q["nombre"]: q for q in m["productos"]}
 z = pm["Zanahoria"]["anios"]["2026"]

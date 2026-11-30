@@ -469,7 +469,8 @@
   .prod-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e4); }
   @media (min-width: 900px) { .prod-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; } }
   .filtros-prod { max-width: 360px; margin: 0; }
-  .prod-lista ol { list-style: none; margin: 0; padding: 0; max-height: 640px; overflow-y: auto; }
+  .prod-lista ol { list-style: none; margin: 0; padding: 0; }  /* sin alto máximo: se ven todos los productos (30/11/2026) */
+  .prod-lista small.en-revision { font-weight: 400; color: var(--texto-2); }
   .prod-lista button { display: flex; justify-content: space-between; gap: var(--e2); width: 100%; min-height: 36px; padding: var(--e1) var(--e2);
     border: 0; border-bottom: 1px solid var(--linea); background: none; font: inherit; font-size: var(--t-sm); color: var(--texto); text-align: left; cursor: pointer; }
   .prod-lista button:hover, .prod-lista button:focus-visible { background: var(--acento-suave); }
@@ -3864,24 +3865,35 @@ function canastaEstimada() {
   const c = D.canasta, x = c?.minorista, a = String(D.mensual?.anios?.at(-1) ?? 2026);
   if (!x?.anios?.[a] || x.anios[a].b == null) return null;
   const v = x.anios[a].b, h = x.habitual.b, soles = c.canasta_soles * v / 100;
-  return { v, h, soles, familia: 4 * soles, a, mes: MES_LARGO(c.mes_fin), cob: x.cobertura, x, c };
+  // ajustes finales (30/11/2026): si cambia el mensaje, el azúcar se mueve con el IPC nacional de azúcar y no con el SISAP de Piura
+  const azIPC = c.variante === "b_azucar_ipc", cub = azIPC ? x.anios[a].cubierta_sin_azucar : x.anios[a].cubierta;
+  return { v, h, soles, familia: 4 * soles, a, mes: MES_LARGO(c.mes_fin), cob: x.cobertura, x, c, azIPC, cub };
 }
 // Ronda de cierre (30/11/2026): la parte del SISAP baja en promedio (azúcar, arroz, pollo) mientras algunos productos suben mucho más que lo
 // habitual. El titular dice las dos cosas. «Mucho más»: 10 puntos o más sobre lo habitual y al menos 10 % de subida en el año.
 const de = p => `de ${p.articulo}`.replace(/^de el /, "del ");
 function fraseMercado(e) {
-  const cub = e.x.anios[e.a].cubierta, baja = cub <= -0.05;
-  const altos = productosConDatos().filter(p => p.acumulada >= 10 && p.anios[e.a].indice.findLast(v => v != null) >= 110)
+  const cub = e.cub, baja = cub <= -0.05;
+  const altos = productosConDatos().filter(p => !p.revision && p.acumulada >= 10 && p.anios[e.a].indice.findLast(v => v != null) >= 110)
     .sort((a, b) => b.acumulada - a.acumulada).slice(0, 3).map(p => p.articulo);
   const prom = `Los alimentos de los mercados de Piura ${baja ? "bajaron" : "subieron"} en promedio (${signo(cub)})`;
   return altos.length ? `${prom}, ${baja ? "pero" : "y"} algunos subieron mucho más que lo habitual: ${yLista(altos)}` : prom;
 }
 // los tres productos que más empujan la parte cubierta hacia abajo (o hacia arriba): peso × variación
 function empujan(e) {
-  const r = e.x.anios[e.a], peso = Object.fromEntries(e.c.correspondencia.map(x => [x.sisap, x.peso])), baja = r.cubierta < 0;
+  const r = e.x.anios[e.a], peso = Object.fromEntries(e.c.correspondencia.map(x => [x.sisap, x.peso])), baja = e.cub < 0;
   const art = Object.fromEntries((D.mensual?.productos || []).map(p => [p.nombre, p.articulo]));
-  return Object.entries(r.productos).filter(([, v]) => baja ? v < 0 : v > 0).sort((a, b) => (baja ? 1 : -1) * (peso[a[0]] * a[1] - peso[b[0]] * b[1]))
+  return Object.entries(r.productos).filter(([n, v]) => !(e.azIPC && n === "Azúcar rubia") && (baja ? v < 0 : v > 0)).sort((a, b) => (baja ? 1 : -1) * (peso[a[0]] * a[1] - peso[b[0]] * b[1]))
     .slice(0, 3).map(([n, v]) => `${art[n] ?? n.toLowerCase()} (${puntos(v)} %)`);  // sin decimales: la coma decimal confunde a yLista
+}
+// El azúcar del SISAP de Piura va en sentido contrario al IPC nacional de azúcar: qué se usó y cuánto cambia la cifra
+function notaAzucar(e) {
+  const r = e.x.anios[e.a], h = e.x.habitual, sis = signo(r.productos["Azúcar rubia"]), ipc = signo(r.ipc?.azucar);
+  const otras = `con el azúcar del SISAP, ${signo(r.b_actual)} (lo habitual, ${signo(h.b_actual)}); sin azúcar, ${signo(r.b_sin_azucar)} (lo habitual, ${signo(h.b_sin_azucar)})`;
+  return e.azIPC ? `El azúcar se estima con el IPC nacional de azúcar (${ipc}) y no con el SISAP de Piura (${sis}), porque van en sentido contrario y con el dato del SISAP
+      la canasta quedaría por debajo de lo habitual: ${otras}. El promedio de los mercados no incluye el azúcar.`
+    : `El azúcar del SISAP de Piura (${sis}) va en sentido contrario al IPC nacional de azúcar (${ipc}); con el IPC la canasta daría ${signo(r.b_azucar_ipc)}
+      (lo habitual, ${signo(h.b_azucar_ipc)}) y sin azúcar, ${signo(r.b_sin_azucar)} (lo habitual, ${signo(h.b_sin_azucar)}).`;
 }
 function panelCanastaEstimada() {
   const e = canastaEstimada();
@@ -3892,8 +3904,8 @@ function panelCanastaEstimada() {
     titulo: fraseMercado(e),
     cifra: signo(e.v), ud: `canasta básica de alimentos estimada, de enero a ${e.mes} de ${e.a}; lo habitual en esas fechas: ${signo(e.h)}
       (promedio de ${D.mensual.habitual.join(" y ")}) · ${soles}`,
-    extra: `<p class="nota">${empujan(e).length ? `${e.x.anios[e.a].cubierta < 0 ? "Bajan" : "Suben"} sobre todo ${yLista(empujan(e))}; los productos que suben más que lo habitual
-      se ven en el gráfico de abajo. ` : ""}<strong>Estimación del Observatorio, no es una cifra oficial del INEI.</strong> Los precios de los mercados de Piura
+    extra: `<p class="nota">${empujan(e).length ? `${e.cub < 0 ? "Bajan" : "Suben"} sobre todo ${yLista(empujan(e))}; los productos que suben más que lo habitual
+      se ven en el gráfico de abajo. ` : ""}${notaAzucar(e)} <strong>Estimación del Observatorio, no es una cifra oficial del INEI.</strong> Los precios de los mercados de Piura
       (SISAP) cubren el ${num(e.cob, 1)} % del valor de la canasta; el resto se estima con el IPC nacional de alimentos y de restaurantes.
       <a href="#como-canasta" class="ir-como">Cómo se calcula</a>.</p>`,
     pie: `Midagri (SISAP), mercados minoristas de Piura; INEI (canasta de Costa urbana e IPC nacional, ${mesTxt(e.c.ipc_hasta)})` });
@@ -3941,15 +3953,19 @@ function panelProducto() {
     pie: `Fuente: Midagri, SISAP, mercados mayoristas de Piura, datos al ${fecha(M.fecha_corte)}; Osinergmin (diésel); ENFEN.
       <a href="#como-precios" class="ir-como">Cómo se calcula</a>` });
 }
+// Serie en revisión: un salto del precio mayorista de más de 30 % entre dos fechas que el minorista no acompaña (ajustes finales, 30/11/2026)
+const textoRevision = p => `Serie en revisión: el ${fecha(p.revision.fecha)} el precio mayorista pasó de S/ ${num(p.revision.antes, 2)} a S/ ${num(p.revision.despues, 2)} por kg
+  (${signo(p.revision.salto)}) y el minorista no lo acompañó (${signo(p.revision.minorista)} en 30 días)`;
 function activarProducto() {
   const M = D.mensual, sel = $("f-prod");
   if (!sel || !M) return;
   const conDatos = productosConDatos().sort((a, b) => b.acumulada - a.acumulada);
-  prodSel ||= conDatos[0]?.nombre;  // por defecto, el que más se separó hacia arriba
+  prodSel ||= (conDatos.find(p => !p.revision) || conDatos[0])?.nombre;  // por defecto, el que más se separó hacia arriba sin serie en revisión
   sel.innerHTML = conDatos.map(p => `<option>${esc(p.nombre)}</option>`).join("");
   sel.value = prodSel;
   sel.onchange = () => { prodSel = sel.value; pintarProducto(); };
-  $("prod-lista").innerHTML = conDatos.map(p => `<li><button type="button" data-p="${esc(p.nombre)}"><span>${esc(p.nombre)}</span><b class="${
+  $("prod-lista").innerHTML = conDatos.map(p => `<li><button type="button" data-p="${esc(p.nombre)}"${p.revision ? ` title="${esc(textoRevision(p))}"` : ""}><span>${esc(p.nombre)}${
+    p.revision ? ' <small class="en-revision">(en revisión)</small>' : ""}</span><b class="${
     p.acumulada > 0.5 ? "sube" : p.acumulada < -0.5 ? "baja" : ""}">${puntos(p.acumulada)}</b></button></li>`).join("");
   $("prod-lista").onclick = ev => { const b = ev.target.closest("[data-p]"); if (b) { prodSel = sel.value = b.dataset.p; pintarProducto(); } };
   const sin = M.productos.filter(p => p.acumulada == null).map(p => p.nombre.toLowerCase());
@@ -4054,7 +4070,7 @@ function pintarProducto() {
     graficoIndice($("g-diesel"), ds, { n, marcas, alto: 170, etiqueta: "Variación acumulada del precio del diésel en Piura desde diciembre, en %" });
     $("diesel-ley").innerHTML = `<span style="--c:var(--marino)">${act}</span><span style="--c:var(--texto-3)">Lo habitual</span>${M.habitual.map(leyendaAnio).join("")}`;
   }
-  $("prod-nota").innerHTML = `Variación acumulada: 0 % = precio promedio de diciembre del año anterior; +50 % = 50 % más caro que en diciembre. Lo habitual: promedio de ${M.habitual.join(" y ")}
+  $("prod-nota").innerHTML = `${p.revision ? `<strong>${esc(textoRevision(p))}.</strong> ` : ""}Variación acumulada: 0 % = precio promedio de diciembre del año anterior; +50 % = 50 % más caro que en diciembre. Lo habitual: promedio de ${M.habitual.join(" y ")}
     (se excluyen 2022, por el alza de los fertilizantes, y 2023, por El Niño costero). Noviembre de ${act}, hasta el ${M.dia_fin}, se compara con los mismos días
     de los otros años. Diésel: precio promedio del diésel B5 S-50 en los grifos de Piura (Osinergmin), hasta ${MES_LARGO(+d.fecha_corte.slice(5))}.
     Marcas: inicio de la alerta de El Niño costero (ENFEN, 13/02/${act}) y primer mes en que el diésel supera en 5 % su precio de diciembre (${MES_LARGO(d.sube_desde)}).`;
@@ -4089,6 +4105,12 @@ function notasPrecios() {
       (${signo(e.x.anios[e.a].a)}); (b) los alimentos dentro del hogar se movieron como el IPC nacional de alimentos y las comidas fuera del hogar
       (${num(c.fuera_del_hogar, 1)} % de la canasta) como el de restaurantes y hoteles (INEI, Cuadro 1 del informe técnico de precios; no hay IPC de alimentos de
       Piura legible por programa). La cifra principal es (b): ${signo(e.v)}.</li>
+    <li>Azúcar: el SISAP de Piura y el IPC nacional de azúcar («Azúcar y otras presentaciones», que incluye dulces; el INEI no publica el azúcar sola) van en
+      sentido contrario (${e.a}: ${signo(e.x.anios[e.a].productos["Azúcar rubia"])} frente a ${signo(e.x.anios[e.a].ipc?.azucar)}), y el SISAP no cambió de presentación, unidad
+      ni mercado. Se calculan tres variantes, cada una con su propio «lo habitual»: azúcar del SISAP, azúcar con el IPC (i) y sin azúcar, repartiendo su peso (ii).
+      La tarjeta usa (i) solo si cambia el mensaje (pasar de debajo a encima de lo habitual, o al revés, por más de 0,1 puntos); si no, la del SISAP.
+      Hoy usa ${e.azIPC ? "(i), con el azúcar del IPC: con el dato del SISAP la canasta quedaría por debajo de lo habitual y con el IPC, por encima. El promedio «de los mercados» del titular no incluye el azúcar" : "el azúcar del SISAP"}.
+      Las tres cifras están en la tabla del detalle.</li>
     <li>Hasta ${e.mes}: el último mes con IPC publicado (sale el día 1 del mes siguiente). Lo habitual: el mismo cálculo en ${D.mensual.habitual.join(" y ")}, promediado.</li>
     <li>En soles: ${signo(e.v)} × S/ ${num(c.canasta_soles)} (canasta de alimentos de Costa urbana ${D.pobreza?.lineas?.extrema?.anios?.at(-1) ?? 2025}, por persona al mes) =
       S/ ${num(e.soles, 1)} por persona y S/ ${num(e.familia, 1)} para una familia de 4.</li>
@@ -4102,7 +4124,10 @@ function notasPrecios() {
     <li>Variación acumulada: precio del mes ÷ precio de diciembre del año anterior − 1, en %. Lo habitual: promedio de las variaciones acumuladas de ${M.habitual.join(" y ")};
       se excluyen 2022 (alza de los fertilizantes) y 2023 (El Niño costero). La diferencia, en puntos porcentuales.</li>
     <li>«Se separa de lo habitual»: el primer mes desde el cual la diferencia acumulada supera ${M.umbral_separa} puntos (en valor absoluto, con el mismo signo)
-      y no vuelve a bajar de ese umbral hasta el último mes con dato. El producto por defecto es el de mayor diferencia acumulada hacia arriba.</li>
+      y no vuelve a bajar de ese umbral hasta el último mes con dato. El producto por defecto es el de mayor diferencia acumulada hacia arriba que no tenga la serie en revisión.</li>
+    <li>«Serie en revisión»: en ${M.anios.at(-1)}, el precio mayorista cambió más de 30 % entre dos fechas seguidas y el minorista no lo acompañó (no se movió al menos 10 %
+      en la misma dirección en los 30 días siguientes frente a los 30 anteriores). El producto sigue en la lista, pero no va por defecto ni en el titular de la canasta.
+      Hoy: ${yLista(M.productos.filter(p => p.revision).map(p => `${p.articulo} (${fecha(p.revision.fecha)})`)) || "ninguno"}.</li>
     <li>Barras «Cada mes…»: variación mensual de ${M.anios.at(-1)} menos el promedio de las variaciones del mismo mes en ${M.habitual.join(" y ")}.</li>
     <li>Marcas: alerta de El Niño costero, <a href="${esc(M.shocks.enfen.url)}" target="_blank" rel="noopener">${esc(M.shocks.enfen.fuente)}</a>. Diésel:
       ${esc(M.diesel.fuente)}, ${esc(M.diesel.producto)}; la marca va en el primer mes de ${M.anios.at(-1)} en que el precio supera en 5 % o más al de diciembre
@@ -4120,16 +4145,19 @@ function tablasCanasta() {
   const e = canastaEstimada(), t = $("tabla-canasta");
   if (!e || !t) return;
   const c = e.c, x = e.x, may = c.mayorista;
+  const VARS = [["b_actual", "(b) Resto con el IPC; azúcar del SISAP"], ["b_azucar_ipc", "(i) Azúcar con el IPC nacional"], ["b_sin_azucar", "(ii) Sin azúcar"]];
+  const celdas = r => VARS.map(([k]) => `<td class="n">${k === c.variante ? `<strong>${signo(r[k])}</strong>` : signo(r[k])}</td>`).join("");
   t.innerHTML = `<thead><tr><th>Producto del SISAP</th><th>Producto de la canasta (INEI)</th><th class="n">Peso en la canasta</th><th>Nota</th></tr></thead><tbody>${
     c.correspondencia.map(r => `<tr><td>${esc(r.sisap)}${x.cubiertos.includes(r.sisap) ? "" : ' <span class="nota">(sin precio en algún mes base)</span>'}</td><td>${r.canasta}. ${esc(r.nombre_canasta.toLowerCase())}</td>
       <td class="n">${num(r.peso, 2)} %</td><td class="nota">${r.nota ? esc(r.nota) : ""}</td></tr>`).join("")}</tbody>
     <caption class="nota">Cobertura: ${num(x.cobertura, 1)} % del valor de la canasta de Costa urbana (${x.cubiertos.length} productos con precio en diciembre y en ${e.mes} de los tres años).
       Sin producto en la canasta de Costa urbana: ${yLista(c.sin_canasta.map(n => n.toLowerCase()))}. Comidas fuera del hogar: ${num(c.fuera_del_hogar, 1)} % del valor.</caption>`;
   $("tabla-canasta-res").innerHTML = `<thead><tr><th>Diciembre anterior a ${e.mes}</th><th class="n">Parte cubierta (SISAP minorista)</th><th class="n">(a) Todo como la parte cubierta</th>
-    <th class="n">(b) Resto con el IPC nacional</th><th class="n">IPC nacional: alimentos / restaurantes</th><th class="n">(b) con precios mayoristas</th></tr></thead><tbody>${
-    Object.entries(x.anios).map(([a, r]) => `<tr><td>${a}</td><td class="n">${signo(r.cubierta)}</td><td class="n">${signo(r.a)}</td><td class="n"><strong>${signo(r.b)}</strong></td>
-      <td class="n">${r.ipc ? `${signo(r.ipc.alimentos)} / ${signo(r.ipc.restaurantes)}` : "—"}</td><td class="n">${signo(may.anios[a].b)}</td></tr>`).join("")}
-    <tr class="total"><td>Lo habitual (${D.mensual.habitual.join("-")})</td><td class="n">${signo(x.habitual.cubierta)}</td><td class="n">${signo(x.habitual.a)}</td><td class="n"><strong>${signo(x.habitual.b)}</strong></td><td></td><td class="n">${signo(may.habitual.b)}</td></tr></tbody>`;
+    ${VARS.map(([, t]) => `<th class="n">${t}</th>`).join("")}<th class="n">IPC nacional: alimentos / restaurantes / azúcar</th><th class="n">(b) con precios mayoristas</th></tr></thead><tbody>${
+    Object.entries(x.anios).map(([a, r]) => `<tr><td>${a}</td><td class="n">${signo(r.cubierta)}</td><td class="n">${signo(r.a)}</td>${celdas(r)}
+      <td class="n">${r.ipc ? `${signo(r.ipc.alimentos)} / ${signo(r.ipc.restaurantes)} / ${signo(r.ipc.azucar)}` : "—"}</td><td class="n">${signo(may.anios[a].b)}</td></tr>`).join("")}
+    <tr class="total"><td>Lo habitual (${D.mensual.habitual.join("-")})</td><td class="n">${signo(x.habitual.cubierta)}</td><td class="n">${signo(x.habitual.a)}</td>${celdas(x.habitual)}<td></td><td class="n">${signo(may.habitual.b)}</td></tr></tbody>
+    <caption class="nota">En negrita, la variante que usa la tarjeta. (b) con precios mayoristas: con el mismo tratamiento del azúcar.</caption>`;
 }
 
 // Canasta básica: líneas de pobreza del INEI en el dominio Costa urbana (el INEI no publica líneas por departamento)

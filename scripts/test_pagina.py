@@ -133,7 +133,11 @@ def main():
                     const tarjeta = [...document.querySelectorAll('#resumen-paneles .panel')].find(p => /^La canasta básica de alimentos/.test(p.querySelector('h3')?.textContent || ''));
                     out.resumen = tarjeta?.querySelector('.cifra')?.textContent.trim() === signo(e.v) && /estimación/.test(tarjeta.querySelector('h3').textContent);
                     // por defecto, el de mayor diferencia acumulada hacia arriba; la lista va de mayor a menor
-                    const con = M.productos.filter(p => p.acumulada != null), max = con.reduce((a, b) => b.acumulada > a.acumulada ? b : a);
+                    const con = M.productos.filter(p => p.acumulada != null), max = con.filter(p => !p.revision).reduce((a, b) => b.acumulada > a.acumulada ? b : a);
+                    // ajustes finales: las series en revisión no van por defecto, llevan aviso en la lista y la lista no tiene desplazamiento interno
+                    out.revision = M.productos.filter(p => p.revision).every(p => /^Serie en revisión/.test(document.querySelector(`#prod-lista [data-p="${p.nombre}"]`)?.title || ''))
+                      && getComputedStyle($('prod-lista')).overflowY === 'visible' && $('prod-lista').scrollHeight <= $('prod-lista').clientHeight + 1
+                      && (e.c.variante !== 'b_azucar_ipc' || /IPC nacional de azúcar/.test($('panel-canasta-est').textContent));
                     const lista = [...document.querySelectorAll('#prod-lista [data-p]')];
                     const difs = lista.map(b => con.find(p => p.nombre === b.dataset.p).acumulada);
                     out.defecto = $('f-prod').value === max.nombre && difs.every((d, j) => !j || difs[j - 1] >= d) && lista.length === con.length;

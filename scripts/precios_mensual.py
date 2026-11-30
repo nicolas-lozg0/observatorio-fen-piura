@@ -111,9 +111,33 @@ def separacion(dif):
     return desde
 
 
+# Serie en revisión (ajustes finales, 30/11/2026): un salto de más de SALTO entre dos fechas seguidas del precio mayorista que el
+# minorista no acompaña (no se mueve al menos ACOMPANA en la misma dirección en los 30 días siguientes frente a los 30 anteriores).
+# Se busca desde REVISA_DESDE (el año en curso). Desde 2023-12-01 también caen saltos de 2025 que inflan lo habitual (choclo,
+# vainita, limón, papa amarilla): ver docs/avance_cierre.md, «Ajustes finales».
+SALTO, ACOMPANA, REVISA_DESDE = 0.30, 0.10, f"{ANIOS[-1] - 1}-12-01"
+
+
+def salto_sin_explicar(may, mi, desde=REVISA_DESDE):
+    """Primer salto mayorista sin acompañar del minorista, como {fecha, antes, despues, minorista} (S/ por kg), o None."""
+    ks = [k for k in sorted(may) if k >= desde]
+    for a, b in zip(ks, ks[1:]):
+        r = may[b] / may[a] - 1
+        if abs(r) <= SALTO:
+            continue
+        d = date.fromisoformat(b)
+        antes = [v for k, v in mi.items() if 0 < (d - date.fromisoformat(k)).days <= 30]
+        despues = [v for k, v in mi.items() if 0 <= (date.fromisoformat(k) - d).days <= 30]
+        rm = (sum(despues) / len(despues)) / (sum(antes) / len(antes)) - 1 if antes and despues else None
+        if rm is None or rm * r <= 0 or abs(rm) < ACOMPANA:
+            return {"fecha": b, "antes": round(may[a], 2), "despues": round(may[b], 2), "salto": round(100 * r, 1),
+                    "minorista": round(100 * rm, 1) if rm is not None else None}
+    return None
+
+
 def productos_mensual(precios, ultimo):
     mes_fin, dia_fin = ultimo.month, ultimo.day
-    serie = series(precios, "mayorista")
+    serie, menor = series(precios, "mayorista"), series(precios, "minorista")
     out = []
     for nombre, sisap, _ in PRODUCTOS:
         t = tabla_mensual(serie[nombre], mes_fin, dia_fin)
@@ -124,7 +148,8 @@ def productos_mensual(precios, ultimo):
         dif_var = [round(v - h, 2) if v is not None and h is not None else None for v, h in zip(act["var"], hab_var)]
         ult = next((d for d in reversed(dif) if d is not None), None)
         out.append({"nombre": nombre, "articulo": ARTICULO[nombre], "sisap": sisap, "anios": t, "habitual": {"indice": hab, "var": hab_var},
-                    "diferencia": dif, "diferencia_var": dif_var, "acumulada": ult, "separa": separacion(dif)})
+                    "diferencia": dif, "diferencia_var": dif_var, "acumulada": ult, "separa": separacion(dif),
+                    "revision": salto_sin_explicar(serie[nombre], menor[nombre])})
     return out
 
 
@@ -146,7 +171,8 @@ def diesel():
 
 # ---------- IPC nacional de alimentos y de restaurantes (INEI, Cuadro 1), para la parte de la canasta que no cubre el SISAP ----------
 def ipc_acumulado(mes):
-    """Variación acumulada (diciembre anterior → mes) de «01.1. Alimentos» y «11. Restaurantes y hoteles» del IPC nacional,
+    """Variación acumulada (diciembre anterior → mes) de «01.1. Alimentos», «11. Restaurantes y hoteles» y «01.1.8. Azúcar y otras
+    presentaciones» del IPC nacional,
     del informe técnico de ese mes (Cuadro 1). La URL del PDF sale de docs/data/ipc_piura.json."""
     serie = json.loads((DATOS / "ipc_piura.json").read_text(encoding="utf-8"))["serie"]
     url = next((x["pdf"] for x in serie if x["mes"] == mes), None)
@@ -171,11 +197,12 @@ def ipc_acumulado(mes):
             if not en_cuadro:
                 continue
             for l in lineas(pagina):
-                for clave, patron in (("alimentos", r"01\.1\.? Alimentos"), ("restaurantes", r"11\.? Restaurantes y [Hh]oteles")):
+                for clave, patron in (("alimentos", r"01\.1\.? Alimentos"), ("restaurantes", r"11\.? Restaurantes y [Hh]oteles"),
+                                      ("azucar", r"01\.1\.8\.? Azúcar y otras presentaciones")):
                     m = re.fullmatch(rf"{patron} {num} {num} {num} {num}", l)
                     if m and clave not in res:
                         res[clave] = float(m.group(3).replace(",", "."))  # columna «Ene. - mes»
-    return res if len(res) == 2 else None
+    return res if len(res) == 3 else None
 
 
 def pesos_canasta():
@@ -205,6 +232,32 @@ def pesos_canasta():
                                    "unidad_gramos": "gramos por persona al día", "total_valor": round(total, 5), "productos": prod})
 
 
+# Ajustes finales (30/11/2026): el azúcar del SISAP de Piura va al revés que el IPC nacional de azúcar (2026: −20,9 % frente a
+# +19,7 %), así que la canasta se calcula también con el azúcar movido por el IPC (i) y sin azúcar, repartiendo su peso (ii).
+VARIANTES = ("b_actual", "b_azucar_ipc", "b_sin_azucar")
+AZUCAR = "Azúcar rubia"
+
+
+def variantes(var, peso, fuera, ipc):
+    """(b) con el azúcar del SISAP, con el azúcar del IPC nacional (i) y sin azúcar (ii); y la parte cubierta sin azúcar."""
+    if not ipc:
+        return {k: None for k in VARIANTES} | {"cubierta_sin_azucar": None}
+    w = {p: peso[CORRESPONDENCIA[p][0]] for p in var}
+    resto = 1 - sum(w.values()) - fuera  # dentro del hogar y sin precio del SISAP: IPC de alimentos
+
+    def b(v, quitar=0.0):
+        return (sum(w[p] * x for p, x in v.items()) + resto * ipc["alimentos"] + fuera * ipc["restaurantes"]) / (1 - quitar)
+    sin = {p: x for p, x in var.items() if p != AZUCAR}
+    return {"b_actual": b(var), "b_azucar_ipc": b({**var, AZUCAR: ipc["azucar"]}),
+            "b_sin_azucar": b(sin, w.get(AZUCAR, 0)),
+            "cubierta_sin_azucar": sum(w[p] * x for p, x in sin.items()) / sum(w[p] for p in sin)}
+
+
+def mensaje(v, h):
+    """Por encima, por debajo o igual que lo habitual (margen de 0,1 puntos)."""
+    return None if v is None or h is None else "encima" if v - h > 0.1 else "debajo" if v - h < -0.1 else "igual"
+
+
 def canasta(precios, mes_fin, mes_ipc):
     """Variación de la canasta de Costa urbana de diciembre anterior a `mes_fin`, en 2024, 2025 y 2026, con pesos fijos."""
     filas = json.loads((DATOS / "canasta_pesos.json").read_text(encoding="utf-8"))["productos"]
@@ -223,12 +276,21 @@ def canasta(precios, mes_fin, mes_ipc):
             var = {p: 100 * (mensual(serie[p], a, mes_fin) / mensual(serie[p], a - 1, 12) - 1) for p in cubiertos}
             cub = sum(peso[CORRESPONDENCIA[p][0]] * v for p, v in var.items()) / cob
             ipc = ipc_acumulado(f"{a}-{mes_fin:02d}") if mes_fin <= mes_ipc else None
-            b = (cob * cub + (1 - cob - fuera) * ipc["alimentos"] + fuera * ipc["restaurantes"]) if ipc else None
-            por_anio[str(a)] = {"cubierta": round(cub, 2), "a": round(cub, 2), "b": round(b, 2) if b is not None else None,
-                                "ipc": ipc, "productos": {p: round(v, 1) for p, v in var.items()}}
+            fila = {"cubierta": round(cub, 2), "a": round(cub, 2), "ipc": ipc, "productos": {p: round(v, 1) for p, v in var.items()}}
+            for k, v in variantes(var, peso, fuera, ipc).items():
+                fila[k] = round(v, 2) if v is not None else None
+            por_anio[str(a)] = fila
         resultados[tipo] = {"cubiertos": cubiertos, "cobertura": round(100 * cob, 1), "anios": por_anio,
-                            "habitual": {k: promedio([por_anio[str(a)][k] for a in HABITUAL]) for k in ("a", "b", "cubierta")}}
-    return {"fuente_pesos": FUENTE_PESOS, "mes_fin": mes_fin, "fuera_del_hogar": round(100 * fuera, 1),
+                            "habitual": {k: promedio([por_anio[str(a)][k] for a in HABITUAL]) for k in ("a", "cubierta", "cubierta_sin_azucar", *VARIANTES)}}
+    # La tarjeta usa (i) solo si cambia el mensaje (encima/debajo de lo habitual) frente a la actual; si no, la actual
+    m = resultados["minorista"]
+    a = str(ANIOS[-1])
+    usa = ("b_azucar_ipc" if mensaje(m["anios"][a]["b_azucar_ipc"], m["habitual"]["b_azucar_ipc"])
+           != mensaje(m["anios"][a]["b_actual"], m["habitual"]["b_actual"]) else "b_actual")
+    for r in resultados.values():
+        for fila in [*r["anios"].values(), r["habitual"]]:
+            fila["b"] = fila[usa]
+    return {"fuente_pesos": FUENTE_PESOS, "mes_fin": mes_fin, "fuera_del_hogar": round(100 * fuera, 1), "variante": usa,
             "canasta_soles": CANASTA_COSTA_URBANA_2025,
             "correspondencia": [{"sisap": p, "canasta": n, "nombre_canasta": next(f["nombre"] for f in filas if f["n"] == n),
                                  "peso": round(100 * peso[n], 2), "nota": nota} for p, (n, nota) in CORRESPONDENCIA.items()],
@@ -258,6 +320,12 @@ def main():
                                        "Alerta de El Niño Costero»",
                              "url": "https://www.senamhi.gob.pe/load/file/02204SENA-209.pdf"}}})
     guardar("canasta_estimada.json", {"fecha_corte": ultimo.isoformat(), "ipc_hasta": ipc, **canasta(precios, mes_canasta, mes_ipc)})
+
+
+# autocomprobación de la regla de saltos: +50 % mayorista con el minorista quieto es salto; si el minorista sube 15 %, no
+_may = {"2026-06-01": 1.6, "2026-06-15": 2.4}
+assert salto_sin_explicar(_may, {"2026-06-01": 4.0, "2026-06-20": 4.05}, "2026-01-01")["salto"] == 50.0
+assert salto_sin_explicar(_may, {"2026-06-01": 4.0, "2026-06-20": 4.6}, "2026-01-01") is None
 
 
 if __name__ == "__main__":

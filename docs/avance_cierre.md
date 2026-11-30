@@ -2,7 +2,7 @@
 
 ## Resumen en 5 líneas
 
-1. **Canasta:** la caída de la parte del SISAP (−4,8 %) es real, por el azúcar, el arroz y el pollo. Hubo un error de datos en el aceite mayorista (la caja pasó a figurar como de 12 litros), ya corregido en el script. La tarjeta sigue con la canasta completa, +1,6 %, y su titular ahora dice que el mercado bajó en promedio pero el plátano y la yuca subieron mucho más que lo habitual.
+1. **Canasta:** la caída de la parte del SISAP (−4,8 %) es real, por el azúcar, el arroz y el pollo. Hubo un error de datos en el aceite mayorista (la caja pasó a figurar como de 12 litros), ya corregido en el script. En los ajustes finales el azúcar pasó a estimarse con el IPC nacional, porque con el dato del SISAP la canasta cambiaba de mensaje: la tarjeta da **+3,1 %**, frente a +1,9 % habitual (ver «Ajustes finales»).
 2. **Contra el IPC:** la diferencia con el IPC nacional de alimentos es de tendencia, no de nivel (azúcar +19,7 % frente a −20,9 %), y no hay IPC mensual de alimentos de Piura. Los gráficos de producto y de diésel ahora van en % acumulado, con el artículo en el título y la comparación con 2024 y 2025.
 3. **Productos que faltan:** el pescado no se agrega (no hay fuente oficial con historial y descarga documentada), y azúcar, aceite y leche ya estaban. El SISAP no se puede automatizar: la guía manual está en `docs/actualizacion_local.md`.
 4. **Stata:** el binscatter usa solo comandos básicos, se corrió con Stata SE 18 y sus puntos coinciden con Python (diferencia < 0,001). El paquete para Germán (PDF de 21 gráficos, resumen de pobreza de 1 página e infografía) está en `privado/para_german/`.
@@ -225,3 +225,65 @@ Las de Precios toman la tarjeta de la canasta y el panel del producto; las del R
 ### Commits locales (sin push)
 
 Uno por parte: Precios (Parte 1), partes 1 y 2 (resúmenes y guía), Parte 3, Parte 4 y este cierre. El `.do` (`data/procesado/`) y todo `privado/` no se versionan, por `.gitignore`.
+
+## Ajustes finales (30/11/2026)
+
+### Decisiones acordadas antes de empezar
+
+1. **Serie en revisión:** el precio mayorista cambia más de 30 % entre dos fechas seguidas y el minorista no se mueve al menos 10 % en la misma dirección en los 30 días siguientes, frente a los 30 anteriores. Se busca desde diciembre del año anterior.
+2. **Titular:** las series en revisión no van en el titular de la canasta.
+3. **«Cambia el mensaje»:** la canasta pasa de estar debajo de lo habitual a encima, o al revés, por más de 0,1 puntos.
+4. **IPC del azúcar:** la clase «01.1.8 Azúcar y otras presentaciones» del IPC nacional, que incluye dulces (el INEI no publica el azúcar sola).
+5. **Mayorista:** la columna de precios mayoristas lleva el mismo tratamiento del azúcar.
+6. **Promedio del titular:** si se usa (i), el promedio «de los mercados» del titular va sin el azúcar, y la nota lo dice.
+7. **Lista de productos:** altura según el contenido, sin desplazamiento interno.
+
+### 1. Azúcar: tres variantes de la canasta (minorista, diciembre a octubre)
+
+| Variante | 2024 | 2025 | 2026 | Lo habitual (2024-2025) | 2026 frente a lo habitual |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Actual (azúcar del SISAP) | +2,3 % | +1,5 % | +1,6 % | +1,9 % | debajo (−0,3) |
+| **(i) Azúcar con el IPC nacional** | +3,0 % | +0,9 % | **+3,1 %** | +1,9 % | **encima (+1,2)** |
+| (ii) Sin azúcar, repartiendo su peso | +3,2 % | +1,4 % | +2,5 % | +2,3 % | encima (+0,2) |
+
+Con precios mayoristas, (b): actual +1,4 %, (i) +2,3 % y (ii) +1,7 %. Lo habitual: +3,0 %, +2,5 % y +2,9 %.
+
+- **Decisión:** (i) cambia el mensaje (la canasta pasa de debajo a encima de lo habitual), así que **la tarjeta usa (i)**. El Resumen también da +3,1 %. La parte de los mercados del titular, sin el azúcar, es **−2,9 %** (antes −4,8 %). «Cómo se calcula» explica por qué el azúcar usa el IPC y la tabla del detalle muestra las tres variantes, con la usada en negrita. La elección es automática (`variante` en `canasta_estimada.json`): si con datos nuevos (i) deja de cambiar el mensaje, la tarjeta vuelve a la actual y la nota muestra la sensibilidad.
+- **IPC nacional de azúcar, enero a octubre:** 2024 −2,65 %, 2025 −13,91 % y 2026 +19,73 %. El SISAP de Piura (minorista) da −21,0 %, +4,3 % y −20,9 %. **Van en sentido contrario en los tres años**, no solo en 2026, así que el problema parece de fondo (azúcar a granel en un mercado de Piura frente a la canasta nacional, más envasada) y no un error puntual.
+- **Presentación, unidad y mercado en 2026:** sin cambios. Mayorista: «Saco normal (50 kg)»; minorista: «Kilogramo»; un solo mercado, «Piura», desde 2022. La rubia y la blanca se mueven igual.
+
+### 2. Plátano seda congo y regla de «serie en revisión»
+
+- **Por qué no sirvió la regla mensual del ejemplo:** el salto del 15/06 queda a mitad de mes y los promedios mensuales solo suben +19 % y +25 %. Por eso la regla mira fechas seguidas.
+- **En 2026 marca 2 productos:**
+  - plátano seda congo: +42,2 % el 15/06 (S/ 1,61 → 2,29 por kg), minorista +1,2 %;
+  - palta: +30,4 % el 09/09, minorista +9,2 %.
+
+  No marca el camote: +54 % el 23/11, pero el minorista lo acompaña con +19 %.
+- **Producto por defecto:** el de mayor diferencia que no esté en revisión, hoy la **cebolla roja** (+28 puntos; en 2026 sube +9 % y va por encima de 2024 y de 2025).
+- **Aviso en la lista:** el plátano y la palta siguen en la lista con «(en revisión)» y un globo («Serie en revisión: el 15/06/2026 el precio mayorista pasó de…»). Al elegirlos, la misma frase va en negrita en la nota del gráfico.
+- **Titular de la canasta:** ahora nombra al plátano bellaco, la yuca y el aceite vegetal.
+- **En el código:** la regla es `salto_sin_explicar()` en `scripts/precios_mensual.py`, con autocomprobación, y queda explicada en «Cómo se calcula».
+
+### 3. Lista de productos y choclo
+
+- **Lista:** tenía `max-height: 640px` con desplazamiento interno. Ahora tiene la altura de su contenido y se ven los 21 productos con dato, hasta el limón (−102). `test_pagina.py` comprueba que no haya desplazamiento interno.
+- **Choclo (−46 puntos):** sin problemas de unidad (siempre «Ciento», 25 kg), variedad («Choclo (tipo cusco)», mercado Piura) ni atípicos. En 2026 el mayorista baja −24 % (de S/ 5,46 a 4,14 por kg), sobre todo en julio. Lo «habitual» sube +22 % por **2025**, cuando el choclo saltó +53 % el 10/03/2025 sin que el minorista lo acompañara (+6 %). En 2026 el choclo volvió al nivel de 2024 (unos S/ 4 por kg), y los −46 puntos vienen sobre todo de ese 2025 alto.
+- **Pendiente, decisión tuya:** si la regla de saltos se aplica desde diciembre de 2023 (los años que forman lo habitual), además de los dos de 2026 caen saltos sin acompañar en 2024 y 2025:
+  - choclo (03/2025);
+  - vainita (+76 %, 04/2025);
+  - limón (+38 %, 03/2025);
+  - papa amarilla (+38 %, 06/2025);
+  - palta (+40 %, 06/2024);
+  - camote (+36 %, 09/2024).
+
+  Son justo los productos con las diferencias negativas más grandes. Para aplicarla basta con cambiar `REVISA_DESDE` en `scripts/precios_mensual.py`. No la apliqué porque lo acordado fue 2026 y marcaría 8 de 21 productos.
+
+### 4. Pruebas y paquete
+
+- **Pruebas:**
+  - `test_precios_sisap.py`: «todo bien», con controles nuevos de las tres variantes, la variante elegida y las series en revisión;
+  - `test_censo_inei.py`: OK;
+  - `test_pagina.py`: OK, con un control nuevo de la lista sin desplazamiento, los avisos de revisión, el producto por defecto sin revisión y la nota del azúcar.
+- **Capturas** rehechas en `privado/capturas_cierre/`: Precios con la cebolla roja (por defecto) y el plátano (en revisión), y el Resumen, a 375 y 1280 px.
+- **No regeneré la infografía ni el paquete de `privado/para_german/`:** ninguna de sus cifras cambió (la infografía usa los precios de la quincena, y el binscatter y el resumen de pobreza no dependen de Precios).
