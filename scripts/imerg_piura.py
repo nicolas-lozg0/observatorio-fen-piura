@@ -17,6 +17,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -34,12 +35,21 @@ MINIMO = 44  # medias horas que deben llegar (de 48); con menos, no se guarda na
 UA = "observatorio-fen-piura/1.0"
 
 
-def leer(url, token=None):
+def leer(url, token=None, intentos=4):
+    """GET con hasta 4 intentos: desde GitHub, NASA corta 1 de cada 6 consultas (connection reset, 30/11/2026)."""
     pedido = urllib.request.Request(url, headers={"User-Agent": UA})
     if token:
         pedido.add_header("Authorization", f"Bearer {token}")
-    with urllib.request.urlopen(pedido, timeout=120) as r:
-        return r.read().decode("utf-8", "replace")
+    for i in range(1, intentos + 1):
+        try:
+            with urllib.request.urlopen(pedido, timeout=120) as r:
+                return r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError:
+            raise  # 401, 403, 404: reintentar no cambia nada (main los explica)
+        except OSError:
+            if i == intentos:
+                raise
+            time.sleep(5 * i)
 
 
 def rejilla(texto, nlon, nlat):
