@@ -9,7 +9,7 @@
 set -u
 
 cd "$(dirname "$0")/.." || exit 1
-ARCHIVOS="docs/data/infobras_piura.json docs/data/infobras_departamentos.json docs/data/camas_piura.json docs/data/camas_serie.json docs/data/ipress_piura.json docs/data/precios_sisap.json data/sisap_piura.json"
+ARCHIVOS="docs/data/infobras_piura.json docs/data/infobras_departamentos.json docs/data/camas_piura.json docs/data/camas_serie.json docs/data/ipress_piura.json docs/data/precios_sisap.json data/sisap_piura.json docs/data/lluvia_piura.json docs/data/rios_piura.json"
 PUSH=1
 [ "${1:-}" = "--sin-push" ] && PUSH=0
 
@@ -38,6 +38,10 @@ echo "== RENIPRESS, ubicación de los establecimientos (unos 20 MB)"
 python3 scripts/renipress.py || fallos="$fallos renipress.py"
 echo "== SISAP, precios de alimentos (lee los Excel exportados a mano en data/raw/sisap/)"
 python3 scripts/test_precios_sisap.py >/dev/null && python3 scripts/precios_sisap.py || fallos="$fallos precios_sisap.py"
+echo "== Senamhi, lluvia y nivel de los ríos (respaldo: desde GitHub agotan el tiempo de espera desde el 17/11/2026)"
+# los ríos solo traen las últimas 24 h: lo que no se lee en el día se pierde
+python3 scripts/lluvia_senamhi.py || fallos="$fallos lluvia_senamhi.py"
+python3 scripts/rios_senamhi.py || fallos="$fallos rios_senamhi.py"
 
 git add $ARCHIVOS
 if git diff --cached --quiet; then

@@ -44,10 +44,16 @@ def leer(url, token=None):
 
 def rejilla(texto, nlon, nlat):
     """Respuesta ASCII de OPeNDAP de precipitation[0][lon][lat] → lista por lon de listas por lat (None si falta)."""
+    # dos formas de la salida ASCII de OPeNDAP: «precipitation.precipitation» y luego «[0][i], …» (Grid de DAP2), o cada fila
+    # con el nombre delante, «precipitation[0][i], …» o «/Grid/precipitation[0][i], …» (Hyrax más nuevo; ajuste del 30/11/2026)
     bloque = texto.split("precipitation.precipitation", 1)[-1]
-    filas = {int(i): [float(v) for v in vals.split(",")] for i, vals in re.findall(r"^\[0\]\[(\d+)\], (.+)$", bloque, re.M)}
+    filas = {int(i): [float(v) for v in vals.split(",")]
+             for i, vals in re.findall(r"^(?:[\w/.]*precipitation)?\[0\]\[(\d+)\], (.+)$", bloque, re.M)}
     if len(filas) != nlon or any(len(v) != nlat for v in filas.values()):
-        raise ValueError(f"rejilla de {len(filas)} × {set(len(v) for v in filas.values())}, se esperaba {nlon} × {nlat}")
+        # el inicio de la respuesta (no trae el token) dice si es otro formato o un mensaje de error del servidor
+        inicio = " ".join(texto[:240].split())
+        raise ValueError(f"rejilla de {len(filas)} × {set(len(v) for v in filas.values())}, se esperaba {nlon} × {nlat}; "
+                         f"la respuesta empieza con: {inicio!r}")
     return [[None if x < 0 else x for x in filas[i]] for i in range(nlon)]
 
 

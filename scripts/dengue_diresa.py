@@ -19,6 +19,7 @@ import shutil
 import sys
 import tempfile
 from collections import defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 
 import pdfplumber
@@ -86,10 +87,31 @@ class Pdf:
 
 
 def corte(pdf):
-    """Semana y fecha de corte del encabezado: '(*) SE 42-2026 Actualizado al 27 de octubre'."""
-    m = re.search(r"SE (\d+)-(\d{4}) Actualizado al (\d+) de (\w+)", pdf.textos[1])
-    se, anio, dia, mes = m.groups()
-    return int(se), f"{anio}-{MESES.index(mes.lower()) + 1:02d}-{int(dia):02d}"
+    """Semana y fecha de corte del encabezado: '(*) SE 42-2026 Actualizado al 27 de octubre'. La sala de la SE 45-2026 trajo
+    'SE 45- 2026' sin 'Actualizado al' y bloqueó el workflow una semana (21-28/11/2026): se acepta el espacio, se busca la fecha
+    en todas las páginas y, si no está, se usa el sábado en que termina la semana epidemiológica (con un aviso)."""
+    m = next((m for t in pdf.textos for m in [re.search(r"SE (\d+)\s*-\s*(\d{4})", t)] if m), None)
+    if not m:
+        raise SystemExit("No se encontró la semana epidemiológica («SE nn-aaaa») en la sala: revisar el PDF")
+    se, anio = int(m.group(1)), int(m.group(2))
+    f = next((f for t in pdf.textos for f in [re.search(r"Actualizado al (\d+) de (\w+)", t)] if f), None)
+    if f and f.group(2).lower() in MESES:
+        return se, f"{anio}-{MESES.index(f.group(2).lower()) + 1:02d}-{int(f.group(1)):02d}"
+    fin = fin_semana(se, anio)
+    print(f"  Aviso: la sala no dice «Actualizado al»; se usa el fin de la SE {se} ({fin})")
+    return se, fin
+
+
+def fin_semana(se, anio):
+    """Sábado en que termina la semana epidemiológica `se` (la SE 1 termina el primer sábado con 4 o más días de enero)."""
+    d = date(anio, 1, 1)
+    sab = d + timedelta(days=(5 - d.weekday()) % 7)
+    if sab.day < 4:
+        sab += timedelta(days=7)
+    return (sab + timedelta(weeks=se - 1)).isoformat()
+
+
+assert fin_semana(1, 2026) == "2026-01-10" and fin_semana(45, 2026) == "2026-11-14" and fin_semana(1, 2025) == "2025-01-04"
 
 
 def provincias(pdf):
