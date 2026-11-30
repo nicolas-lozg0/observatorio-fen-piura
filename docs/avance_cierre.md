@@ -161,3 +161,19 @@ Se agregaron en la ronda del 24/11/2026 y esta vez solo se verificaron:
 | No sabe leer ni escribir | 0,0005 | iguales | mediana 0,96 (de 0,71 a 0,99) |
 
 - **Diferencia en los intervalos (documentada en el .do):** Stata ajusta los grados de libertad con todas las celdas y todos los tramos juntos, (N−1)/(N−K) × G/(G−1), y Python con G/(G−1) de las celdas de cada tramo. Por eso los intervalos de Stata son un 4 % más angostos en la mediana, y hasta un 29 % en los tramos con 2 celdas. En los tramos con 1 sola celda Stata daba un intervalo de ancho cero, que era falso. Ahora queda vacío, igual que en Python.
+
+## Parte 4. Paquete para Germán (`privado/para_german/`, fuera del repositorio público)
+
+- **`binscatter_lluvia.pdf`** (22 páginas): índice y una página por indicador. Cada página lleva:
+  - un título en lenguaje simple («¿Hay más viviendas sin desagüe por red pública donde más llovió?»);
+  - cómo leerlo en 2 líneas;
+  - el dato de 2017 en las manzanas de menos y de más lluvia;
+  - el gráfico;
+  - la nota (celda de unos 5,5 km, errores agrupados por celda, descriptivo y no causal).
+
+  Los 21 PNG van copiados en `binscatter/`.
+- **`factibilidad_pobreza_resumen.md` y `.pdf`** (1 página, comprobado en el PDF): las 5 líneas del veredicto, la tabla de poder predictivo (b, c, d), el sesgo por agregación y qué pedirle al INEI. Lleva el matiz pedido: la prueba de que las variables faltantes «no ayudan» se hizo con conglomerados de unos 6 hogares, con mucho ruido, así que es razonable pero no definitiva. Dos detalles:
+  - el veredicto original dice que el sesgo es de 3,9 puntos y la tabla, de −3,8; en el resumen va «unos 4 puntos» y −3,8 en el detalle;
+  - el resumen lo escribí a mano a partir de `privado/factibilidad_pobreza.md`, sin volver a correr el modelo.
+- **`infografia_precios_quincena.png`** (1920 × 2276 px): exportada con el botón «Descargar PNG» de la propia infografía, con datos al 23/11/2026.
+- **`README.md`** con la lista de archivos, y **`armar_paquete.py`**, que lo rehace todo en un solo paso.
