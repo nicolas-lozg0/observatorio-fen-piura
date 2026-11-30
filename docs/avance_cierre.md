@@ -139,3 +139,25 @@ Se agregaron en la ronda del 24/11/2026 y esta vez solo se verificaron:
 - No hay API pública ni conjunto en datosabiertos.gob.pe. El portal SIEA del Midagri solo cubre Lima, y el «Datero Agrario» es una aplicación sin descarga.
 - La tabla de «Precios en ciudades» se arma con llamadas internas no documentadas, y por regla del proyecto no se usan.
 - La guía de la exportación manual pasó de `scripts/actualizacion_local.md` a **`docs/actualizacion_local.md`** (sección «Precios de alimentos del SISAP»), y se actualizaron las 5 referencias. Se agregó cada cuánto hacerla (una vez por semana, de preferencia el lunes), qué hacer si el SISAP cambia una unidad y cómo exportar Lima sin mezclarla con Piura.
+
+## Parte 3. Binscatter en Stata sin paquetes
+
+- **`data/procesado/ejemplo_lluvia.do`:** el binscatter ahora usa solo comandos básicos, en el programa `binscat`:
+  1. 20 tramos de manzanas por lluvia de enero a abril.
+  2. `collapse (sum)` del numerador y del denominador por tramo.
+  3. % por tramo.
+  4. Intervalo del 95 % con `regress pct ibn.tramo [aw = den], vce(cluster id_celda) noconstant`.
+  5. `twoway (rcap) (scatter)` con 2017 y 1998 en el mismo gráfico.
+
+  Corre 3 indicadores de ejemplo (sin desagüe, piso de tierra, no sabe leer ni escribir) y trae comentada la lista de los 21. Las salidas van a `data/procesado/binscatter_stata/` (PNG y CSV). `binsreg` queda como alternativa comentada.
+- **Se corrió de verdad** con Stata SE 18 en modo batch (`stata-se -b do ejemplo_lluvia.do`, unos 20 segundos y sin errores en el log).
+- **Cambio frente a lo pedido, `xtile`:** no se usa para los tramos. Todas las manzanas de una celda CHIRPS tienen la misma lluvia y `xtile` no parte empates, así que da tramos de tamaños muy distintos y puntos que no coinciden con Python. Los tramos se arman ordenando por lluvia y, en los empates, por el orden de la base, igual que `pd.qcut(rank(method="first"))` en Python. La línea con `xtile` queda comentada.
+- **Verificación con 3 indicadores, Stata frente a `privado/binscatter/*.csv` (40 puntos cada uno, 2017 y 1998):**
+
+| Indicador | Máx. diferencia en el % (puntos) | Lluvia, manzanas y celdas por tramo | Ancho del intervalo, Stata ÷ Python |
+| --- | ---: | --- | --- |
+| Sin desagüe | 0,0005 | iguales | mediana 0,96 (de 0,71 a 0,99) |
+| Piso de tierra | 0,0005 | iguales | mediana 0,96 (de 0,71 a 0,99) |
+| No sabe leer ni escribir | 0,0005 | iguales | mediana 0,96 (de 0,71 a 0,99) |
+
+- **Diferencia en los intervalos (documentada en el .do):** Stata ajusta los grados de libertad con todas las celdas y todos los tramos juntos, (N−1)/(N−K) × G/(G−1), y Python con G/(G−1) de las celdas de cada tramo. Por eso los intervalos de Stata son un 4 % más angostos en la mediana, y hasta un 29 % en los tramos con 2 celdas. En los tramos con 1 sola celda Stata daba un intervalo de ancho cero, que era falso. Ahora queda vacío, igual que en Python.
