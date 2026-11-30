@@ -146,13 +146,21 @@ def main():
                     out.diesel = $('g-diesel').querySelectorAll('polyline').length >= 4;
                     // clic en la lista: cambia el producto, el titular y el selector
                     lista.find(b => b.dataset.p === 'Papa amarilla').click();
-                    out.clic = $('f-prod').value === 'Papa amarilla' && /^Papa amarilla/.test($('prod-tit').textContent)
+                    out.clic = $('f-prod').value === 'Papa amarilla' && /^El precio de la papa amarilla/.test($('prod-tit').textContent)
                       && document.querySelector('#prod-lista [aria-pressed=true]').dataset.p === 'Papa amarilla';
                     // «se separa»: primer mes desde el cual la diferencia supera el umbral y no vuelve
                     const pa = M.productos.find(p => p.nombre === 'Papa amarilla');
                     out.separa = pa.separa != null && pa.diferencia.slice(pa.separa - 1, M.mes_fin).every(d => d == null || Math.abs(d) > M.umbral_separa)
                       && $('prod-tit').textContent.includes(MESES[pa.separa - 1]);
                     elegir('f-prod', max.nombre);
+                    // ronda de cierre: eje en % (0 % en diciembre), rótulo «2026: +5 %», título con artículo, titular frente a 2024 y 2025,
+                    // y la tarjeta de la canasta dice que el mercado bajó en promedio pero algunos subieron mucho más que lo habitual
+                    const txt = [...$('g-prod1').querySelectorAll('text')].map(t => t.textContent).join('#');
+                    out.formato = /#0 %#/.test(txt) && /#2026: [+−]?[0-9]+ %#/.test(txt + '#') && !/= 100/.test($('panel-producto').textContent)
+                      && $('prod-g1-tit').textContent === `Cuánto ha subido el precio ${de(max)} en lo que va del año`
+                      && /^El precio del? /.test($('prod-tit').textContent) && /más que en 2024 y 2025|menos que en 2024|menos que en 2025/.test($('prod-tit').textContent)
+                      && /^Los alimentos de los mercados de Piura (bajaron|subieron) en promedio/.test($('panel-canasta-est').querySelector('h3').textContent)
+                      && /2026: [+−]?[0-9]+ %/.test($('g-diesel').textContent);
                     out.ipc = document.querySelectorAll('#panel-ipc .grafico').length === 1 && !!$('f-ipc-graf') && document.querySelectorAll('#panel-ipc .cifras-ipc .cifra').length === 2;
                     elegir('f-ipc-graf', 'mensual'); out.ipcMensual = !!document.querySelector('#g-ipc rect'); elegir('f-ipc-graf', 'anual');
                     out.infografia = !!document.querySelector('#precios a[href="infografia/precios_quincena.html"]');

@@ -3866,16 +3866,34 @@ function canastaEstimada() {
   const v = x.anios[a].b, h = x.habitual.b, soles = c.canasta_soles * v / 100;
   return { v, h, soles, familia: 4 * soles, a, mes: MES_LARGO(c.mes_fin), cob: x.cobertura, x, c };
 }
+// Ronda de cierre (30/11/2026): la parte del SISAP baja en promedio (azúcar, arroz, pollo) mientras algunos productos suben mucho más que lo
+// habitual. El titular dice las dos cosas. «Mucho más»: 10 puntos o más sobre lo habitual y al menos 10 % de subida en el año.
+const de = p => `de ${p.articulo}`.replace(/^de el /, "del ");
+function fraseMercado(e) {
+  const cub = e.x.anios[e.a].cubierta, baja = cub <= -0.05;
+  const altos = productosConDatos().filter(p => p.acumulada >= 10 && p.anios[e.a].indice.findLast(v => v != null) >= 110)
+    .sort((a, b) => b.acumulada - a.acumulada).slice(0, 3).map(p => p.articulo);
+  const prom = `Los alimentos de los mercados de Piura ${baja ? "bajaron" : "subieron"} en promedio (${signo(cub)})`;
+  return altos.length ? `${prom}, ${baja ? "pero" : "y"} algunos subieron mucho más que lo habitual: ${yLista(altos)}` : prom;
+}
+// los tres productos que más empujan la parte cubierta hacia abajo (o hacia arriba): peso × variación
+function empujan(e) {
+  const r = e.x.anios[e.a], peso = Object.fromEntries(e.c.correspondencia.map(x => [x.sisap, x.peso])), baja = r.cubierta < 0;
+  const art = Object.fromEntries((D.mensual?.productos || []).map(p => [p.nombre, p.articulo]));
+  return Object.entries(r.productos).filter(([, v]) => baja ? v < 0 : v > 0).sort((a, b) => (baja ? 1 : -1) * (peso[a[0]] * a[1] - peso[b[0]] * b[1]))
+    .slice(0, 3).map(([n, v]) => `${art[n] ?? n.toLowerCase()} (${puntos(v)} %)`);  // sin decimales: la coma decimal confunde a yLista
+}
 function panelCanastaEstimada() {
   const e = canastaEstimada();
   if (!e) return sinDatos("Canasta básica de alimentos estimada", "precios del SISAP y del INEI");
-  const verbo = e.v >= 0.05 ? "subió" : e.v <= -0.05 ? "bajó" : "no varió";
   const soles = Math.abs(e.soles) < 0.5 ? "casi lo mismo por persona al mes" : `unos S/ ${num(Math.abs(e.soles), 0)} ${e.soles > 0 ? "más" : "menos"} por persona al mes
     (S/ ${num(Math.abs(e.familia), 0)} para una familia de 4)`;
   return panel({ id: "panel-canasta-est", clase: "ancho destacado-precios",
-    titulo: `Estimamos que la canasta básica de alimentos ${verbo} ${num(Math.abs(e.v), 1)} % de enero a ${e.mes} de ${e.a}`,
-    cifra: signo(e.v), ud: `lo habitual en esas fechas: ${signo(e.h)} (promedio de ${D.mensual.habitual.join(" y ")}) · ${soles}`,
-    extra: `<p class="nota"><strong>Estimación del Observatorio, no es una cifra oficial del INEI.</strong> Los precios de los mercados de Piura
+    titulo: fraseMercado(e),
+    cifra: signo(e.v), ud: `canasta básica de alimentos estimada, de enero a ${e.mes} de ${e.a}; lo habitual en esas fechas: ${signo(e.h)}
+      (promedio de ${D.mensual.habitual.join(" y ")}) · ${soles}`,
+    extra: `<p class="nota">${empujan(e).length ? `${e.x.anios[e.a].cubierta < 0 ? "Bajan" : "Suben"} sobre todo ${yLista(empujan(e))}; los productos que suben más que lo habitual
+      se ven en el gráfico de abajo. ` : ""}<strong>Estimación del Observatorio, no es una cifra oficial del INEI.</strong> Los precios de los mercados de Piura
       (SISAP) cubren el ${num(e.cob, 1)} % del valor de la canasta; el resto se estima con el IPC nacional de alimentos y de restaurantes.
       <a href="#como-canasta" class="ir-como">Cómo se calcula</a>.</p>`,
     pie: `Midagri (SISAP), mercados minoristas de Piura; INEI (canasta de Costa urbana e IPC nacional, ${mesTxt(e.c.ipc_hasta)})` });
@@ -3885,12 +3903,19 @@ function panelCanastaEstimada() {
 let prodSel = null;
 const productosConDatos = () => (D.mensual?.productos || []).filter(p => p.acumulada != null);
 function titularProducto(p) {
-  const d = p.acumulada, n = p.nombre;
+  const d = p.acumulada, a = D.mensual.anios.at(-1), n = mayus(`el precio ${de(p)}`);
   if (d == null) return `${n}: sin datos suficientes para compararlo con lo habitual`;
-  if (!p.separa) return Math.abs(d) <= D.mensual.umbral_separa ? `${n} va igual que lo habitual en ${D.mensual.anios.at(-1)}`
-    : `${n} no se ha separado de lo habitual de forma sostenida: hoy va ${num(Math.abs(d), 0)} puntos ${d > 0 ? "por encima" : "por debajo"}`;
-  return `${n} se separó de lo habitual desde ${MES_LARGO(p.separa)}: en lo que va de ${D.mensual.anios.at(-1)} acumula ${num(Math.abs(d), 0)} puntos
-    ${d > 0 ? "más" : "menos"} que lo habitual`;
+  if (!p.separa) return Math.abs(d) <= D.mensual.umbral_separa ? `${n} va igual que lo habitual en ${a}`
+    : `${n} no se ha separado de lo habitual de forma sostenida: hoy va ${num(Math.abs(d), 0)} puntos ${d > 0 ? "por encima" : "por debajo"}${frenteAnios(p)}`;
+  return `${n} se separó de lo habitual desde ${MES_LARGO(p.separa)}: en lo que va de ${a} acumula ${num(Math.abs(d), 0)} puntos
+    ${d > 0 ? "más" : "menos"} que lo habitual${frenteAnios(p)}`;
+}
+// Si va por encima de lo habitual: ¿por encima de 2024 y de 2025, o por debajo de alguno? (mismo mes, ronda de cierre)
+function frenteAnios(p) {
+  const M = D.mensual, act = p.anios[String(M.anios.at(-1))].indice, k = act.slice(0, M.mes_fin).findLastIndex(v => v != null);
+  if (!(p.acumulada > M.umbral_separa) || k < 0) return "";
+  const otros = M.habitual.filter(a => p.anios[a].indice[k] != null), arriba = otros.filter(a => p.anios[a].indice[k] > act[k]);
+  return arriba.length ? `, aunque menos que en ${yLista(arriba)}` : otros.length ? `, y más que en ${yLista(otros)}` : "";
 }
 function panelProducto() {
   const M = D.mensual;
@@ -3940,20 +3965,20 @@ function marcasShock() {
   if (M.diesel?.sube_desde) out.push({ x: M.diesel.sube_desde - .5, t: `Sube el diésel (${MES_CORTO[M.diesel.sube_desde - 1].toLowerCase()}.)`, corto: "Diésel" });
   return out;
 }
-// Gráfico de índice (diciembre = 100): líneas por año, lo habitual, sombreado entre el año en curso y lo habitual, marcas de los
+// Gráfico de variación acumulada desde diciembre (0 %; antes, índice diciembre = 100): líneas por año, lo habitual, sombreado entre el año en curso y lo habitual, marcas de los
 // shocks y globo por mes. Los tres gráficos usan los mismos márgenes, para que los meses queden alineados
 const MARGEN_PROD = { l: 44, r: 92, t: 22, b: 26 };
 function graficoIndice(el, series, op = {}) {
   const n = op.n, W = Math.max(280, Math.min(900, el.clientWidth || 640)), H = op.alto || (W < 500 ? 200 : 240);
   const m = W < 500 ? { ...MARGEN_PROD, r: 60 } : MARGEN_PROD;  // en el celular, menos margen para el rótulo final
-  const vals = series.flatMap(s => s.v).concat(op.barras || []).filter(v => v != null).concat(op.cero ? [0] : [100]);
+  const vals = series.flatMap(s => s.v).concat(op.barras || []).filter(v => v != null).concat([0]);
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const paso = [1, 2, 5, 10, 20, 25, 50, 100].find(p => (hi - lo) / p <= (H < 220 ? 4 : 5)) || 200;
   lo = Math.floor(lo / paso) * paso; hi = Math.ceil(hi / paso) * paso; if (hi === lo) hi = lo + paso;
   const x = i => m.l + i * (W - m.l - m.r) / (n - 1), y = v => m.t + (hi - v) * (H - m.t - m.b) / (hi - lo);
   let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(op.etiqueta || "")}">`;
-  for (let v = lo; v <= hi + 1e-9; v += paso) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === (op.cero ? 0 : 100) ? "var(--texto-3)" : "var(--linea)"}"/>
-    <text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${op.cero ? puntos(v) : num(v)}</text>`;
+  for (let v = lo; v <= hi + 1e-9; v += paso) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "var(--texto-3)" : "var(--linea)"}"/>
+    <text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${puntos(v)}${op.cero ? "" : " %"}</text>`;
   const etiquetas = ["Dic", ...MES_CORTO].slice(0, n);
   etiquetas.forEach((t, i) => { if (W >= 500 || i % 2 === 0) svg += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${t}</text>`; });
   for (const [k, mk] of (op.marcas || []).entries()) if (mk.x >= 0 && mk.x <= n - 1) {
@@ -3990,8 +4015,8 @@ function graficoIndice(el, series, op = {}) {
   zona.addEventListener("pointermove", ev => {
     const caja = svgEl.getBoundingClientRect(), k = W / caja.width, i = Math.max(0, Math.min(n - 1, Math.round(((ev.clientX - caja.left) * k - m.l) * (n - 1) / (W - m.l - m.r))));
     guia.setAttribute("x1", x(i)); guia.setAttribute("x2", x(i)); guia.setAttribute("visibility", "visible");
-    globo.innerHTML = `<strong>${i ? MES_LARGO(i) : "Diciembre anterior (= 100)"}</strong><br>` + (op.globo ? op.globo(i) : series.map(s =>
-      `<span style="color:${s.color}">■</span> ${esc(s.nombre)}: ${s.v[i] == null ? "sin dato" : num(s.v[i], 1)}`).join("<br>"));
+    globo.innerHTML = `<strong>${i ? MES_LARGO(i) : "Diciembre anterior (punto de partida)"}</strong><br>` + (op.globo ? op.globo(i) : series.map(s =>
+      `<span style="color:${s.color}">■</span> ${esc(s.nombre)}: ${signo(s.v[i])}`).join("<br>"));
     globo.style.display = "block";
     const px = x(i) / k; globo.style.left = (px > caja.width / 2 ? px - globo.offsetWidth - 10 : px + 10) + "px"; globo.style.top = "8px";
   });
@@ -4003,16 +4028,18 @@ const leyendaAnio = a => `<span${SERIES_ANIO[a]?.rayas ? ' class="punteada"' : "
 function pintarProducto() {
   const M = D.mensual, p = M?.productos.find(x => x.nombre === prodSel);
   if (!p) return;
-  const fin = M.mes_fin, n = fin + 1, act = String(M.anios.at(-1)), con100 = v => [100, ...v.slice(0, fin)];
+  // índice (diciembre = 100) → variación acumulada en %, con 0 % en diciembre; rótulo final «2026: +5 %»
+  const fin = M.mes_fin, n = fin + 1, act = String(M.anios.at(-1)), con0 = v => [0, ...v.slice(0, fin).map(i => i == null ? null : +(i - 100).toFixed(2))];
+  const rotulo = v => `${act}: ${puntos(con0(v).findLast(x => x != null) ?? 0)} %`;
   $("prod-tit").textContent = titularProducto(p);
-  $("prod-g1-tit").textContent = `Cuánto ha subido ${p.nombre.toLowerCase()} en lo que va del año (precio de diciembre = 100)`;
+  $("prod-g1-tit").textContent = `Cuánto ha subido el precio ${de(p)} en lo que va del año`;
   document.querySelectorAll("#prod-lista [data-p]").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === p.nombre));
   const serie = [
-    ...M.habitual.map(a => ({ nombre: String(a), v: con100(p.anios[a].indice), ...SERIES_ANIO[a] })),
-    { nombre: `Lo habitual (${M.habitual.join("-")})`, v: con100(p.habitual.indice), color: "var(--texto-3)", ancho: 2.5 },
-    { nombre: act, v: con100(p.anios[act].indice), color: "var(--marino)", ancho: 3, principal: true, rotulo: `${act}: ${num(p.anios[act].indice.slice(0, fin).findLast(v => v != null) ?? 0, 0)}` }];
+    ...M.habitual.map(a => ({ nombre: String(a), v: con0(p.anios[a].indice), ...SERIES_ANIO[a] })),
+    { nombre: `Lo habitual (${M.habitual.join("-")})`, v: con0(p.habitual.indice), color: "var(--texto-3)", ancho: 2.5 },
+    { nombre: act, v: con0(p.anios[act].indice), color: "var(--marino)", ancho: 3, principal: true, rotulo: rotulo(p.anios[act].indice) }];
   const marcas = marcasShock();
-  graficoIndice($("g-prod1"), serie, { n, marcas, sombra: { v: serie.at(-1).v, ref: serie[2].v }, etiqueta: `Índice del precio de ${p.nombre}, diciembre = 100` });
+  graficoIndice($("g-prod1"), serie, { n, marcas, sombra: { v: serie.at(-1).v, ref: serie[2].v }, etiqueta: `Variación acumulada del precio ${de(p)} desde diciembre, en %` });
   $("prod-ley1").innerHTML = `<span style="--c:var(--marino)">${act}</span><span style="--c:var(--texto-3)">Lo habitual (promedio ${M.habitual.join(" y ")})</span>${
     M.habitual.map(leyendaAnio).join("")}<span class="franja" style="--c:var(--calor)">Por encima de lo habitual</span><span
     class="franja" style="--c:var(--acento)">Por debajo</span>`;
@@ -4021,13 +4048,13 @@ function pintarProducto() {
     globo: i => i ? `${act}: ${signo(p.anios[act].var[i - 1])}<br>Lo habitual: ${signo(p.habitual.var[i - 1])}<br>Diferencia: ${p.diferencia_var[i - 1] == null ? "sin dato" : `${puntos(p.diferencia_var[i - 1])} puntos`}` : "" });
   const d = M.diesel;
   if (d) {
-    const ds = [...M.habitual.map(a => ({ nombre: String(a), v: con100(d.indice[a]), ...SERIES_ANIO[a] })),
-      { nombre: `Lo habitual (${M.habitual.join("-")})`, v: con100(d.habitual), color: "var(--texto-3)", ancho: 2.5 },
-      { nombre: act, v: con100(d.indice[act]), color: "var(--marino)", ancho: 3, principal: true, rotulo: `${act}: ${num(d.indice[act].findLast(v => v != null), 0)}` }];
-    graficoIndice($("g-diesel"), ds, { n, marcas, alto: 170, etiqueta: "Índice del precio del diésel en Piura, diciembre = 100" });
+    const ds = [...M.habitual.map(a => ({ nombre: String(a), v: con0(d.indice[a]), ...SERIES_ANIO[a] })),
+      { nombre: `Lo habitual (${M.habitual.join("-")})`, v: con0(d.habitual), color: "var(--texto-3)", ancho: 2.5 },
+      { nombre: act, v: con0(d.indice[act]), color: "var(--marino)", ancho: 3, principal: true, rotulo: rotulo(d.indice[act]) }];
+    graficoIndice($("g-diesel"), ds, { n, marcas, alto: 170, etiqueta: "Variación acumulada del precio del diésel en Piura desde diciembre, en %" });
     $("diesel-ley").innerHTML = `<span style="--c:var(--marino)">${act}</span><span style="--c:var(--texto-3)">Lo habitual</span>${M.habitual.map(leyendaAnio).join("")}`;
   }
-  $("prod-nota").innerHTML = `100 = precio promedio de diciembre del año anterior; 150 = 50 % más caro. Lo habitual: promedio de ${M.habitual.join(" y ")}
+  $("prod-nota").innerHTML = `Variación acumulada: 0 % = precio promedio de diciembre del año anterior; +50 % = 50 % más caro que en diciembre. Lo habitual: promedio de ${M.habitual.join(" y ")}
     (se excluyen 2022, por el alza de los fertilizantes, y 2023, por El Niño costero). Noviembre de ${act}, hasta el ${M.dia_fin}, se compara con los mismos días
     de los otros años. Diésel: precio promedio del diésel B5 S-50 en los grifos de Piura (Osinergmin), hasta ${MES_LARGO(+d.fecha_corte.slice(5))}.
     Marcas: inicio de la alerta de El Niño costero (ENFEN, 13/02/${act}) y primer mes en que el diésel supera en 5 % su precio de diciembre (${MES_LARGO(d.sube_desde)}).`;
@@ -4037,12 +4064,12 @@ function tablaMensual(p) {
   const M = D.mensual, t = $("tabla-mensual");
   if (!t) return;
   const fin = M.mes_fin, anios = M.anios.map(String);
-  $("t-mensual").textContent = `Precio mensual de ${p.nombre.toLowerCase()} en los mercados mayoristas de Piura (S/ por kg)`;
-  t.innerHTML = `<thead><tr><th>Mes</th>${anios.map(a => `<th class="n">${a}</th>`).join("")}<th class="n">Índice ${anios.at(-1)}</th><th class="n">Lo habitual</th>
+  $("t-mensual").textContent = `Precio mensual ${de(p)} en los mercados mayoristas de Piura (S/ por kg)`;
+  t.innerHTML = `<thead><tr><th>Mes</th>${anios.map(a => `<th class="n">${a}</th>`).join("")}<th class="n">Acumulada ${anios.at(-1)}</th><th class="n">Lo habitual</th>
     <th class="n">Var. mensual ${anios.at(-1)}</th></tr></thead><tbody>
-    <tr><td>Diciembre anterior</td>${anios.map(a => `<td class="n">${p.anios[a].diciembre_anterior == null ? "—" : num(p.anios[a].diciembre_anterior, 2)}</td>`).join("")}<td class="n">100</td><td class="n">100</td><td class="n">—</td></tr>
+    <tr><td>Diciembre anterior</td>${anios.map(a => `<td class="n">${p.anios[a].diciembre_anterior == null ? "—" : num(p.anios[a].diciembre_anterior, 2)}</td>`).join("")}<td class="n">0 %</td><td class="n">0 %</td><td class="n">—</td></tr>
     ${Array.from({ length: fin }, (_, k) => `<tr><td>${mayus(MES_LARGO(k + 1))}${k + 1 === fin ? ` (1 al ${M.dia_fin})` : ""}</td>${anios.map(a => `<td class="n">${p.anios[a].precio[k] == null ? "—" : num(p.anios[a].precio[k], 2)}</td>`).join("")}
-      <td class="n">${p.anios[anios.at(-1)].indice[k] == null ? "—" : num(p.anios[anios.at(-1)].indice[k], 1)}</td><td class="n">${p.habitual.indice[k] == null ? "—" : num(p.habitual.indice[k], 1)}</td>
+      <td class="n">${p.anios[anios.at(-1)].indice[k] == null ? "—" : signo(p.anios[anios.at(-1)].indice[k] - 100)}</td><td class="n">${p.habitual.indice[k] == null ? "—" : signo(p.habitual.indice[k] - 100)}</td>
       <td class="n">${signo(p.anios[anios.at(-1)].var[k])}</td></tr>`).join("")}</tbody>
     <caption class="nota">Promedio de los días con precio de cada mes (al menos ${M.minimo_fechas}); «—»: menos fechas. Nombre en el SISAP: «${esc(p.sisap)}».</caption>`;
 }
@@ -4072,15 +4099,19 @@ function notasPrecios() {
       mercados mayoristas de Piura (por los precios, coinciden con el Mercado Modelo de Piura). El SISAP no tiene descarga automática: la tabla se exporta a mano cada semana.</li>
     <li>Precio mensual: promedio de los días con precio del mes, en soles por kg (los precios por saco, malla o ciento se dividen por los kilos que indica el SISAP).
       Un mes con menos de ${M.minimo_fechas} fechas con precio queda vacío. Noviembre de ${M.anios.at(-1)} es parcial (hasta el ${M.dia_fin}); se compara con los mismos días de cada año.</li>
-    <li>Índice acumulado: precio del mes ÷ precio de diciembre del año anterior × 100. Lo habitual: promedio de los índices de ${M.habitual.join(" y ")};
-      se excluyen 2022 (alza de los fertilizantes) y 2023 (El Niño costero). La diferencia, en puntos del índice.</li>
+    <li>Variación acumulada: precio del mes ÷ precio de diciembre del año anterior − 1, en %. Lo habitual: promedio de las variaciones acumuladas de ${M.habitual.join(" y ")};
+      se excluyen 2022 (alza de los fertilizantes) y 2023 (El Niño costero). La diferencia, en puntos porcentuales.</li>
     <li>«Se separa de lo habitual»: el primer mes desde el cual la diferencia acumulada supera ${M.umbral_separa} puntos (en valor absoluto, con el mismo signo)
       y no vuelve a bajar de ese umbral hasta el último mes con dato. El producto por defecto es el de mayor diferencia acumulada hacia arriba.</li>
     <li>Barras «Cada mes…»: variación mensual de ${M.anios.at(-1)} menos el promedio de las variaciones del mismo mes en ${M.habitual.join(" y ")}.</li>
     <li>Marcas: alerta de El Niño costero, <a href="${esc(M.shocks.enfen.url)}" target="_blank" rel="noopener">${esc(M.shocks.enfen.fuente)}</a>. Diésel:
       ${esc(M.diesel.fuente)}, ${esc(M.diesel.producto)}; la marca va en el primer mes de ${M.anios.at(-1)} en que el precio supera en 5 % o más al de diciembre
       (${MES_LARGO(M.diesel.sube_desde)}: de S/ ${num(M.diesel.precio_dic, 2)} a más; último dato S/ ${num(M.diesel.precio_ultimo, 2)} por galón). Es un promedio mensual: el día exacto no se conoce.</li>
-    <li>Aceite: el SISAP cambió la presentación en 2024 (botella de 1 litro → 900 ml); la serie se empalma (las dos vienen en soles por litro).</li>
+    <li>Aceite: el SISAP cambió la presentación en 2024 (botella de 1 litro → 900 ml); la serie se empalma (las dos vienen en soles por litro).
+      Desde enero de 2026 el SISAP anota la caja mayorista como de 12 litros, pero es la misma caja de 12 botellas de 900 ml (10,8 litros) y su precio no
+      cambió: se divide siempre entre 10,8.</li>
+    <li>Precios atípicos: se quita un precio que es más de 3 veces mayor o menor que la mediana de los precios del mismo producto en los 15 días antes y
+      después (hoy, solo el tomate mayorista del 15 al 19 de enero de 2024 y el camote del 23 de marzo de 2022).</li>
     <li>La comparación de la última quincena frente a lo habitual (el gráfico que estaba antes en esta pestaña) sigue disponible como
       <a href="infografia/precios_quincena.html">infografía</a>.</li>`;
 }
@@ -4232,7 +4263,7 @@ function pintarResumen() {
   if (ce) {
     ps.ipc = (panel({ titulo: `La canasta básica de alimentos ${ce.v >= 0.05 ? "subió" : ce.v <= -0.05 ? "bajó" : "no varió"} en ${ce.a} (estimación)`, clase: "compacto", vence: "sisap",
       cifra: signo(ce.v), ud: `de enero a ${ce.mes}; lo habitual: ${signo(ce.h)}. ${Math.abs(ce.soles) < 0.5 ? "Casi lo mismo" : `Unos S/ ${num(Math.abs(ce.soles), 0)} ${ce.soles > 0 ? "más" : "menos"}`} por persona al mes`,
-      frase: "Estimación del Observatorio con los precios de los mercados de Piura (SISAP) y el IPC del INEI; no es una cifra oficial.", extra: lineaIPC,
+      frase: `${fraseMercado(ce)}. Estimación del Observatorio con los precios de los mercados de Piura (SISAP) y el IPC del INEI; no es una cifra oficial.`, extra: lineaIPC,
       ver: ["#precios", "Ver precios"], pie: `Midagri (SISAP) e INEI, al ${fecha(ce.c.fecha_corte)}` }));
   } else if (ipcU) {
     const s = D.ipc.serie.slice(-24), u = ipcU, dif = u.doce_meses - u.nacional_doce_meses;

@@ -24,7 +24,7 @@ import pdfplumber
 
 from comun import DATOS, RAIZ, abrir, guardar
 from ipc_inei import lineas
-from precios_sisap import EMPALME, HISTORIAL, PRODUCTOS
+from precios_sisap import ARTICULO, EMPALME, HISTORIAL, PRODUCTOS
 
 MINIMO_FECHAS = 2
 ANIOS = [2024, 2025, 2026]
@@ -123,7 +123,7 @@ def productos_mensual(precios, ultimo):
         dif = [round(i - h, 2) if i is not None and h is not None else None for i, h in zip(act["indice"], hab)]
         dif_var = [round(v - h, 2) if v is not None and h is not None else None for v, h in zip(act["var"], hab_var)]
         ult = next((d for d in reversed(dif) if d is not None), None)
-        out.append({"nombre": nombre, "sisap": sisap, "anios": t, "habitual": {"indice": hab, "var": hab_var},
+        out.append({"nombre": nombre, "articulo": ARTICULO[nombre], "sisap": sisap, "anios": t, "habitual": {"indice": hab, "var": hab_var},
                     "diferencia": dif, "diferencia_var": dif_var, "acumulada": ult, "separa": separacion(dif)})
     return out
 

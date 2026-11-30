@@ -4,7 +4,7 @@ curso, como el gráfico de Lima que circula, y comparación con lo habitual en e
 
 Fuente: Midagri, SISAP «Precios en ciudades», región Piura (mercados mayoristas y minoristas de Piura).
 El SISAP no tiene descarga documentada: alguien exporta a mano la tabla con el botón «Exportar a Excel» y deja el archivo en
-data/raw/sisap/ (instrucciones en scripts/actualizacion_local.md). Este script:
+data/raw/sisap/ (instrucciones en docs/actualizacion_local.md). Este script:
   1. lee todos los .xls de data/raw/sisap/ (son tablas HTML) y suma sus precios al historial data/sisap_piura.json
      (un precio nuevo reemplaza al de la misma fecha, producto y mercado);
   2. calcula las variaciones y guarda docs/data/precios_sisap.json.
@@ -14,6 +14,7 @@ import html
 import json
 import re
 import statistics
+from bisect import bisect_left, bisect_right
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -52,6 +53,14 @@ PRODUCTOS = [
     ("Leche en tarro", "Leche reconstituida (azul) 395 gr", None),
     ("Mango", "Mango edward", None),
 ]
+# El nombre con su artículo, para los títulos de la página («Cuánto ha subido el precio de los huevos»; ronda de cierre, 30/11/2026)
+ARTICULO = {"Zanahoria": "la zanahoria", "Papa yungay": "la papa yungay", "Ajo": "el ajo", "Papa amarilla": "la papa amarilla",
+            "Choclo": "el choclo", "Palta": "la palta", "Frijol castilla": "el frijol castilla", "Arroz superior": "el arroz superior",
+            "Plátano seda congo": "el plátano seda congo", "Vainita": "la vainita", "Tomate": "el tomate", "Lenteja": "la lenteja",
+            "Limón sutil": "el limón sutil", "Cebolla roja": "la cebolla roja", "Camote morado": "el camote morado", "Yuca": "la yuca",
+            "Plátano bellaco": "el plátano bellaco", "Pollo": "el pollo", "Huevos": "los huevos", "Azúcar rubia": "el azúcar rubia",
+            "Aceite vegetal": "el aceite vegetal", "Leche en tarro": "la leche en tarro", "Mango": "el mango"}
+assert set(ARTICULO) == {p[0] for p in PRODUCTOS}, "falta el artículo de algún producto"
 # El SISAP cambió la presentación del aceite en 2024 (botella de 1 l → 900 ml): la serie se empalma con la anterior.
 # Ambas vienen en S/ por litro y lo habitual compara variaciones en %, así que el tamaño no altera el cálculo.
 EMPALME = {"Aceite clásico botella 900 ml": "Aceite clásico botella x 1l"}
@@ -77,6 +86,10 @@ DESCRIPCION = {"Pollo": "Pollo entero eviscerado (limpio, sin vísceras), por kg
                "Aceite vegetal": "Botella de 900 ml (hasta 2023, de 1 litro), por litro"}
 TIPOS = {"Mayorista": "mayorista", "Minorista": "minorista"}
 POR_UNIDAD = {"Kilogramo", "Litro"}  # ya vienen por kg (o litro); el resto se divide por su equivalencia en kg
+# Equivalencias corregidas (ronda de cierre, 30/11/2026): desde enero de 2026 el SISAP anota la caja chica de aceite como
+# «12 kg./lt.» en vez de «10.8», pero el precio de la caja sigue igual (S/ 97,50 el 22/12/2025 y el 12/01/2026): son 12
+# botellas de 900 ml = 10,8 litros. Sin esta corrección el aceite mayorista cae un 10 % falso en 2026.
+EQUIVALENCIA = {("Aceite clásico botella 900 ml", "Caja chica"): 10.8}
 ANIOS_HIST, MINIMO_HIST = 4, 3
 # Un producto entra al gráfico solo con al menos 2 fechas con precio en cada periodo del año en curso. Con 3 se perdería un
 # producto cada vez que el SISAP salta un día: la 2.ª quincena de octubre de 2026 tiene 3 fechas como máximo (24/11/2026)
@@ -96,10 +109,25 @@ def leer_exportacion(ruta):
         v = valor.strip().replace(",", "")
         if not v or v == "-" or tipo not in TIPOS or not m:
             continue
-        kg = float(m.group(2))
+        kg = EQUIVALENCIA.get((producto, m.group(1)), float(m.group(2)))
         precio = float(v) if m.group(1) in POR_UNIDAD or kg == 0 else float(v) / kg
         d, mes, a = dia.split("/")
         yield f"{a}-{mes}-{d}", producto, TIPOS[tipo], round(precio, 4)
+
+
+def sin_atipicos(serie):
+    """Quita los precios que se alejan más de 3 veces (hacia arriba o hacia abajo) de la mediana de las fechas a ±15 días
+    (ronda de cierre, 30/11/2026). Hoy caen el tomate mayorista del 15 al 19/01/2024 (S/ 0,18 frente a S/ 4,11 por kg) y el camote del 23/03/2022."""
+    fechas = sorted(serie)
+    dias = [date.fromisoformat(f).toordinal() for f in fechas]
+    out = {}
+    for i, f in enumerate(fechas):
+        a, b = bisect_left(dias, dias[i] - 15), bisect_right(dias, dias[i] + 15)
+        vecinos = [serie[g] for g in fechas[a:b] if g != f]
+        if len(vecinos) >= 3 and not 1 / 3 <= serie[f] / statistics.median(vecinos) <= 3:
+            continue
+        out[f] = serie[f]
+    return out
 
 
 def actualizar_historial():
@@ -118,7 +146,7 @@ def actualizar_historial():
             raise SystemExit(f"{ruta.name} no trae precios de los productos elegidos: ¿la consulta volvió vacía? "
                              "Expórtala por tramos más cortos (por ejemplo, por trimestre).")
         print(f"{ruta.name}: {n} precios")
-    hist["precios"] = {k: dict(sorted(v.items())) for k, v in sorted(hist["precios"].items())}
+    hist["precios"] = {k: sin_atipicos(v) for k, v in sorted(hist["precios"].items())}
     HISTORIAL.write_text(json.dumps(hist, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return hist["precios"]
 
