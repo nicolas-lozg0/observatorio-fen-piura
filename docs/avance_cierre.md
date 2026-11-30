@@ -2,7 +2,11 @@
 
 ## Resumen en 5 líneas
 
-(se completa al final)
+1. **Canasta:** la caída de la parte del SISAP (−4,8 %) es real, por el azúcar, el arroz y el pollo. Hubo un error de datos en el aceite mayorista (la caja pasó a figurar como de 12 litros), ya corregido en el script. La tarjeta sigue con la canasta completa, +1,6 %, y su titular ahora dice que el mercado bajó en promedio pero el plátano y la yuca subieron mucho más que lo habitual.
+2. **Contra el IPC:** la diferencia con el IPC nacional de alimentos es de tendencia, no de nivel (azúcar +19,7 % frente a −20,9 %), y no hay IPC mensual de alimentos de Piura. Los gráficos de producto y de diésel ahora van en % acumulado, con el artículo en el título y la comparación con 2024 y 2025.
+3. **Productos que faltan:** el pescado no se agrega (no hay fuente oficial con historial y descarga documentada), y azúcar, aceite y leche ya estaban. El SISAP no se puede automatizar: la guía manual está en `docs/actualizacion_local.md`.
+4. **Stata:** el binscatter usa solo comandos básicos, se corrió con Stata SE 18 y sus puntos coinciden con Python (diferencia < 0,001). El paquete para Germán (PDF de 21 gráficos, resumen de pobreza de 1 página e infografía) está en `privado/para_german/`.
+5. **Pruebas:** las tres pasan. Quedan pendientes la comparación del plátano con Lima (requiere exportar Lima a mano del SISAP) y la revisión en Safari.
 
 ## Decisiones acordadas antes de empezar
 
@@ -177,3 +181,47 @@ Se agregaron en la ronda del 24/11/2026 y esta vez solo se verificaron:
   - el resumen lo escribí a mano a partir de `privado/factibilidad_pobreza.md`, sin volver a correr el modelo.
 - **`infografia_precios_quincena.png`** (1920 × 2276 px): exportada con el botón «Descargar PNG» de la propia infografía, con datos al 23/11/2026.
 - **`README.md`** con la lista de archivos, y **`armar_paquete.py`**, que lo rehace todo en un solo paso.
+
+## Parte 5. Revisión final
+
+### 5.1 Pruebas (corridas el 30/11/2026 con los cambios de esta ronda)
+
+| Prueba | Resultado | Tiempo |
+| --- | --- | --- |
+| `scripts/test_precios_sisap.py` | «todo bien» | 1 s |
+| `scripts/test_censo_inei.py` | OK: 5096 manzanas, 23 indicadores, coincidencia de 100,00 %, 0,43 MB; densidad e indicadores nuevos OK | 4 s |
+| `scripts/test_pagina.py` | OK: 9 pestañas a 1280 y 375 px; sincronía de Vulnerabilidad, 598 combinaciones sin fallas | 2 min 47 s |
+
+`test_pagina.py` tiene un control nuevo para Precios:
+- eje en %;
+- rótulo «2026: ±x %» en el producto y en el diésel;
+- ningún «= 100»;
+- título con artículo;
+- comparación con 2024 y 2025 en el titular;
+- titular de la tarjeta de la canasta.
+
+En la primera corrida falló un control viejo que buscaba el titular «Papa amarilla…». Lo actualicé al nuevo «El precio de la papa amarilla…».
+
+### 5.2 Para revisar a mano en Safari (Playwright no corre Safari en este Mac)
+
+1. **Íconos parciales** (Vulnerabilidad, cuadrícula de 10 o 100 y tira de puntos): que el último ícono se vea cortado en la fracción justa y no entero ni vacío.
+2. **Controles fijos** (Vulnerabilidad): al bajar, que la barra de controles compacta quede pegada arriba sin taparse con las pestañas, y que el mapa a la derecha conserve el alto de la columna.
+3. **Gráficos de Precios:**
+   - que los rótulos del eje («+20 %», «−20 %») y el final «2026: +59 %» no se corten a la derecha a 375 px;
+   - que el sombreado por encima y por debajo de lo habitual se vea;
+   - que el globo aparezca al tocar el gráfico.
+4. **Selector de producto y lista** (Precios): que tocar un producto de la lista cambie el gráfico y el selector. Revisa también si la lista muestra todos los productos: en las capturas de Chromium termina en «Choclo −46» y no se ven la vainita, el mango ni el limón (puede ser un alto máximo con desplazamiento; no lo cambié).
+5. **Infografía:** que «Descargar PNG» baje el archivo en Safari, que maneja distinto las descargas generadas por la página.
+
+### Capturas
+
+En `privado/capturas_cierre/` (fuera del repositorio):
+- `precios_platano_375.png` y `precios_platano_1280.png`
+- `precios_huevos_375.png` y `precios_huevos_1280.png`
+- `resumen_375.png` y `resumen_1280.png`
+
+Las de Precios toman la tarjeta de la canasta y el panel del producto; las del Resumen, la página completa.
+
+### Commits locales (sin push)
+
+Uno por parte: Precios (Parte 1), partes 1 y 2 (resúmenes y guía), Parte 3, Parte 4 y este cierre. El `.do` (`data/procesado/`) y todo `privado/` no se versionan, por `.gitignore`.
