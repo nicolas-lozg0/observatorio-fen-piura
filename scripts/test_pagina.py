@@ -230,11 +230,13 @@ def main():
             revisar(len(r["t"]) == 6 and all(r["t"]), f"títulos de la portada: {r['t']}")
             # Dengue: tendencia de las 4 últimas semanas completas; cambiar una semana preliminar no la mueve
             r2 = pg.evaluate("""() => {
-                const d = D.d26, t = tendenciaDengue(d), titulo = document.querySelector('#resumen-paneles .destacado h3').textContent.trim();
+                // si la sala no trajo la serie semanal (SE 46-2026), la regla se prueba con una serie sintética
+                const d0 = D.d26, t0 = tendenciaDengue(d0), titulo = document.querySelector('#resumen-paneles .destacado h3').textContent.trim();
+                const d = d0.serie ? d0 : { ...d0, serie: Array.from({ length: d0.se }, (_, i) => [i + 1, 100]) }, t = tendenciaDengue(d);
                 const prelim = { ...d, serie: d.serie.map(([s, c]) => [s, s > d.se - PRELIMINAR ? 0 : c]) };
                 const sube = { ...d, serie: d.serie.map(([s, c]) => [s, s <= d.se - PRELIMINAR && s > d.se - PRELIMINAR - 4 ? c * 3 : c]) };
                 const baja = { ...d, serie: d.serie.map(([s, c]) => [s, s <= d.se - PRELIMINAR && s > d.se - PRELIMINAR - 4 ? 0 : c]) };
-                return { titulo, esperado: `El dengue ${t.dir} en las últimas 4 semanas completas`, igual: tendenciaDengue(prelim).dir === t.dir,
+                return { titulo, esperado: t0 ? `El dengue ${t0.dir} en las últimas 4 semanas completas` : "¿Cómo está el dengue?", igual: tendenciaDengue(prelim).dir === t.dir,
                   sube: tendenciaDengue(sube).dir, baja: tendenciaDengue(baja).dir,
                   semaforo: [semaforo(80, 85)[1], semaforo(79.9, 85)[1], semaforo(70, 85)[1], semaforo(69.9, 85)[1]],
                   nombres: [nombreCorto("  "), nombreCorto("A".repeat(90)).length, nombreCorto("MEJORAMIENTO DE LA I E SAN JOSE EN LA LOCALIDAD DE CASTILLA DISTRITO DE CASTILLA"),

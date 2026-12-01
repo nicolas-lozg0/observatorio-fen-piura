@@ -4243,7 +4243,8 @@ function pintarResumen() {
   $("hoy").innerHTML = `<h2 class="pregunta">¿Cómo está Piura frente a El&nbsp;Niño?</h2>${tarjetaNino()}`;
   // Cada panel: título con el hallazgo (reglas en "Fuentes y método"), cifra, mini-gráfica, una frase, enlace y fuente con su fecha
   if (d?.totales) {
-    const s0 = d.serie[0], s1 = d.serie.at(-1);
+    // la sala de la SE 46-2026 no trajo la tabla semanal y salió sin serie: el Resumen se rompía (30/11/2026)
+    const s0 = d.serie?.[0], s1 = d.serie?.at(-1);
     let anio = "";
     if (D.dh) {
       const { mas, menos } = frenteABrotes(), txt = xs => lista(xs.map(String));
@@ -4255,9 +4256,9 @@ function pintarResumen() {
         : `${Math.round(tend.cambio) > 0 ? "+" : Math.round(tend.cambio) < 0 ? "−" : ""}${num(Math.abs(tend.cambio), 0)}\u00a0%`,
       ud: !tend ? `casos en la semana ${d.se}, ${g("preliminar", "preliminar")}` : `${num(tend.act)} casos en las semanas ${tend.fin - 3} a ${tend.fin}${
         tend.cambio == null ? "" : `, frente a ${num(tend.ant)} en las semanas ${tend.fin - 7} a ${tend.fin - 4}`}`, vence: "d26",
-      mini: chispa(d.serie.map(x => x[1]), `Casos por semana en ${anioD()}; las ${PRELIMINAR} últimas, preliminares (punteadas)`,
+      mini: d.serie?.length ? chispa(d.serie.map(x => x[1]), `Casos por semana en ${anioD()}; las ${PRELIMINAR} últimas, preliminares (punteadas)`,
         { ini: `SE ${s0[0]}: ${num(s0[1])}`, fin: `SE ${s1[0]} (preliminar)`, periodo: `Semanas ${s0[0]} a ${s1[0]} de ${anioD()}`,
-          prelim: PRELIMINAR }),
+          prelim: PRELIMINAR }) : "",
       // ronda 20: la explicación de las semanas preliminares va a «Cómo se calcula» (el gráfico ya las marca punteadas)
       frase: anio, ver: ["#dengue", "Ver dengue"], calc: ["tendencia", "preliminar"], pie: `DIRESA Piura, semana ${d.se}, datos al ${fecha(d.fecha_corte)}` }));
   } else ps.dengue = (sinDatos("¿Cómo está el dengue?", "dengue de la DIRESA Piura").replace('class="panel ', 'class="panel destacado '));
