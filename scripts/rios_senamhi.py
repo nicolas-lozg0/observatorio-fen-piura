@@ -35,7 +35,7 @@ PERU = timezone(timedelta(hours=-5))
 
 
 def leer(url):
-    with abrir(url, timeout=180) as r:  # desde GitHub, Senamhi agota 60 s desde el 17/11/2026 (prueba con 180 s)
+    with abrir(url, timeout=60) as r:
         return r.read().decode("utf-8", "replace")
 
 

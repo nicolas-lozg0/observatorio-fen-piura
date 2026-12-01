@@ -46,8 +46,10 @@ jobs:
       - id: diesel
         run: python scripts/diesel_osinergmin.py && python scripts/precios_mensual.py
         continue-on-error: true
-      # Clima: lluvia (Senamhi), temperatura del mar (NOAA) y estado del ENFEN. Senamhi y ENFEN son servidores del
-      # Estado peruano: si no responden a GitHub, como Infobras y SUSALUD, se verá aquí.
+      # Clima: lluvia (Senamhi), temperatura del mar (NOAA) y estado del ENFEN. Desde el 17/11/2026 Senamhi no acepta
+      # conexiones desde GitHub (error 110 en todos los intentos; desde Perú responde): lluvia y ríos se actualizan con
+      # scripts/actualizar_local.sh. Los pasos siguen aquí para volver solos si Senamhi deja de bloquear, pero su falla
+      # no marca la ejecución como fallida (ver «Revisar pasos opcionales»).
       - id: lluvia
         run: python scripts/lluvia_senamhi.py
         continue-on-error: true
@@ -106,15 +108,17 @@ jobs:
                      "Nivel de los ríos (Senamhi, se acumula)|rios_senamhi.py|$RIOS" \
                      "Aviso de comunicado nuevo del ENFEN (falla = hay que actualizar el JSON a mano)|enfen.py|$ENFEN"; do
               IFS="|" read -r nombre script resultado <<< "$f"
-              case "$resultado" in
-                success) txt="correcto" ;;
-                failure) txt="**falló**: se conservan los datos anteriores"; fallidos=$((fallidos + 1)) ;;
+              case "$resultado:$script" in
+                success:*) txt="correcto" ;;
+                failure:lluvia_senamhi.py|failure:rios_senamhi.py)
+                  txt="falló (Senamhi no responde a GitHub): se actualiza con \`scripts/actualizar_local.sh\`" ;;
+                failure:*) txt="**falló**: se conservan los datos anteriores"; fallidos=$((fallidos + 1)) ;;
                 *) txt="no se ejecutó ($resultado)" ;;
               esac
               echo "| $nombre | \`$script\` | $txt |"
             done
             echo ""
-            echo "Infobras y SUSALUD (camas) se actualizan a mano con \`scripts/actualizar_local.sh\`."
+            echo "Infobras, SUSALUD (camas), SISAP y, mientras Senamhi bloquee a GitHub, lluvia y ríos se actualizan desde una computadora con \`scripts/actualizar_local.sh\`."
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$fallidos" -gt 0 ]; then
             echo "::error::$fallidos fuente(s) opcional(es) fallaron; ver el resumen de la ejecución."

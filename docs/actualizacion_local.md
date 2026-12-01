@@ -7,6 +7,7 @@ Dos fuentes no se pueden actualizar desde GitHub y hay que hacerlo desde una com
 - **Ambos sitios no responden a los servidores de GitHub.** Fallaron con tiempo agotado en todas las ejecuciones del workflow diario desde que se creó (30/10/2026), y también con 3 reintentos y 3 minutos de espera.
 - **Desde una computadora en Perú responden en segundos.** Infobras tarda unos 5 minutos en total, sobre todo por leer su Excel de 57 MB; SUSALUD tarda unos 5 segundos.
 - **Probable causa:** que bloqueen o no atiendan conexiones desde el extranjero o desde centros de datos. No está confirmado con la Contraloría ni con SUSALUD.
+- **Senamhi (lluvia y ríos) se sumó el 17/11/2026:** desde GitHub la conexión no se abre (error 110 en todos los intentos, también con 3 minutos de espera); desde Perú responde en 2 a 30 segundos. Los pasos siguen en el workflow diario por si Senamhi deja de bloquear, pero su falla ya no marca la ejecución como fallida.
 - **El resto sigue automático:** MEF (gasto, emergencia FEN, avance de proyectos) e IPC, a diario con `.github/workflows/actualizar.yml`; dengue 2026, también a diario (la sala es semanal) con `.github/workflows/dengue.yml`.
 
 ## Cuándo usarlo
@@ -15,6 +16,7 @@ Dos fuentes no se pueden actualizar desde GitHub y hay que hacerlo desde una com
 | --- | --- | --- | --- |
 | Infobras | Diario, aunque el archivo de datos abiertos no trae avances desde marzo de 2026 | **Una vez al mes** (por ejemplo, la primera semana) | 35 días |
 | SUSALUD, camas | Mensual, con uno o dos meses de retraso | En la misma corrida mensual; el mes nuevo suele aparecer hacia fin de mes | 45 días |
+| Senamhi, lluvia y ríos (desde el 17/11/2026) | Diario; los ríos solo traen las **últimas 24 horas** | **Todos los días** si se puede: el nivel de los ríos que no se lee en el día se pierde (se perdieron del 17 al 29/11/2026) | lluvia, 3 días |
 
 La forma más simple de recordarlo: si en la página aparece **"Dato no actualizado desde [fecha]"** junto a las cifras de obras o de camas, toca correr el script. Correrlo más seguido no hace daño. Si no hay datos nuevos, no sube nada; Infobras cambia la fecha de consulta cada día, así que casi siempre habrá un commit.
 
