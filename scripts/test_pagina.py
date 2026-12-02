@@ -462,9 +462,12 @@ def main():
                     frase: new RegExp(`^En ${anio} llovió más en .+La ciudad de Piura recibió ${num(ciudad)} mm`).test($('vul-lluvia-frase').textContent.replace(/\\s+/g, ' ')),
                     franjas: document.querySelectorAll('#vul-lluvia-leyenda .franjas-ley span').length, m1983: $('vul-lluvia-1983').hidden };
                 }
-                // nombres de los puntos del mapa de lluvia sin superponerse
+                // nombres de los puntos del mapa de lluvia sin superponerse (Tarea 25: ese mapa solo se ve con un punto por localidad)
+                $('f-pts-unidad').value = 'localidades'; $('f-pts-unidad').dispatchEvent(new Event('change')); await espera(300);
+                await espera(400);
                 const et = [...document.querySelectorAll('#mapa-lluvia-vul .nombre-punto-lluvia')].map(e => e.getBoundingClientRect());
                 r.nombres = et.length > 0 && et.every((p, a) => et.every((q, b) => a === b || p.right <= q.left + .5 || q.right <= p.left + .5 || p.bottom <= q.top + .5 || q.bottom <= p.top + .5));
+                $('f-pts-unidad').value = 'sectores'; $('f-pts-unidad').dispatchEvent(new Event('change')); await espera(300);
                 // mapa de vivienda: al alejar siguen los sectores (sin círculos ni lluvia)
                 m.setZoom(10); await espera(300); await vulNivel(m);
                 r.vivienda = nivelDe(m) === 'h9' && !vulCapas.loc && !m.getPane('lluvia') && m.hasLayer(vulCapas.h9);
@@ -553,17 +556,32 @@ def main():
                 r.sectores = S.pts.length > 300 && document.querySelectorAll('#pts-grafico circle').length === S.pts.length
                   && S.pts.every(q => crudo.get(q.id)[indS.k][1] >= D.sectores.minimo && q.x === crudo.get(q.id).ll[j] && q.loc === 'metro')
                   && /hasta 1 % del ancho del eje/.test($('vul-comp-nota').textContent) && /^(En|Entre) los /.test($('vul-comp-titular').textContent);
-                $('f-pts-busca').value = 'Quinta Ana'; $('f-pts-busca').dispatchEvent(new Event('input')); await espera(300);
-                // buscado (Tarea 23): color propio y encima de todo, rótulo con línea guía, los demás a 0,3 de opacidad y su ítem en la leyenda
+                // Tarea 25: buscador con sugerencias agrupadas por distrito (sin «Sector»); elegir una selecciona el sector en el gráfico y en el mapa
+                $('f-pts-busca').value = 'Ana Ma'; $('f-pts-busca').dispatchEvent(new Event('input')); await espera(200);
+                const sug = [...document.querySelectorAll('#pts-sugerencias [role=option]')];
+                r.sectores &&= sug.length >= 1 && sug.every(o => !/^Sector /.test(o.textContent)) && !!document.querySelector('#pts-sugerencias .grupo');
+                sug.find(o => /Quinta Ana María/.test(o.textContent))?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); await espera(800);
                 const cs = [...document.querySelectorAll('#pts-grafico circle')], bus = cs.filter(c => c.classList.contains('buscado'));
-                r.sectores &&= bus.length >= 1 && cs.at(-1).classList.contains('buscado') && document.querySelectorAll('#pts-grafico .guia-busca').length >= 1
+                r.sectores &&= bus.length === 1 && cs.at(-1).classList.contains('buscado') && document.querySelectorAll('#pts-grafico .guia-busca').length === 1
                   && [...document.querySelectorAll('#pts-grafico .et-busca')].some(e => /Quinta Ana María/.test(e.textContent))
                   && cs.filter(c => !c.classList.contains('buscado')).every(c => c.getAttribute('fill-opacity') === '0.3')
-                  && /Quinta Ana María \(buscado\)/.test($('pts-leyenda').textContent);
-                $('f-pts-busca').value = ''; $('f-pts-busca').dispatchEvent(new Event('input'));
+                  && /Quinta Ana María \(seleccionado\)/.test($('pts-leyenda').textContent);
+                // el mapa de sectores: los hexágonos con punto, el seleccionado con su nombre
+                for (let k = 0; k < 50 && !document.querySelector('#mapa-sectores .tt-sector'); k++) await espera(100);
+                r.mapaSectores = /Quinta Ana María/.test(document.querySelector('#mapa-sectores .tt-sector')?.textContent || '') && mapaSectPts.size === S.pts.length;
+                // clic en un punto: lo selecciona; otro clic, lo quita
+                const otro = [...document.querySelectorAll('#pts-grafico circle')].find(c => !c.classList.contains('buscado'));
+                otro.dispatchEvent(new MouseEvent('click', { bubbles: true })); await espera(400);
+                r.mapaSectores &&= ptsSel === otro.dataset.loc;
+                document.querySelector(`#pts-grafico circle[data-loc="${CSS.escape(ptsSel)}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); await espera(400);
+                r.mapaSectores &&= ptsSel === null && $('f-pts-busca').value === '';
+                // filtro de distrito: solo sectores de Castilla en el gráfico y en el mapa
+                $('f-pts-dist').value = '200104'; $('f-pts-dist').dispatchEvent(new Event('change')); await espera(500);
+                r.distrito = $('pts-grafico')._pintado.pts.every(q => q.u === '200104') && mapaSectPts.size === $('pts-grafico')._pintado.pts.length;
+                $('f-pts-dist').value = ''; $('f-pts-dist').dispatchEvent(new Event('change')); await espera(300);
                 // terreno (Tarea 22): solo sectores con dato, nota de cobertura, contorno en el mapa; otra localidad vuelve a la lluvia
                 $('f-pts-ejex').value = 'rel'; $('f-pts-ejex').dispatchEvent(new Event('change')); await espera(400);
-                const ST = $('pts-grafico')._pintado, mapaLl = await mapaLluviaVulP;
+                const ST = $('pts-grafico')._pintado, mapaLl = await mapaSectP;  // Tarea 25: el contorno va en el mapa de sectores
                 r.terreno = ST.X.terreno === 'rel' && ST.pts.length > 50 && ST.pts.every(q => q.loc === 'metro' && D.terreno.sectores[q.id.split(':')[1]]?.alt != null)
                   && document.querySelectorAll('#pts-grafico circle').length === ST.pts.length
                   && /Terreno disponible solo para el norte de Piura/.test($('vul-comp-nota').textContent) && /sectores de 599/.test($('vul-comp-nota').textContent)
@@ -576,7 +594,7 @@ def main():
                 return r; }""")
             revisar(rx == {"vista": True, "puntos": True, "cuadrante": True, "etiquetas": True, "ejes": True, "sinCoef": True, "chirps": True,
                            "pregunta": True, "otra": True, "custom": True, "vuelve": True, "corr": "1.000,-1.000|0.866,0.739", "debil": True, "concordancia": True, "bordes": True, "barras": True,
-                           "sectoresDefecto": True, "sectores": True, "terreno": True},
+                           "sectoresDefecto": True, "sectores": True, "mapaSectores": True, "distrito": True, "terreno": True},
                     f"vulnerabilidad, gráfico de puntos: {rx}")
             # Íconos con un indicador bajo (no sabe leer ni escribir, 2 %): cuadrícula de 100 con su frase y texto alternativo,
             # barras por distrito con la misma escala, sectores ordenados por número con al menos 200 personas y sin «Sector sin nombre»
