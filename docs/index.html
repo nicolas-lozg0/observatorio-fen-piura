@@ -43,6 +43,8 @@
        vecinos con ΔE ≥ 13,7 con daltonismo y ≥ 16,6 con visión normal. Falla a propósito dos reglas (aprobado): la crema
        casi no contrasta con el mapa (cada hexágono lleva un borde gris) y el tono pasa de amarillo a rojo */
     --v1: #fbf2d0; --v2: #eab151; --v3: #d36800; --v4: #a71a00; --v5: #5f0000;
+    /* sector buscado en el gráfico de puntos (Tarea 23): marino del design-system; ámbar oscuro como alternativa temporal */
+    --pt-buscado: #002856; --pt-buscado-ambar: #b45309;
     /* Población (menores de 15, 65 o más, sin EsSalud ni seguro privado): morados de claro a oscuro, neutros (no son una
        carencia como los de servicios). Validada con dataviz: daltonismo ΔE ≥ 14,3 y visión normal ≥ 15,0 entre vecinos; las
        dos clases claras no llegan a 3:1 con el fondo (como la crema de --v1): cada hexágono lleva borde gris y hay tabla */
@@ -75,7 +77,7 @@
     :root:not([data-theme="light"]) {
       color-scheme: dark;
       --fondo: #121211; --superficie: #1a1a19; --linea: #33332f; --esqueleto: #2a2a27;
-      --texto: #f0efec; --texto-2: #c3c2b7; --texto-3: #9a998f; --gris-ref: #5f6772; --gris-medio: #8a94a0; --gris-ref-claro: #474d56; --calor: #f59e0b; --titulo: #9ec5f4;
+      --texto: #f0efec; --texto-2: #c3c2b7; --texto-3: #9a998f; --gris-ref: #5f6772; --gris-medio: #8a94a0; --gris-ref-claro: #474d56; --calor: #f59e0b; --titulo: #9ec5f4; --pt-buscado: #9ec5f4; --pt-buscado-ambar: #f59e0b;
       --acento: #3987e5; --acento-suave: #23364d; --pista: #23364d; --alerta: #f59e0b; --alerta-suave: #2a2a27; --neutro: #2a2a27;
       --comp1: #916a18; --comp2: #914766; --comp3: #5da16d;  /* oscuro: ΔE 11,0 / 15,2; rosa 2,7:1, con rótulo visible */
       --sube: #e0612a; --baja: #3987e5;
@@ -87,7 +89,7 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
     --fondo: #121211; --superficie: #1a1a19; --linea: #33332f; --esqueleto: #2a2a27;
-    --texto: #f0efec; --texto-2: #c3c2b7; --texto-3: #9a998f; --gris-ref: #5f6772; --gris-medio: #8a94a0; --gris-ref-claro: #474d56; --calor: #f59e0b; --titulo: #9ec5f4;
+    --texto: #f0efec; --texto-2: #c3c2b7; --texto-3: #9a998f; --gris-ref: #5f6772; --gris-medio: #8a94a0; --gris-ref-claro: #474d56; --calor: #f59e0b; --titulo: #9ec5f4; --pt-buscado: #9ec5f4; --pt-buscado-ambar: #f59e0b;
     --acento: #3987e5; --acento-suave: #23364d; --pista: #23364d; --alerta: #f59e0b; --alerta-suave: #2a2a27; --neutro: #2a2a27;
     --comp1: #916a18; --comp2: #914766; --comp3: #5da16d;
     --sube: #e0612a; --baja: #3987e5;
@@ -581,6 +583,10 @@
   .puntos-loc .prom-rot { fill: var(--texto-3); font-size: 11px; }
   .puntos-loc circle { stroke: var(--superficie); stroke-width: 1.5; cursor: pointer; }
   .puntos-loc circle.sel { stroke: var(--texto); stroke-width: 2.5; }
+  .puntos-loc circle.buscado { stroke: var(--superficie); stroke-width: 1.5; }
+  .puntos-loc .guia-busca { stroke-width: 1.25; }
+  .puntos-loc .et-busca { font-weight: 700; paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; stroke-linejoin: round; }
+  .leyenda .buscado-ley { font-weight: 700; }
   .puntos-loc .et { font-weight: 600; fill: var(--texto); paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; stroke-linejoin: round; }
   .puntos-loc .globo { white-space: normal; max-width: 260px; }
   .filtros-exp { max-width: 960px; }
@@ -3364,8 +3370,8 @@ const cargarSectores = () => sectoresP ||= Promise.all([cargar("sectores_puntos.
   .then(([d, t]) => { D.sectores = d; D.terreno = t; });
 // Terreno (Tarea 22, piloto): eje horizontal de lluvia, altura relativa o pendiente; solo hay curvas de nivel para el norte de Piura
 let ptsEjeX = "lluvia";
-// TEMPORAL (Tarea 22): ?separar=enjambre dibuja un beeswarm en vez del corrimiento de ±1 %, para comparar en capturas
-const ptsSeparar = new URLSearchParams(location.search).get("separar") === "enjambre" ? "enjambre" : "corrimiento";
+// TEMPORAL (Tarea 23): ?buscado=ambar pinta el sector buscado en ámbar en vez de marino, para comparar en capturas
+const ptsColorBusca = new URLSearchParams(location.search).get("buscado") === "ambar" ? "--pt-buscado-ambar" : "--pt-buscado";
 // desplazamiento horizontal fijo de cada sector (±1 % del ancho del eje), solo visual: con la lluvia de celdas de ~5,5 km
 // muchos sectores comparten el mismo valor y se taparían; sale del código del sector, así no cambia entre redibujos
 const jitter = id => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) / 4294967295) * 2 - 1; };
@@ -3539,7 +3545,7 @@ function pintarRelacion() {
         num(pts.total)} de la Ciudad de Piura tienen dato (al menos el 80 % de su población dentro de las curvas); el resto queda sin dato de terreno. ${X.terreno === "rel" ? g("altura_relativa") : g("pendiente")} calculada
         con las curvas de nivel del núcleo Piura–Castilla (una por metro). Color del punto: lluvia de enero a abril de ${anioLluvia()} (${g("chirps")}).` : "")
       + (usaLluvia ? ` La lluvia viene de celdas de satélite de unos 5,5 km (${g("chirps")}): muchos sectores vecinos comparten el mismo valor. Para que no se tapen,
-      ${ptsSeparar === "enjambre" ? "los puntos de un mismo valor se acomodan uno al lado del otro (enjambre)" : "cada punto se corre un poco a los lados (hasta 1 % del ancho del eje)"}, solo en el dibujo; el valor real está en el globo.` : "")
+      cada punto se corre un poco a los lados (hasta 1 % del ancho del eje), solo en el dibujo, y los puntos son semitransparentes: donde se apilan, el color se ve más intenso; el valor real está en el globo.` : "")
       + ` Se omiten ${num(pts.fuera)} sectores con menos de ${D.sectores.minimo} viviendas (o personas) en la base del indicador`
       + (disp ? ` y ${num(disp)} personas de manzanas dispersas (código 9999), que no tienen ubicación en el mapa` : "") + "."
     : "Cruce descriptivo entre localidades; no muestra causalidad."
@@ -3592,33 +3598,23 @@ function pintarPuntos(X, Y, pts, cuad) {
   const colorProv = q => `var(${CATEG[orden.indexOf(q.u.slice(0, 4)) % CATEG.length]})`;
   const sect = esSect(), busca = ptsBusca.toLowerCase(), hallado = q => sect && busca.length >= 3 && q.nombre.toLowerCase().includes(busca);
   const ancho = W - m.l - m.r - 2 * pad;
-  const enjambre = sect && X.lluvia && ptsSeparar === "enjambre";
   for (const q of pts) {
-    q.sx = sx(q.x) + (sect && X.lluvia && !enjambre ? jitter(q.id) * .01 * ancho : 0); q.sy = sy(q.y);
+    q.sx = sx(q.x) + (sect && X.lluvia ? jitter(q.id) * .01 * ancho : 0); q.sy = sy(q.y);
     q.r = sect ? Math.min(8, 1.6 + .1 * Math.sqrt(q.p)) : Math.min(16, 3 + .045 * Math.sqrt(q.v)) + (cuad.ids.has(q.id) && !prov ? 2 : 0);
-  }
-  if (enjambre) {
-    // enjambre (beeswarm): de arriba abajo, cada punto se corre a los lados lo mínimo para no tocar a los ya ubicados
-    const puestos = [];
-    for (const q of [...pts].sort((a, b) => a.sy - b.sy || b.r - a.r)) {
-      const x0q = q.sx;
-      for (let k = 0; k < 400; k++) {
-        const dx = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.5;
-        q.sx = x0q + dx;
-        if (!puestos.some(o => Math.abs(o.sy - q.sy) < o.r + q.r + .6 && Math.hypot(o.sx - q.sx, o.sy - q.sy) < o.r + q.r + .6)) break;
-      }
-      q.sx = Math.max(m.l + q.r, Math.min(W - m.r - q.r, q.sx));
-      puestos.push(q);
-    }
   }
   // con eje de terreno, el color es la lluvia del año del mapa (de claro a oscuro, en el rango de los puntos)
   const llV = pts.map(q => q.ll).filter(v => v != null), llMin = Math.min(...llV), llMax = Math.max(...llV);
   const colorLl = q => q.ll == null ? "var(--gris-medio)" : `color-mix(in srgb, var(--marino) ${Math.round(35 + 65 * (llMax > llMin ? (q.ll - llMin) / (llMax - llMin) : 1))}%, #cfdff0)`;
   const marcados = pts.filter(hallado);
-  for (const q of [...pts].filter(q => !marcados.includes(q)).sort((a, b) => b.r - a.r).concat(marcados)) {  // los hallados, encima
-    const dest = cuad.ids.has(q.id), fill = prov ? colorProv(q) : X.terreno ? colorLl(q) : dest ? `var(${tono})` : "var(--gris-medio)";
-    const sel = sect ? hallado(q) : q.id === vulLoc;
-    svg += `<circle data-loc="${q.id}" cx="${q.sx}" cy="${q.sy}" r="${q.r + (sel && sect ? 2 : 0)}" fill="${fill}"${prov ? ' fill-opacity=".9"' : sect ? ' fill-opacity=".75"' : ""}${sel ? ' class="sel"' : ""}/>`;
+  // por sector: puntos semitransparentes (0,5; 0,3 con una búsqueda activa) para que se note la densidad de las columnas; los buscados,
+  // en su propio color, 1,5 veces más grandes, con borde blanco y encima de todo (Tarea 23)
+  const opac = busca.length >= 3 ? .3 : .5;
+  for (const q of marcados) q.r *= 1.5;
+  for (const q of [...pts].filter(q => !marcados.includes(q)).sort((a, b) => b.r - a.r).concat(marcados)) {
+    const dest = cuad.ids.has(q.id), buscado = marcados.includes(q);
+    const fill = buscado ? `var(${ptsColorBusca})` : prov ? colorProv(q) : X.terreno ? colorLl(q) : dest ? `var(${tono})` : "var(--gris-medio)";
+    svg += sect ? `<circle data-loc="${q.id}" cx="${q.sx}" cy="${q.sy}" r="${q.r}" fill="${fill}"${buscado ? ' class="buscado"' : ` fill-opacity="${opac}"`}/>`
+      : `<circle data-loc="${q.id}" cx="${q.sx}" cy="${q.sy}" r="${q.r}" fill="${fill}"${prov ? ' fill-opacity=".9"' : ""}${q.id === vulLoc ? ' class="sel"' : ""}/>`;
   }
   // etiquetas: la localidad elegida, la ciudad de Piura, las del cuadrante y los extremos de cada eje; si chocan, solo en el globo
   const ext = new Set([...["x", "y"].flatMap(c => { const o = [...pts].sort((a, b) => a[c] - b[c]); return [o[0]?.id, o.at(-1)?.id]; })]);
@@ -3626,15 +3622,31 @@ function pintarPuntos(X, Y, pts, cuad) {
   const choca = (r, cs) => cs.some(c => r[0] < c[2] && r[2] > c[0] && r[1] < c[3] && r[3] > c[1]);
   const cajas = pts.map(q => [q.sx - q.r, q.sy - q.r, q.sx + q.r, q.sy + q.r]), etiquetas = [];
   if (cuad.mx != null) cajas.push([W - m.r + 2, y0 - 9, W, y0 + 7], [x0 - 30, m.t - 20, x0 + 30, m.t - 2]);  // los dos «promedio»
-  // con sectores se rotulan solo los hallados por el buscador (hasta 5) y los 3 más altos del cuadrante
-  const aRotular = sect ? [...marcados.slice(0, 5), ...pts.filter(q => cuad.ids.has(q.id)).sort((a, b) => b.y - a.y).slice(0, 3)]
+  // sectores buscados (hasta 3): nombre al costado con una línea guía corta, sin tapar puntos ni salirse del área del gráfico
+  for (const q of marcados.slice(0, 3)) {
+    const nombre = q.nombre.replace(/^Sector (cerca de )?/, ""), w = anchoTexto(nombre) + 8, h = 16;
+    const cand = [];
+    for (const d of [14, 26, 44]) cand.push([q.sx + q.r + d, q.sy - h / 2, 1], [q.sx - q.r - d - w, q.sy - h / 2, -1],
+      [q.sx + q.r + d * .7, q.sy - q.r - d * .7 - h, 1], [q.sx + q.r + d * .7, q.sy + q.r + d * .7, 1],
+      [q.sx - q.r - d * .7 - w, q.sy - q.r - d * .7 - h, -1], [q.sx - q.r - d * .7 - w, q.sy + q.r + d * .7, -1]);
+    const dentro = ([x, y]) => x >= m.l && x + w <= W - m.r && y >= m.t && y + h <= H - m.b;
+    const otros = cajas.filter(c => !(c[0] === q.sx - q.r && c[1] === q.sy - q.r));  // sin la caja del propio punto
+    const pos = cand.find(c => dentro(c) && !choca([c[0], c[1], c[0] + w, c[1] + h], otros)) ?? cand.find(dentro) ?? cand[0];
+    const [x, y, lado] = pos, ax = lado > 0 ? x : x + w, ay = y + h / 2;
+    // la línea va del borde del punto al borde del rótulo
+    const ang = Math.atan2(ay - q.sy, ax - q.sx);
+    svg += `<line class="guia-busca" x1="${q.sx + Math.cos(ang) * (q.r + 1.5)}" y1="${q.sy + Math.sin(ang) * (q.r + 1.5)}" x2="${ax}" y2="${ay}" style="stroke: var(${ptsColorBusca})"/>`;
+    etiquetas.push(`<text class="et et-busca" x="${lado > 0 ? x + 4 : x + w - 4}" y="${ay + 4}" text-anchor="${lado > 0 ? "start" : "end"}" style="fill: var(${ptsColorBusca})">${esc(nombre)}</text>`);
+    cajas.push([x, y, x + w, y + h]);
+  }
+  // sin búsqueda, con sectores se rotulan los 3 más altos del cuadrante
+  const aRotular = sect ? (marcados.length ? [] : pts.filter(q => cuad.ids.has(q.id)).sort((a, b) => b.y - a.y).slice(0, 3))
     : pts.filter(q => q.id === vulLoc || q.id === "metro" || cuad.ids.has(q.id) || ext.has(q.id)).sort((a, b) => prioridad(a) - prioridad(b) || b.v - a.v);
   for (const q of aRotular) {
     const nombre = q.id === "metro" ? "Ciudad de Piura" : sect ? q.nombre.replace(/^Sector (cerca de )?/, "") : q.nombre, w = anchoTexto(nombre), h = 14, propia = c => c[0] === q.sx - q.r && c[1] === q.sy - q.r;
     const pos = [[q.sx + q.r + 4, q.sy], [q.sx - q.r - 4 - w, q.sy], [q.sx - w / 2, q.sy - q.r - 9], [q.sx - w / 2, q.sy + q.r + 9]]
       .find(([x, y]) => x >= 0 && x + w <= W - m.r + 60 && y - h / 2 >= 2 && y + h / 2 <= H - m.b && !choca([x, y - h / 2, x + w, y + h / 2], cajas.filter(c => !propia(c))))
-      // el sector buscado siempre lleva su nombre: a la derecha o, si no cabe, a la izquierda
-      ?? (marcados.includes(q) ? [q.sx + q.r + 4 + w <= W - m.r + 60 ? q.sx + q.r + 4 : q.sx - q.r - 4 - w, q.sy] : null);
+      ;
     if (!pos) continue;
     cajas.push([pos[0], pos[1] - h / 2, pos[0] + w, pos[1] + h / 2]);
     etiquetas.push(`<text class="et" x="${pos[0]}" y="${pos[1] + 4}">${esc(nombre)}</text>`);
@@ -3657,13 +3669,14 @@ function pintarPuntos(X, Y, pts, cuad) {
   const resumen = `${ptsRotulo(Y)} contra ${ptsRotulo(X)}: ${pts.length} ${sect ? "sectores" : "localidades"}. ${$("vul-comp-titular").textContent}`;
   el.innerHTML = `<p class="eje-y">${esc(ptsRotulo(Y))}</p><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(resumen)}">${svg}${etiquetas.join("")}${rotulo}</svg><div class="globo"></div>`;
   el._pintado = { X, Y, pts, tono };
-  $("pts-leyenda").innerHTML = prov ? `<span class="sin-muestra">Provincia:</span>` + orden.filter(c => pts.some(q => q.u.startsWith(c)))
+  $("pts-leyenda").innerHTML = (prov ? `<span class="sin-muestra">Provincia:</span>` + orden.filter(c => pts.some(q => q.u.startsWith(c)))
     .map(c => `<span class="circulo" style="--c:var(${CATEG[orden.indexOf(c) % CATEG.length]})">${esc(PROVINCIAS[c])}</span>`).join("")
     : X.terreno ? `<span class="sin-muestra">Color: lluvia de enero a abril de ${anioLluvia()}, de ${lluviaTxt(llMin)} (claro) a ${lluviaTxt(llMax)} (oscuro)</span>${
       cuad.izq ? `<span class="caja" style="--c:color-mix(in srgb, var(${tono}) 25%, transparent)">${esc(rot)}</span>` : ""}`
-    : `<span class="circulo" style="--c:var(${tono})">${esc(rot)}</span><span class="circulo" style="--c:var(--gris-medio)">Resto de ${sect ? "sectores" : "localidades"}</span>`
-    + (sect && busca.length >= 3 ? `<span class="sin-muestra">${marcados.length ? `Borde negro: ${num(marcados.length)} ${marcados.length === 1 ? "sector" : "sectores"} con «${esc(ptsBusca)}»`
-      : `Ningún sector con «${esc(ptsBusca)}» en esta vista`}</span>` : "");
+    : `<span class="circulo" style="--c:var(${tono})">${esc(rot)}</span><span class="circulo" style="--c:var(--gris-medio)">Resto de ${sect ? "sectores" : "localidades"}</span>`)
+    + (sect && busca.length >= 3 ? (marcados.length ? `<span class="circulo buscado-ley" style="--c:var(${ptsColorBusca})">${marcados.length === 1
+      ? `${esc(marcados[0].nombre.replace(/^Sector /, ""))} (buscado)` : `${num(marcados.length)} sectores con «${esc(ptsBusca)}»${marcados.length > 3 ? ` (se rotulan 3 y ${num(marcados.length - 3)} más)` : ""}`}</span>`
+      : `<span class="sin-muestra">Ningún sector con «${esc(ptsBusca)}» en esta vista</span>`) : "");
 }
 
 function pintarVulDetalle() {

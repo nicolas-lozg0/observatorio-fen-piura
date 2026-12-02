@@ -542,8 +542,12 @@ def main():
                   && S.pts.every(q => crudo.get(q.id)[indS.k][1] >= D.sectores.minimo && q.x === crudo.get(q.id).ll[j] && q.loc === 'metro')
                   && /hasta 1 % del ancho del eje/.test($('vul-comp-nota').textContent) && /^(En|Entre) los /.test($('vul-comp-titular').textContent);
                 $('f-pts-busca').value = 'Quinta Ana'; $('f-pts-busca').dispatchEvent(new Event('input')); await espera(300);
-                r.sectores &&= document.querySelectorAll('#pts-grafico circle.sel').length >= 1
-                  && [...document.querySelectorAll('#pts-grafico .et')].some(e => /Quinta Ana María/.test(e.textContent));
+                // buscado (Tarea 23): color propio y encima de todo, rótulo con línea guía, los demás a 0,3 de opacidad y su ítem en la leyenda
+                const cs = [...document.querySelectorAll('#pts-grafico circle')], bus = cs.filter(c => c.classList.contains('buscado'));
+                r.sectores &&= bus.length >= 1 && cs.at(-1).classList.contains('buscado') && document.querySelectorAll('#pts-grafico .guia-busca').length >= 1
+                  && [...document.querySelectorAll('#pts-grafico .et-busca')].some(e => /Quinta Ana María/.test(e.textContent))
+                  && cs.filter(c => !c.classList.contains('buscado')).every(c => c.getAttribute('fill-opacity') === '0.3')
+                  && /Quinta Ana María \(buscado\)/.test($('pts-leyenda').textContent);
                 $('f-pts-busca').value = ''; $('f-pts-busca').dispatchEvent(new Event('input'));
                 // terreno (Tarea 22): solo sectores con dato, nota de cobertura, contorno en el mapa; otra localidad vuelve a la lluvia
                 $('f-pts-ejex').value = 'rel'; $('f-pts-ejex').dispatchEvent(new Event('change')); await espera(400);
