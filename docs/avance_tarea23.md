@@ -38,6 +38,6 @@
 
 ## Pendiente
 
-- Elegir entre marino y ámbar, y quitar `?buscado=ambar`.
+- Color elegido: marino. Se quitó `?buscado=ambar` y el token del ámbar; en el eje de altura relativa el punto marino se distingue sin anillo extra (opaco frente a los azules a 0,3).
 - Después de la revisión: Tarea B (agro). Su resumen irá en `docs/avance_tarea24.md`.
 - Sin push.

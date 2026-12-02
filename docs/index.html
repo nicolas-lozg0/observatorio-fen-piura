@@ -43,8 +43,8 @@
        vecinos con ΔE ≥ 13,7 con daltonismo y ≥ 16,6 con visión normal. Falla a propósito dos reglas (aprobado): la crema
        casi no contrasta con el mapa (cada hexágono lleva un borde gris) y el tono pasa de amarillo a rojo */
     --v1: #fbf2d0; --v2: #eab151; --v3: #d36800; --v4: #a71a00; --v5: #5f0000;
-    /* sector buscado en el gráfico de puntos (Tarea 23): marino del design-system; ámbar oscuro como alternativa temporal */
-    --pt-buscado: #002856; --pt-buscado-ambar: #b45309;
+    /* sector buscado en el gráfico de puntos (Tarea 23): marino del design-system (en modo oscuro, su versión clara) */
+    --pt-buscado: #002856;
     /* Población (menores de 15, 65 o más, sin EsSalud ni seguro privado): morados de claro a oscuro, neutros (no son una
        carencia como los de servicios). Validada con dataviz: daltonismo ΔE ≥ 14,3 y visión normal ≥ 15,0 entre vecinos; las
        dos clases claras no llegan a 3:1 con el fondo (como la crema de --v1): cada hexágono lleva borde gris y hay tabla */
@@ -77,7 +77,7 @@
     :root:not([data-theme="light"]) {
       color-scheme: dark;
       --fondo: #121211; --superficie: #1a1a19; --linea: #33332f; --esqueleto: #2a2a27;
-      --texto: #f0efec; --texto-2: #c3c2b7; --texto-3: #9a998f; --gris-ref: #5f6772; --gris-medio: #8a94a0; --gris-ref-claro: #474d56; --calor: #f59e0b; --titulo: #9ec5f4; --pt-buscado: #9ec5f4; --pt-buscado-ambar: #f59e0b;
+      --texto: #f0efec; --texto-2: #c3c2b7; --texto-3: #9a998f; --gris-ref: #5f6772; --gris-medio: #8a94a0; --gris-ref-claro: #474d56; --calor: #f59e0b; --titulo: #9ec5f4; --pt-buscado: #9ec5f4;
       --acento: #3987e5; --acento-suave: #23364d; --pista: #23364d; --alerta: #f59e0b; --alerta-suave: #2a2a27; --neutro: #2a2a27;
       --comp1: #916a18; --comp2: #914766; --comp3: #5da16d;  /* oscuro: ΔE 11,0 / 15,2; rosa 2,7:1, con rótulo visible */
       --sube: #e0612a; --baja: #3987e5;
@@ -89,7 +89,7 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
     --fondo: #121211; --superficie: #1a1a19; --linea: #33332f; --esqueleto: #2a2a27;
-    --texto: #f0efec; --texto-2: #c3c2b7; --texto-3: #9a998f; --gris-ref: #5f6772; --gris-medio: #8a94a0; --gris-ref-claro: #474d56; --calor: #f59e0b; --titulo: #9ec5f4; --pt-buscado: #9ec5f4; --pt-buscado-ambar: #f59e0b;
+    --texto: #f0efec; --texto-2: #c3c2b7; --texto-3: #9a998f; --gris-ref: #5f6772; --gris-medio: #8a94a0; --gris-ref-claro: #474d56; --calor: #f59e0b; --titulo: #9ec5f4; --pt-buscado: #9ec5f4;
     --acento: #3987e5; --acento-suave: #23364d; --pista: #23364d; --alerta: #f59e0b; --alerta-suave: #2a2a27; --neutro: #2a2a27;
     --comp1: #916a18; --comp2: #914766; --comp3: #5da16d;
     --sube: #e0612a; --baja: #3987e5;
@@ -3370,8 +3370,7 @@ const cargarSectores = () => sectoresP ||= Promise.all([cargar("sectores_puntos.
   .then(([d, t]) => { D.sectores = d; D.terreno = t; });
 // Terreno (Tarea 22, piloto): eje horizontal de lluvia, altura relativa o pendiente; solo hay curvas de nivel para el norte de Piura
 let ptsEjeX = "lluvia";
-// TEMPORAL (Tarea 23): ?buscado=ambar pinta el sector buscado en ámbar en vez de marino, para comparar en capturas
-const ptsColorBusca = new URLSearchParams(location.search).get("buscado") === "ambar" ? "--pt-buscado-ambar" : "--pt-buscado";
+const ptsColorBusca = "--pt-buscado";  // sector buscado: marino (Tarea 23)
 // desplazamiento horizontal fijo de cada sector (±1 % del ancho del eje), solo visual: con la lluvia de celdas de ~5,5 km
 // muchos sectores comparten el mismo valor y se taparían; sale del código del sector, así no cambia entre redibujos
 const jitter = id => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) / 4294967295) * 2 - 1; };
