@@ -35,7 +35,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
-PESTANAS = ["resumen", "clima", "dengue", "gasto", "obras", "vulnerabilidad", "salud", "precios", "fuentes"]
+PESTANAS = ["resumen", "clima", "dengue", "gasto", "obras", "vulnerabilidad", "salud", "precios", "agro", "fuentes"]
 NAVEGADORES = [os.environ.get("NAVEGADOR"), "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
                "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
 fallos = []
@@ -172,6 +172,18 @@ def main():
                       && document.querySelectorAll('#tabla-canasta-res tbody tr').length === M.anios.length + 1;
                     return out; }""")
                 revisar(all(r.values()), f"{ancho}px precios: {r}")
+                # Agro (Tarea 24): 5 paneles con el pie de fuente pedido, 3 gráficos, mapa por distrito y tarjeta en el Resumen
+                pg.evaluate("location.hash = '#agro'")
+                pg.wait_for_function("document.querySelectorAll('#mapa-agro path').length > 40", timeout=20000)
+                r = pg.evaluate("""() => ({
+                    paneles: document.querySelectorAll('#agro-paneles .panel').length === 5,
+                    pie: [...document.querySelectorAll('#agro-paneles .pie')].every(p => /^Fuente: MIDAGRI-SIEA \\(base procesada por BCRP Sucursal Piura\\), datos a \\d{2}\\/\\d{4} · Cómo se calcula$/.test(p.textContent.trim())),
+                    graficos: ['g-agro-siembras', 'g-agro-verde', 'g-agro-perdidas'].every(i => !!document.querySelector('#' + i + ' svg')),
+                    parcial: /parcial/.test($('g-agro-siembras').textContent) && /Niño costero 2023/.test($('g-agro-perdidas').textContent),
+                    cultivos: document.querySelectorAll('#agro-cultivos tbody tr').length === 8,
+                    resumen: [...document.querySelectorAll('#resumen-paneles .panel h3')].some(h => /^Las siembras de esta campaña/.test(h.textContent)),
+                    detalle: document.querySelectorAll('#agro-dist tr').length === Object.keys(D.agroDist.distritos).length })""")
+                revisar(all(r.values()), f"{ancho}px agro: {r}")
                 r = pg.evaluate("""() => ({ alto: Math.min(...[...document.querySelectorAll('.pestanas a')].map(a => a.getBoundingClientRect().height)),
                     compartir: !!document.getElementById('compartir'), siguientes: document.querySelectorAll('.siguiente a').length,
                     actualizado: document.getElementById('actualizado').textContent })""")
@@ -214,7 +226,7 @@ def main():
                   && fracciones === 'Más de 1 de cada 4|1 de cada 3|Casi 1 de cada 3|6 de cada 10|1 de cada 8|1 de cada 2';
                 // orden de la grilla: lo que pesa en una emergencia primero
                 const orden = [...document.querySelectorAll('#resumen-paneles .panel > a.ver-mas')].map(a => a.getAttribute('href')).join(',');
-                const ordenOk = orden === '#dengue,#salud,#vulnerabilidad,#gasto,#obras,#precios';
+                const ordenOk = orden === '#dengue,#salud,#vulnerabilidad,#gasto,#obras,#precios,#agro';  // Agro al final (Tarea 24)
                 // ríos: un aviso naranja o rojo vuelve la línea una alerta destacada; uno amarillo, no
                 const guardado = D.rios.avisos, hoyIso = new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10);
                 const av = n => ({ numero: 9999, titulo: 'INCREMENTO DEL CAUDAL DEL RÍO ALAMOR - ESTACIÓN ALAMOR', rio: 'ALAMOR',
@@ -227,7 +239,7 @@ def main():
                 return { t, sal, esperado, regla, desfasada, franja, vul, rios };
             }""")
             revisar(r["franja"] and r["vul"] and r["rios"], f"portada: tarjeta de El Niño {r['franja']}, tarjeta de Vulnerabilidad {r['vul']}, ríos y orden {r['rios']}")
-            revisar(len(r["t"]) == 6 and all(r["t"]), f"títulos de la portada: {r['t']}")
+            revisar(len(r["t"]) == 7 and all(r["t"]), f"títulos de la portada: {r['t']}")
             # Dengue: tendencia de las 4 últimas semanas completas; cambiar una semana preliminar no la mueve
             r2 = pg.evaluate("""() => {
                 // si la sala no trajo la serie semanal (SE 46-2026), la regla se prueba con una serie sintética
