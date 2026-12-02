@@ -545,12 +545,22 @@ def main():
                 r.sectores &&= document.querySelectorAll('#pts-grafico circle.sel').length >= 1
                   && [...document.querySelectorAll('#pts-grafico .et')].some(e => /Quinta Ana María/.test(e.textContent));
                 $('f-pts-busca').value = ''; $('f-pts-busca').dispatchEvent(new Event('input'));
+                // terreno (Tarea 22): solo sectores con dato, nota de cobertura, contorno en el mapa; otra localidad vuelve a la lluvia
+                $('f-pts-ejex').value = 'rel'; $('f-pts-ejex').dispatchEvent(new Event('change')); await espera(400);
+                const ST = $('pts-grafico')._pintado, mapaLl = await mapaLluviaVulP;
+                r.terreno = ST.X.terreno === 'rel' && ST.pts.length > 50 && ST.pts.every(q => q.loc === 'metro' && D.terreno.sectores[q.id.split(':')[1]]?.alt != null)
+                  && document.querySelectorAll('#pts-grafico circle').length === ST.pts.length
+                  && /Terreno disponible solo para el norte de Piura/.test($('vul-comp-nota').textContent) && /sectores de 599/.test($('vul-comp-nota').textContent)
+                  && !!mapaLl._terreno && /más bajos que su entorno/.test($('vul-comp-titular').textContent);
+                $('f-pts-loc').value = 'sullana'; $('f-pts-loc').dispatchEvent(new Event('change')); await espera(400);
+                r.terreno &&= $('f-pts-ejex').value === 'lluvia' && !mapaLl._terreno;
+                $('f-pts-loc').value = 'metro'; $('f-pts-loc').dispatchEvent(new Event('change')); await espera(300);
                 document.querySelector('.vista-comp [data-vista=barras]').click(); await espera(200);
                 r.barras = !$('vista-barras').hidden && $('vista-puntos').hidden;
                 return r; }""")
             revisar(rx == {"vista": True, "puntos": True, "cuadrante": True, "etiquetas": True, "ejes": True, "sinCoef": True, "chirps": True,
                            "pregunta": True, "otra": True, "custom": True, "vuelve": True, "corr": "1.000,-1.000|0.866,0.739", "debil": True, "concordancia": True, "bordes": True, "barras": True,
-                           "sectoresDefecto": True, "sectores": True},
+                           "sectoresDefecto": True, "sectores": True, "terreno": True},
                     f"vulnerabilidad, gráfico de puntos: {rx}")
             # Íconos con un indicador bajo (no sabe leer ni escribir, 2 %): cuadrícula de 100 con su frase y texto alternativo,
             # barras por distrito con la misma escala, sectores ordenados por número con al menos 200 personas y sin «Sector sin nombre»
