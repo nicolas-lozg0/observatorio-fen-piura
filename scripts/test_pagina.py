@@ -444,7 +444,7 @@ def main():
                   const ciudad = datos.find(x => x.id === 'metro').lluvia;
                   r[anio] = { puntos: pts.sort().join() === datos.map(x => x.id + '|' + x.lluvia).sort().join(), barras: desde('#vul-localidades .par') === esperado,
                     // gráfico de puntos (lluvia de ese año contra el indicador): los mismos puntos que datosLocalidades
-                    tabla: desde('#vul-tabla-loc tr') === esperado, grafico: datosPuntos('ll:' + anio, 'c:' + vulInd().k)
+                    tabla: desde('#vul-tabla-loc tr') === esperado, grafico: (() => { const u = ptsUnidad; ptsUnidad = 'localidades'; const d = datosPuntos('ll:' + anio, 'c:' + vulInd().k); ptsUnidad = u; return d; })()
                       .map(q => clave(q.id, q.y, q.x)).sort().join() === esperado,
                     conLluvia: datos.every(x => typeof x.lluvia === 'number'), resaltadas: filasDest === [...dest].sort().join(),
                     frase: new RegExp(`^En ${anio} llovió más en .+La ciudad de Piura recibió ${num(ciudad)} mm`).test($('vul-lluvia-frase').textContent.replace(/\\s+/g, ' ')),
@@ -484,6 +484,9 @@ def main():
             # del panel), pregunta guiada que cambia el indicador del panel, cuadrante sombreado, etiquetas sin superponerse,
             # correlaciones en el detalle y la nota de CHIRPS solo con lluvia en un eje; la vista de barras comparte titular y nota
             rx = pg.evaluate("""async () => { const espera = ms => new Promise(r => setTimeout(r, ms)), r = {};
+                // por defecto, un punto por sector (02/12/2026); estas comprobaciones son de la vista por localidad
+                r.sectoresDefecto = $('f-pts-unidad').value === 'sectores';
+                $('f-pts-unidad').value = 'localidades'; $('f-pts-unidad').dispatchEvent(new Event('change')); await espera(300);
                 const tit = $('vul-comp-titular').textContent;
                 // la vista de puntos es la principal (por defecto)
                 r.vista = $('vista-barras').hidden && !$('vista-puntos').hidden && document.querySelector('.vista-comp [aria-pressed=true]').dataset.vista === 'puntos';
@@ -529,11 +532,25 @@ def main():
                 // ningún punto se corta en los bordes del gráfico
                 const caja = document.querySelector('#pts-grafico svg').getBoundingClientRect();
                 r.bordes = [...document.querySelectorAll('#pts-grafico circle')].every(c => { const b = c.getBoundingClientRect(); return b.left >= caja.left && b.right <= caja.right && b.top >= caja.top && b.bottom <= caja.bottom; });
+                // un punto por sector: el mínimo de 30 en la base, la lluvia real (el corrimiento es solo del dibujo), el buscador y la nota
+                $('f-pts-unidad').value = 'sectores'; $('f-pts-unidad').dispatchEvent(new Event('change'));
+                for (let k = 0; k < 50 && !D.sectores; k++) await espera(100);
+                await espera(300);
+                const S = $('pts-grafico')._pintado, indS = vulInd(), crudo = new Map(D.sectores.sectores.map(x => [`${x.loc}:${x.id}`, x]));
+                const j = lluviaSect.anios.indexOf(S.X.anio);
+                r.sectores = S.pts.length > 300 && document.querySelectorAll('#pts-grafico circle').length === S.pts.length
+                  && S.pts.every(q => crudo.get(q.id)[indS.k][1] >= D.sectores.minimo && q.x === crudo.get(q.id).ll[j] && q.loc === 'metro')
+                  && /hasta 1 % del ancho del eje/.test($('vul-comp-nota').textContent) && /^(En|Entre) los /.test($('vul-comp-titular').textContent);
+                $('f-pts-busca').value = 'Quinta Ana'; $('f-pts-busca').dispatchEvent(new Event('input')); await espera(300);
+                r.sectores &&= document.querySelectorAll('#pts-grafico circle.sel').length >= 1
+                  && [...document.querySelectorAll('#pts-grafico .et')].some(e => /Quinta Ana María/.test(e.textContent));
+                $('f-pts-busca').value = ''; $('f-pts-busca').dispatchEvent(new Event('input'));
                 document.querySelector('.vista-comp [data-vista=barras]').click(); await espera(200);
                 r.barras = !$('vista-barras').hidden && $('vista-puntos').hidden;
                 return r; }""")
             revisar(rx == {"vista": True, "puntos": True, "cuadrante": True, "etiquetas": True, "ejes": True, "sinCoef": True, "chirps": True,
-                           "pregunta": True, "otra": True, "custom": True, "vuelve": True, "corr": "1.000,-1.000|0.866,0.739", "debil": True, "concordancia": True, "bordes": True, "barras": True},
+                           "pregunta": True, "otra": True, "custom": True, "vuelve": True, "corr": "1.000,-1.000|0.866,0.739", "debil": True, "concordancia": True, "bordes": True, "barras": True,
+                           "sectoresDefecto": True, "sectores": True},
                     f"vulnerabilidad, gráfico de puntos: {rx}")
             # Íconos con un indicador bajo (no sabe leer ni escribir, 2 %): cuadrícula de 100 con su frase y texto alternativo,
             # barras por distrito con la misma escala, sectores ordenados por número con al menos 200 personas y sin «Sector sin nombre»

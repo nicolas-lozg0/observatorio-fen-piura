@@ -1084,6 +1084,12 @@
             <p class="frase" id="vul-comp-titular"></p>
             <div id="vista-puntos">
               <div class="filtros filtros-pregunta"><label>Pregunta<select id="f-pregunta"></select></label></div>
+              <div class="filtros filtros-unidad">
+                <label>Un punto por<select id="f-pts-unidad"><option value="sectores">sector (unos 350 m)</option><option value="localidades">localidad</option></select></label>
+                <label id="l-pts-loc">Localidad<select id="f-pts-loc"></select></label>
+                <label id="l-pts-busca">Buscar sector<input type="search" id="f-pts-busca" list="pts-nombres" placeholder="Ej.: Quinta Ana María" autocomplete="off"></label>
+                <datalist id="pts-nombres"></datalist>
+              </div>
               <details class="personalizar" id="pts-personalizar">
                 <summary>Personalizar</summary>
                 <div class="filtros filtros-exp">
@@ -1303,6 +1309,17 @@
             porcentajes. «Sin EsSalud ni seguro privado» es el mínimo posible, porque una persona puede tener dos seguros; es una
             aproximación y no mide informalidad laboral. Las columnas se ubican por el texto de su encabezado, se comprueba que
             cada bloque sume su total y que cada manzana con datos tenga su polígono (scripts/censo_inei.py).</li>
+          <li><strong>Gráfico de puntos por sector (02/12/2026).</strong> Por defecto, un punto por sector de unos 350 m
+            (hexágono H3 de resolución 9, el mismo del mapa, con su nombre de OpenStreetMap: «Sector cerca de …»); también se
+            puede ver un punto por localidad. Indicador del sector: suma de los numeradores entre suma de los denominadores de sus
+            manzanas (no un promedio de porcentajes); se omiten los sectores con menos de 30 viviendas (o personas) en la base del
+            indicador, el mismo corte del mapa. Las manzanas dispersas (código 9999) no tienen polígono ni ubicación: no entran en
+            ningún sector, aunque sí en los totales de distrito y de localidad. Lluvia del sector: promedio de la celda CHIRPS de
+            cada una de sus manzanas, ponderado por viviendas, sin interpolar. Como una celda mide unos 5,5 km y un sector 350 m,
+            muchos sectores vecinos tienen el mismo valor (en la Ciudad de Piura, 599 sectores tienen 47 valores distintos de lluvia
+            de 2017; los distintos son sectores del borde entre dos celdas). Para que no se tapen, cada punto se corre a los lados
+            hasta un 1 % del ancho del eje, siempre igual para cada sector; es solo visual: el valor real está en el globo. Tamaño
+            del punto: población. El buscador resalta los sectores cuyo nombre contiene el texto escrito.</li>
           <li><strong>Lluvia en Vulnerabilidad (CHIRPS v3).</strong> Lluvia mensual estimada por satélite y calibrada con
             estaciones (Climate Hazards Center, Universidad de California en Santa Bárbara), en celdas de 0,05° (unos 5,5 km);
             base entregada por la UDEP el 18/11/2026. Se usa el acumulado de enero a abril de 1983, 1998, 2017 y 2023. Va en su
@@ -3319,6 +3336,13 @@ const PROVINCIAS = { "2001": "Piura", "2002": "Ayabaca", "2003": "Huancabamba", 
   "2007": "Talara", "2008": "Sechura" };
 const CATEG = ["--cat1", "--cat2", "--cat3", "--cat4", "--cat5", "--cat6", "--cat7"];
 let vistaComp = "puntos", ptsCustom = false, ptsIniciado = false;
+// Sectores de 350 m (02/12/2026, pedido de Germán Vega): un punto por sector con nombre («Sector cerca de …»); se cargan al elegirlos
+let ptsUnidad = "sectores", ptsLocSel = "metro", ptsBusca = "", sectoresP = null;
+const esSect = () => ptsUnidad === "sectores" && vistaComp === "puntos";  // la vista de barras sigue por localidad
+const cargarSectores = () => sectoresP ||= cargar("sectores_puntos.json").then(d => D.sectores = d);
+// desplazamiento horizontal fijo de cada sector (±1 % del ancho del eje), solo visual: con la lluvia de celdas de ~5,5 km
+// muchos sectores comparten el mismo valor y se taparían; sale del código del sector, así no cambia entre redibujos
+const jitter = id => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) / 4294967295) * 2 - 1; };
 const ptsVar = v => { const [t, k] = v.split(":");
   return t === "ll" ? { lluvia: true, anio: +k } : t === "c" ? { i: D.censo.indicadores.find(x => x.k === k) } : { tot: t }; };
 const ptsRotulo = V => V.lluvia ? `Lluvia de enero a abril de ${V.anio} (${lluviaUnidad()})` : V.tot ? (V.tot === "v" ? "Viviendas" : "Población (personas)")
@@ -3336,7 +3360,7 @@ const ptsMas = V => V.lluvia ? "lluvia" : V.tot ? (V.tot === "v" ? "viviendas" :
 // rótulo del cuadrante: con lluvia × indicador, el mismo de las barras («Más lluvia y sin desagüe»); si no, «Más X y más Y»
 const rotCuad = (X, Y) => X.lluvia && Y.i ? MARCA_DESTACADA(Y.i) : `Más ${ptsMas(X)} y más ${ptsMas(Y)}`;
 function ptsValor(V, x) {
-  if (V.lluvia) return lluviaDe(lluviaSect?.localidades[x.id]?.prom, lluviaSect?.anios.indexOf(V.anio) ?? -1);
+  if (V.lluvia) return lluviaDe(x.ll ?? lluviaSect?.localidades[x.id]?.prom, lluviaSect?.anios.indexOf(V.anio) ?? -1);
   if (V.tot) return x[V.tot];
   const [n, d] = x[V.i.k]; return valVul(V.i, n, d);
 }
@@ -3344,6 +3368,15 @@ function ptsValor(V, x) {
 const ptsEjes = () => vistaComp === "puntos" && ptsCustom ? [$("f-pts-x").value, $("f-pts-y").value] : [`ll:${anioLluvia()}`, `c:${vulInd().k}`];
 function datosPuntos(vx, vy) {
   const X = ptsVar(vx), Y = ptsVar(vy);
+  if (esSect()) {
+    // el mismo mínimo del mapa: al menos 30 viviendas (o personas) en la base de cada indicador usado
+    const base = (V, x) => !V.i || x[V.i.k][1] >= D.sectores.minimo;
+    const todos = D.sectores.sectores.filter(x => ptsLocSel === "todas" || x.loc === ptsLocSel);
+    const pts = todos.filter(x => base(X, x) && base(Y, x)).map(x => ({ id: `${x.loc}:${x.id}`, nombre: x.n, u: x.u, loc: x.loc, v: x.v, p: x.p,
+      x: ptsValor(X, x), y: ptsValor(Y, x) })).filter(q => q.x != null && q.y != null);
+    pts.fuera = todos.length - pts.length;
+    return pts;
+  }
   return D.censo.localidades.map(x => ({ id: x.id, nombre: x.nombre, u: x.u, v: x.v, p: x.p, x: ptsValor(X, x), y: ptsValor(Y, x) }))
     .filter(q => q.x != null && q.y != null);
 }
@@ -3360,14 +3393,18 @@ function corrPond(ps, conPeso = true) {
 // Titular en palabras (sin coeficientes): la tendencia y las localidades del cuadrante destacado. Bajo 0,2 en valor absoluto, «no
 // hay una relación clara»; de 0,2 a 0,4, «débil»; de 0,4 a 0,6, sin adjetivo; desde 0,6, «marcada»
 function titularRelacion(X, Y, pts, cuad) {
-  if (pts.length < 3) return `Muy pocas localidades para comparar (${pts.length}).`;
+  const [las, uds] = esSect() ? ["los", "sectores"] : ["las", "localidades"];
+  if (pts.length < 3) return `Muy pocos ${uds} para comparar (${pts.length}).`;
   const r = corrPond(pts, false), a = Math.abs(r ?? 0), nx = ptsNombre(X), ny = ptsNombre(Y);
-  let t = r == null || a < .2 ? `Entre las ${pts.length} localidades no hay una relación clara entre ${nx} y ${ny}.`
-    : `${X.lluvia ? `En las localidades donde llovió más en ${X.anio}` : `En las localidades donde ${nx} ${ptsGenero(X).pl ? "son mayores" : "es mayor"}`}, ${ny} ${
+  let t = r == null || a < .2 ? `Entre ${las} ${num(pts.length)} ${uds} no hay una relación clara entre ${nx} y ${ny}.`
+    : `${X.lluvia ? `En ${las} ${uds} donde llovió más en ${X.anio}` : `En ${las} ${uds} donde ${nx} ${ptsGenero(X).pl ? "son mayores" : "es mayor"}`}, ${ny} ${
       ptsGenero(Y).pl ? "tienden" : "tiende"} a ser ${r > 0 ? `más ${concuerda(Y, ["alto", "alta"])}` : `más ${concuerda(Y, ["bajo", "baja"])}`}${
       a < .4 ? " (relación débil)" : a >= .6 ? " (relación marcada)" : ""}.`;
   const rs = pts.filter(q => cuad.ids.has(q.id)).sort((p, q) => q.y - p.y);
   const rot = rotCuad(X, Y);
+  // con cientos de sectores se nombran los 3 de mayor valor y se cuenta el resto
+  if (esSect()) return t + (rs.length ? ` ${esc(rot)} (por encima del promedio en las dos): ${num(rs.length)} sectores, entre ellos ${
+    lista([...new Set(rs.map(q => q.nombre.replace(/^Sector /, "")))].slice(0, 3).map(n => `<strong>${esc(n)}</strong>`))}.` : "");
   t += rs.length ? ` ${esc(rot)} (por encima del promedio en las dos): ${lista(rs.map(q => `<strong>${esc(q.nombre)}</strong>`))}.`
     : ` Ninguna localidad está a la vez por encima del promedio en ${ptsMas(X)} y en ${ptsMas(Y)}.`;
   return t;
@@ -3382,6 +3419,11 @@ function iniciarPuntos() {
   $("f-pts-x").innerHTML = $("f-pts-y").innerHTML = opts;
   for (const id of ["f-pts-x", "f-pts-y"]) $(id).onchange = () => { ptsCustom = true; pintarRelacion(); };
   $("f-pts-prov").onchange = () => pintarRelacion();
+  $("f-pts-unidad").onchange = () => { ptsUnidad = $("f-pts-unidad").value; ptsBusca = $("f-pts-busca").value = ""; pintarRelacion(); };
+  $("f-pts-loc").innerHTML = D.censo.localidades.map(x => `<option value="${x.id}">${esc(x.id === "metro" ? "Ciudad de Piura" : x.nombre)}</option>`).join("")
+    + `<option value="todas">Todas (26 localidades)</option>`;
+  $("f-pts-loc").onchange = () => { ptsLocSel = $("f-pts-loc").value; ptsBusca = $("f-pts-busca").value = ""; pintarRelacion(); };
+  $("f-pts-busca").oninput = () => { ptsBusca = $("f-pts-busca").value.trim(); pintarRelacion(); };
   $("pts-personalizar").ontoggle = () => { if ($("pts-personalizar").open && !ptsCustom) [$("f-pts-x").value, $("f-pts-y").value] = ptsEjes(); };
   $("f-pregunta").onchange = () => { ptsCustom = false; const k = $("f-pregunta").value;
     if (k && k !== $("f-vul").value) { $("f-vul").value = k; cambiarVul({ target: $("f-vul") }); } else pintarRelacion(); };
@@ -3402,8 +3444,10 @@ function ptsGlobo(c) {
   if (!globo) return;
   if (!c || !P) { globo.style.display = "none"; return; }
   const q = P.pts.find(x => x.id === c.dataset.loc);
-  globo.innerHTML = `<strong>${esc(q.nombre)}</strong><br>${esc(ptsRotulo(P.X).replace(/ \(.*\)$/, ""))}: <strong>${ptsFmt(P.X, q.x)}</strong>
-    <br>${esc(ptsRotulo(P.Y).replace(/ \(.*\)$/, ""))}: <strong>${ptsFmt(P.Y, q.y)}</strong><br>${num(q.v)} viviendas`;
+  const donde = q.loc ? `<br>${esc(lugar(D.censo.distritos[q.u]?.nombre ?? ""))}${q.loc !== "metro" || ptsLocSel === "todas"
+    ? ` · ${esc(D.censo.localidades.find(x => x.id === q.loc)?.nombre ?? "")}` : ""}` : "";
+  globo.innerHTML = `<strong>${esc(q.nombre)}</strong>${donde}<br>${esc(ptsRotulo(P.X).replace(/ \(.*\)$/, ""))}: <strong>${ptsFmt(P.X, q.x)}</strong>
+    <br>${esc(ptsRotulo(P.Y).replace(/ \(.*\)$/, ""))}: <strong>${ptsFmt(P.Y, q.y)}</strong><br>${q.loc ? `${num(q.p)} personas, ${num(q.v)} viviendas` : `${num(q.v)} viviendas`}`;
   globo.style.display = "block";
   const w = el.clientWidth, b = c.getBoundingClientRect(), e = el.getBoundingClientRect(), cx = b.left + b.width / 2 - e.left, cy = b.top + b.height / 2 - e.top;
   globo.style.left = Math.max(0, Math.min(w - globo.offsetWidth, cx > w / 2 ? cx - globo.offsetWidth - 12 : cx + 12)) + "px";
@@ -3424,13 +3468,33 @@ function pintarRelacion() {
   const [vx, vy] = ptsEjes(), X = ptsVar(vx), Y = ptsVar(vy), puntos = vistaComp === "puntos";
   const usaLluvia = X.lluvia || Y.lluvia;
   if (usaLluvia && !conLluvia) { $("vul-comp-titular").textContent = "Cargando la lluvia…"; return; }
-  const pts = datosPuntos(vx, vy).map(q => ({ ...q, peso: q.v })), cuad = cuadrante(pts), a = X.lluvia ? X.anio : Y.anio;
+  // la vista de barras sigue por localidad; los controles de sector solo se ven en la de puntos con sectores
+  const sect = esSect();
+  for (const id of ["l-pts-loc", "l-pts-busca"]) $(id).hidden = !sect;
+  if (sect && !D.sectores) { $("vul-comp-titular").textContent = "Cargando los sectores…"; cargarSectores().then(pintarRelacion); return; }
+  const crudos = datosPuntos(vx, vy), pts = Object.assign(crudos.map(q => ({ ...q, peso: q.v })), { fuera: crudos.fuera }), cuad = cuadrante(pts), a = X.lluvia ? X.anio : Y.anio;
   $("vul-comp-titular").innerHTML = titularRelacion(X, Y, pts, cuad)
     + (usaLluvia && String(a) === "1983" ? ` En 1983 el satélite subestima mucho la lluvia de la costa: compárese con cuidado.` : "");
-  $("vul-comp-nota").textContent = "Cruce descriptivo entre localidades; no muestra causalidad."
+  const disp = sect && Object.entries(D.sectores.dispersas).filter(([k]) => ptsLocSel === "todas" || k === ptsLocSel)
+    .reduce((s_, [, d]) => s_ + (d?.p ?? 0), 0);
+  $("vul-comp-nota").textContent = sect
+    ? `Cruce descriptivo entre sectores de unos 350 m; no muestra causalidad. Líneas punteadas: promedio simple de los sectores. Tamaño del punto: población.`
+      + (usaLluvia ? ` La lluvia viene de celdas de satélite de unos 5,5 km (CHIRPS): muchos sectores vecinos comparten el mismo valor. Para que no se tapen,
+      cada punto se corre un poco a los lados (hasta 1 % del ancho del eje), solo en el dibujo; el valor real está en el globo.` : "")
+      + ` Se omiten ${num(pts.fuera)} sectores con menos de ${D.sectores.minimo} viviendas (o personas) en la base del indicador`
+      + (disp ? ` y ${num(disp)} personas de manzanas dispersas (código 9999), que no tienen ubicación en el mapa` : "") + "."
+    : "Cruce descriptivo entre localidades; no muestra causalidad."
     + (puntos ? " Líneas punteadas: promedio simple de las localidades (sin ponderar). Tamaño del punto: viviendas." : "")
     + (usaLluvia ? " Lluvia estimada por satélite (CHIRPS, celdas de ~5,5 km): muestra qué zonas recibieron más lluvia, no qué viviendas se inundaron." : "");
   if (!puntos) return;
+  if (sect) {
+    $("pts-nombres").innerHTML = [...new Set(pts.map(q => q.nombre))].sort().map(n => `<option value="${esc(n)}">`).join("");
+    const r0 = corrPond(pts, false), r1 = corrPond(pts.map(q => ({ ...q, peso: q.p })));
+    $("pts-detalle").textContent = r0 == null ? `Una de las dos variables no cambia entre sectores (${pts.length}).`
+      : `Correlación sin ponderar: ${num(r0, 2)}; ponderada por población: ${num(r1, 2)} (${num(pts.length)} sectores). La del titular es la sin ponderar.`;
+    pintarPuntos(X, Y, pts, cuad);
+    return;
+  }
   // detalle: correlaciones con el número de localidades y el peso de la ciudad de Piura
   const r0 = corrPond(pts, false), r1 = corrPond(pts), metro = pts.find(q => q.id === "metro"), totV = pts.reduce((s, q) => s + q.v, 0);
   $("pts-detalle").textContent = r0 == null ? `Una de las dos variables no cambia entre localidades (${pts.length}).`
@@ -3442,12 +3506,14 @@ function pintarPuntos(X, Y, pts, cuad) {
   // margen derecho para «promedio» (fuera del área de datos) y superior para el rótulo vertical o el del cuadrante si no cabe
   const el = $("pts-grafico"), W = Math.max(300, el.clientWidth || 640), celular = W < 500, H = celular ? 340 : 420;
   const m = { l: 46, r: 64, t: 24, b: 46 }, prov = $("f-pts-prov").checked;
-  const pasoEje = max => [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000].find(p => max / p <= (celular ? 4 : 6)) || 500000;
+  const pasoEje = (max, lim = celular ? 4 : 6) => [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000].find(p => max / p <= lim) || 500000;
   const tope = (V, max, paso) => { const t = Math.max(paso, Math.ceil(max * 1.03 / paso) * paso); return V.i && !esMag(V.i) ? Math.min(100, t) : t; };
-  const maxX = Math.max(0, ...pts.map(q => q.x)), maxY = Math.max(0, ...pts.map(q => q.y));
-  const px = pasoEje(maxX || 1), py = pasoEje(maxY || 1), tX = tope(X, maxX, px), tY = tope(Y, maxY, py);
+  const maxX = Math.max(0, ...pts.map(q => q.x)), maxY = Math.max(0, ...pts.map(q => q.y)), minX = Math.min(...pts.map(q => q.x));
+  // con sectores y lluvia, el eje empieza cerca del mínimo (si no, los puntos quedan apretados en un tramo angosto)
+  const sectX = esSect() && X.lluvia, px = sectX ? pasoEje(Math.max(1, maxX - minX), celular ? 3 : 6) : pasoEje(maxX || 1), py = pasoEje(maxY || 1);
+  const x0e = sectX ? Math.floor(minX / px) * px : 0, tX = Math.max(x0e + px, tope(X, maxX, px)), tY = tope(Y, maxY, py);
   const pad = 18;  // margen interno: el radio máximo (16 px) y su borde; ningún punto se corta en los bordes
-  const sx = v => m.l + pad + v * (W - m.l - m.r - 2 * pad) / tX, sy = v => H - m.b - pad - v * (H - m.t - m.b - 2 * pad) / tY;
+  const sx = v => m.l + pad + (v - x0e) * (W - m.l - m.r - 2 * pad) / (tX - x0e), sy = v => H - m.b - pad - v * (H - m.t - m.b - 2 * pad) / tY;
   const fmtEje = v => num(v, v % 1 ? 1 : 0);
   // color del cuadrante: el del indicador (paleta del mapa: rojo en servicios, vivienda y hogar; morado en población); el resto,
   // gris medio. Validado con dataviz: ΔE con daltonismo ≥ 21 entre el color y el gris, y contraste ≥ 3:1 sobre blanco
@@ -3456,7 +3522,7 @@ function pintarPuntos(X, Y, pts, cuad) {
   let svg = "";
   if (cuad.mx != null) svg += `<rect x="${x0}" y="${m.t}" width="${W - m.r - x0}" height="${y0 - m.t}" style="fill: color-mix(in srgb, var(${tono}) 9%, transparent)"/>`;
   for (let v = 0; v <= tY + 1e-9; v += py) svg += `<line class="rejilla" x1="${m.l}" x2="${W - m.r}" y1="${sy(v)}" y2="${sy(v)}"/><text class="tick" x="${m.l - 6}" y="${sy(v) + 4}" text-anchor="end">${fmtEje(v)}</text>`;
-  for (let v = 0; v <= tX + 1e-9; v += px) svg += `<line class="rejilla" y1="${m.t}" y2="${H - m.b}" x1="${sx(v)}" x2="${sx(v)}"/><text class="tick" x="${sx(v)}" y="${H - m.b + 16}" text-anchor="middle">${fmtEje(v)}</text>`;
+  for (let v = x0e; v <= tX + 1e-9; v += px) svg += `<line class="rejilla" y1="${m.t}" y2="${H - m.b}" x1="${sx(v)}" x2="${sx(v)}"/><text class="tick" x="${sx(v)}" y="${H - m.b + 16}" text-anchor="middle">${fmtEje(v)}</text>`;
   // líneas de referencia en el promedio simple de cada eje; «promedio», fuera del área de datos (a la derecha y arriba)
   if (cuad.mx != null) svg += `<line class="prom" x1="${x0}" x2="${x0}" y1="${m.t}" y2="${H - m.b}"/><line class="prom" x1="${m.l}" x2="${W - m.r}" y1="${y0}" y2="${y0}"/>
     <text class="prom-rot" x="${W - m.r + 4}" y="${y0 + 4}">promedio</text>`;
@@ -3464,10 +3530,17 @@ function pintarPuntos(X, Y, pts, cuad) {
   // puntos: área según viviendas (raíz cuadrada, tope 16 px); los del cuadrante, en el color del indicador y 2 px más grandes
   const orden = [...new Set(D.censo.localidades.map(x => x.u.slice(0, 4)))].sort();
   const colorProv = q => `var(${CATEG[orden.indexOf(q.u.slice(0, 4)) % CATEG.length]})`;
-  for (const q of pts) { q.sx = sx(q.x); q.sy = sy(q.y); q.r = Math.min(16, 3 + .045 * Math.sqrt(q.v)) + (cuad.ids.has(q.id) && !prov ? 2 : 0); }
-  for (const q of [...pts].sort((a, b) => b.r - a.r)) {
+  const sect = esSect(), busca = ptsBusca.toLowerCase(), hallado = q => sect && busca.length >= 3 && q.nombre.toLowerCase().includes(busca);
+  const ancho = W - m.l - m.r - 2 * pad;
+  for (const q of pts) {
+    q.sx = sx(q.x) + (sect && X.lluvia ? jitter(q.id) * .01 * ancho : 0); q.sy = sy(q.y);
+    q.r = sect ? Math.min(8, 1.6 + .1 * Math.sqrt(q.p)) : Math.min(16, 3 + .045 * Math.sqrt(q.v)) + (cuad.ids.has(q.id) && !prov ? 2 : 0);
+  }
+  const marcados = pts.filter(hallado);
+  for (const q of [...pts].filter(q => !marcados.includes(q)).sort((a, b) => b.r - a.r).concat(marcados)) {  // los hallados, encima
     const dest = cuad.ids.has(q.id), fill = prov ? colorProv(q) : dest ? `var(${tono})` : "var(--gris-medio)";
-    svg += `<circle data-loc="${q.id}" cx="${q.sx}" cy="${q.sy}" r="${q.r}" fill="${fill}"${prov ? ' fill-opacity=".9"' : ""}${q.id === vulLoc ? ' class="sel"' : ""}/>`;
+    const sel = sect ? hallado(q) : q.id === vulLoc;
+    svg += `<circle data-loc="${q.id}" cx="${q.sx}" cy="${q.sy}" r="${q.r + (sel && sect ? 2 : 0)}" fill="${fill}"${prov ? ' fill-opacity=".9"' : sect ? ' fill-opacity=".75"' : ""}${sel ? ' class="sel"' : ""}/>`;
   }
   // etiquetas: la localidad elegida, la ciudad de Piura, las del cuadrante y los extremos de cada eje; si chocan, solo en el globo
   const ext = new Set([...["x", "y"].flatMap(c => { const o = [...pts].sort((a, b) => a[c] - b[c]); return [o[0]?.id, o.at(-1)?.id]; })]);
@@ -3475,10 +3548,15 @@ function pintarPuntos(X, Y, pts, cuad) {
   const choca = (r, cs) => cs.some(c => r[0] < c[2] && r[2] > c[0] && r[1] < c[3] && r[3] > c[1]);
   const cajas = pts.map(q => [q.sx - q.r, q.sy - q.r, q.sx + q.r, q.sy + q.r]), etiquetas = [];
   if (cuad.mx != null) cajas.push([W - m.r + 2, y0 - 9, W, y0 + 7], [x0 - 30, m.t - 20, x0 + 30, m.t - 2]);  // los dos «promedio»
-  for (const q of pts.filter(q => q.id === vulLoc || q.id === "metro" || cuad.ids.has(q.id) || ext.has(q.id)).sort((a, b) => prioridad(a) - prioridad(b) || b.v - a.v)) {
-    const nombre = q.id === "metro" ? "Ciudad de Piura" : q.nombre, w = anchoTexto(nombre), h = 14, propia = c => c[0] === q.sx - q.r && c[1] === q.sy - q.r;
+  // con sectores se rotulan solo los hallados por el buscador (hasta 5) y los 3 más altos del cuadrante
+  const aRotular = sect ? [...marcados.slice(0, 5), ...pts.filter(q => cuad.ids.has(q.id)).sort((a, b) => b.y - a.y).slice(0, 3)]
+    : pts.filter(q => q.id === vulLoc || q.id === "metro" || cuad.ids.has(q.id) || ext.has(q.id)).sort((a, b) => prioridad(a) - prioridad(b) || b.v - a.v);
+  for (const q of aRotular) {
+    const nombre = q.id === "metro" ? "Ciudad de Piura" : sect ? q.nombre.replace(/^Sector (cerca de )?/, "") : q.nombre, w = anchoTexto(nombre), h = 14, propia = c => c[0] === q.sx - q.r && c[1] === q.sy - q.r;
     const pos = [[q.sx + q.r + 4, q.sy], [q.sx - q.r - 4 - w, q.sy], [q.sx - w / 2, q.sy - q.r - 9], [q.sx - w / 2, q.sy + q.r + 9]]
-      .find(([x, y]) => x >= 0 && x + w <= W - m.r + 60 && y - h / 2 >= 2 && y + h / 2 <= H - m.b && !choca([x, y - h / 2, x + w, y + h / 2], cajas.filter(c => !propia(c))));
+      .find(([x, y]) => x >= 0 && x + w <= W - m.r + 60 && y - h / 2 >= 2 && y + h / 2 <= H - m.b && !choca([x, y - h / 2, x + w, y + h / 2], cajas.filter(c => !propia(c))))
+      // el sector buscado siempre lleva su nombre: a la derecha o, si no cabe, a la izquierda
+      ?? (marcados.includes(q) ? [q.sx + q.r + 4 + w <= W - m.r + 60 ? q.sx + q.r + 4 : q.sx - q.r - 4 - w, q.sy] : null);
     if (!pos) continue;
     cajas.push([pos[0], pos[1] - h / 2, pos[0] + w, pos[1] + h / 2]);
     etiquetas.push(`<text class="et" x="${pos[0]}" y="${pos[1] + 4}">${esc(nombre)}</text>`);
@@ -3497,12 +3575,14 @@ function pintarPuntos(X, Y, pts, cuad) {
     // «promedio» de la línea vertical, arriba del área de datos, si el rótulo del cuadrante no está ahí
     if (!arriba || anchoTexto(rot) + 60 < W - m.r - x0) svg += `<text class="prom-rot" x="${x0}" y="${m.t - 8}" text-anchor="${arriba ? "start" : "middle"}">promedio</text>`;
   }
-  const resumen = `${ptsRotulo(Y)} contra ${ptsRotulo(X)}: ${pts.length} localidades. ${$("vul-comp-titular").textContent}`;
+  const resumen = `${ptsRotulo(Y)} contra ${ptsRotulo(X)}: ${pts.length} ${sect ? "sectores" : "localidades"}. ${$("vul-comp-titular").textContent}`;
   el.innerHTML = `<p class="eje-y">${esc(ptsRotulo(Y))}</p><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(resumen)}">${svg}${etiquetas.join("")}${rotulo}</svg><div class="globo"></div>`;
   el._pintado = { X, Y, pts, tono };
   $("pts-leyenda").innerHTML = prov ? `<span class="sin-muestra">Provincia:</span>` + orden.filter(c => pts.some(q => q.u.startsWith(c)))
     .map(c => `<span class="circulo" style="--c:var(${CATEG[orden.indexOf(c) % CATEG.length]})">${esc(PROVINCIAS[c])}</span>`).join("")
-    : `<span class="circulo" style="--c:var(${tono})">${esc(rot)}</span><span class="circulo" style="--c:var(--gris-medio)">Resto de localidades</span>`;
+    : `<span class="circulo" style="--c:var(${tono})">${esc(rot)}</span><span class="circulo" style="--c:var(--gris-medio)">Resto de ${sect ? "sectores" : "localidades"}</span>`
+    + (sect && busca.length >= 3 ? `<span class="sin-muestra">${marcados.length ? `Borde negro: ${num(marcados.length)} ${marcados.length === 1 ? "sector" : "sectores"} con «${esc(ptsBusca)}»`
+      : `Ningún sector con «${esc(ptsBusca)}» en esta vista`}</span>` : "");
 }
 
 function pintarVulDetalle() {
