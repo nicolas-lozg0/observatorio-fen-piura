@@ -172,17 +172,21 @@ def main():
                       && document.querySelectorAll('#tabla-canasta-res tbody tr').length === M.anios.length + 1;
                     return out; }""")
                 revisar(all(r.values()), f"{ancho}px precios: {r}")
-                # Agro (Tarea 24): 5 paneles con el pie de fuente pedido, 3 gráficos, mapa por distrito y tarjeta en el Resumen
+                # Agro (Tarea 25): 4 paneles con el pie pedido (en el campo, Niño 2023, qué está en juego, mapa), gráficos, mapa y tarjeta del Resumen
                 pg.evaluate("location.hash = '#agro'")
                 pg.wait_for_function("document.querySelectorAll('#mapa-agro path').length > 40", timeout=20000)
                 r = pg.evaluate("""() => ({
-                    paneles: document.querySelectorAll('#agro-paneles .panel').length === 5,
+                    paneles: document.querySelectorAll('#agro-paneles .panel').length === 4,
                     pie: [...document.querySelectorAll('#agro-paneles .pie')].every(p => /^Fuente: MIDAGRI-SIEA \\(base procesada por BCRP Sucursal Piura\\), datos a \\d{2}\\/\\d{4} · Cómo se calcula$/.test(p.textContent.trim())),
-                    graficos: ['g-agro-siembras', 'g-agro-verde', 'g-agro-perdidas'].every(i => !!document.querySelector('#' + i + ' svg')),
-                    parcial: /parcial/.test($('g-agro-siembras').textContent) && /Niño costero 2023/.test($('g-agro-perdidas').textContent),
-                    cultivos: document.querySelectorAll('#agro-cultivos tbody tr').length === 8,
-                    resumen: [...document.querySelectorAll('#resumen-paneles .panel h3')].some(h => /^Las siembras de esta campaña/.test(h.textContent)),
-                    detalle: document.querySelectorAll('#agro-dist tr').length === Object.keys(D.agroDist.distritos).length })""")
+                    graficos: ['g-agro-campo', 'g-agro-perdidas'].every(i => !!document.querySelector('#' + i + ' svg')),
+                    lluvia: /Meses de lluvia/.test($('g-agro-campo').textContent) && /Niño costero 2023/.test($('g-agro-perdidas').textContent)
+                      && /causa por verificar/.test($('g-agro-perdidas').textContent),
+                    golpe: /millones de soles/.test($('agro-nino').textContent) && /no todo es atribuible a El Niño/.test($('agro-nino').textContent),
+                    juego: document.querySelectorAll('#agro-juego .barras-h li').length === 10,
+                    mapaSelector: $('f-agro-mapa').options.length === 3,
+                    resumen: [...document.querySelectorAll('#resumen-paneles .panel h3')].some(h => /^Unas \\d+ mil hectáreas de cultivos están en el campo/.test(h.textContent)),
+                    detalle: document.querySelectorAll('#agro-dist tr').length === Object.keys(D.agroDist.distritos).length
+                      && document.querySelectorAll('#agro-cultivos-tabla tbody tr').length === 8 })""")
                 revisar(all(r.values()), f"{ancho}px agro: {r}")
                 r = pg.evaluate("""() => ({ alto: Math.min(...[...document.querySelectorAll('.pestanas a')].map(a => a.getBoundingClientRect().height)),
                     compartir: !!document.getElementById('compartir'), siguientes: document.querySelectorAll('.siguiente a').length,
@@ -201,6 +205,7 @@ def main():
             pg = nav.new_page()
             pg.goto(base + "#resumen")
             pg.wait_for_function("document.querySelectorAll('#resumen-paneles .panel').length >= 5", timeout=15000)
+            pg.wait_for_function("'rios' in D", timeout=15000)  # la carga inicial asigna D.rios al terminar: evita una carrera intermitente
             r = pg.evaluate("""() => {
                 const t = [...document.querySelectorAll('#resumen-paneles .panel h3')].map(h => h.textContent.trim());
                 const o = ocupacionSerie(), sal = t.find(x => /salud|ocupación de camas/i.test(x));

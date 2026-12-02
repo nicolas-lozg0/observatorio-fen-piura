@@ -583,6 +583,13 @@
   .puntos-loc .prom-rot { fill: var(--texto-3); font-size: 11px; }
   .puntos-loc circle { stroke: var(--superficie); stroke-width: 1.5; cursor: pointer; }
   .puntos-loc circle.sel { stroke: var(--texto); stroke-width: 2.5; }
+  .barras-h { list-style: none; margin: var(--e1) 0; padding: 0; display: grid; gap: 6px; }
+  .barras-h li { display: grid; grid-template-columns: minmax(110px, 34%) 1fr auto; gap: var(--e2); align-items: center; font-size: 14px; }
+  .bh-barra { height: 14px; background: var(--pista); border-radius: 3px; overflow: hidden; } .bh-barra span { display: block; height: 100%; background: var(--c); }
+  .bh-v { font-variant-numeric: tabular-nums; text-align: right; min-width: 64px; }
+  .agro-dos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e4); } @media (max-width: 760px) { .agro-dos { grid-template-columns: 1fr; } }
+  #agro .rot-lluvia { font-size: 12px; fill: var(--texto-2); font-weight: 700; } #agro .rot-area { font-size: 12px; fill: var(--texto-2); }
+  #agro .rot-nino { font-size: 12px; font-weight: 700; fill: var(--texto); } #agro .rot-verificar { font-size: 12px; fill: var(--texto-2); font-style: italic; }
   #agro .nota-barra { font-size: 11px; fill: var(--texto-2); } #agro .rotulo-barra { font-size: 12px; font-weight: 700; fill: var(--texto); }
   /* Tarea 25: controles principales, buscador con sugerencias, gráfico y mapa lado a lado */
   .filtros-principal { display: flex; flex-wrap: wrap; gap: var(--e2) var(--e3); align-items: flex-end; margin: var(--e2) 0; }
@@ -1252,16 +1259,20 @@
 
   <!-- ===================== AGRO (Tarea 24) ===================== -->
   <section class="pestana" id="agro" aria-labelledby="t-agro" hidden>
-    <h2 id="t-agro">¿Cómo va el campo?</h2>
-    <p class="intro">Superficie sembrada, verde y perdida en la región Piura, según el MIDAGRI. La <span data-g="campana">campaña agrícola</span>
-      va de agosto a julio; la serie empieza en 2018.</p>
+    <h2 id="t-agro">¿Cuánto del agro de Piura está expuesto a El Niño?</h2>
+    <p class="intro">Cuánta superficie hay en el campo cuando llueve, qué dejó el Niño costero de 2023 y cuánto vale lo que se produce. La
+      <span data-g="campana">campaña agrícola</span> va de agosto a julio; la serie empieza en 2018.</p>
     <div class="paneles" id="agro-paneles"></div>
     <details class="detalle">
       <summary><span class="ver">Ver detalle</span><span class="ocultar">Ocultar detalle</span></summary>
       <div class="cuerpo-detalle">
-        <h3>Siembras de transitorios por distrito</h3>
-        <div class="tabla"><table class="ancha"><thead><tr><th>Distrito</th><th>Provincia</th><th class="n">Campaña en curso (ha)</th>
-          <th class="n">Promedio de 5 (ha)</th><th class="n">Variación</th></tr></thead><tbody id="agro-dist"></tbody></table></div>
+        <h3>Siembras de cultivos transitorios por campaña, en los mismos meses</h3>
+        <div class="grafico" id="g-agro-siembras"></div>
+        <h3>Principales cultivos transitorios: siembras (ha)</h3>
+        <div class="tabla"><table class="tabla-640" id="agro-cultivos-tabla"></table></div>
+        <h3>Por distrito</h3>
+        <div class="tabla"><table class="ancha"><thead><tr><th>Distrito</th><th>Provincia</th><th class="n">En el campo en abril (ha)</th>
+          <th class="n">Pérdidas 2022-23 (ha)</th><th class="n">Valor de la producción (millones de soles)</th></tr></thead><tbody id="agro-dist"></tbody></table></div>
         <h3 id="como-agro">Cómo se calcula</h3>
         <ul class="metodo nota" id="agro-notas"></ul>
       </div>
@@ -1572,6 +1583,7 @@ const DEFINICIONES = {
   manzana: ["Manzana", "Bloque de viviendas rodeado de calles: la unidad más pequeña con que el INEI entrega los resultados del censo."],
   dispersas: ["Manzanas dispersas", "Según el INEI, población en manzanas dispersas, con menos de 30 habitantes. Vienen agrupadas por zona (código terminado en 9999) y no tienen polígono en el mapa."],
   campana: ["Campaña agrícola", "Periodo de agosto a julio con el que el MIDAGRI cuenta las siembras y cosechas. La campaña 2025-2026 va de agosto de 2025 a julio de 2026."],
+  precios_constantes: ["Precios constantes", "Valor de la producción con el precio en chacra de un mismo año para todos los años: así la comparación entre años muestra cuánto se produjo, no cuánto subieron los precios."],
   transitorios: ["Cultivos transitorios", "Los que se siembran y cosechan en una misma campaña (arroz, maíz, frijol, algodón…). El MIDAGRI los separa en principales y comunes; aquí se suman los dos."],
   superficie_verde: ["Superficie verde", "Hectáreas con cultivo en pie al final del mes. En los cultivos permanentes (mango, limón…) y semipermanentes (plátano…) mide lo que está expuesto a un evento, porque sus «siembras» son solo plantaciones nuevas."],
   chirps: ["CHIRPS", "Lluvia mensual estimada por satélite y calibrada con estaciones (Climate Hazards Center, Universidad de California en Santa Bárbara), en celdas de unos 5,5 km. Dentro de una celda no se sabe cómo varió la lluvia: los sectores vecinos comparten el mismo valor."],
@@ -4654,129 +4666,181 @@ function pintarResumen() {
   }
   // Orden (ronda 20): primero lo que pesa en una emergencia (dengue, camas, vivienda); después la respuesta del Estado y la economía
   const ag = agroResumen();
-  if (ag) ps.agro = panel({ titulo: ag.titulo, clase: "compacto", cifra: `${ag.v > 0 ? "+" : ag.v < 0 ? "−" : ""}${num(Math.abs(ag.v), 1)}\u00a0%`,
-    ud: `siembras de ${g("transitorios", "cultivos transitorios")} de agosto a ${MESES[D.agro.ventana.at(-1) - 1]}, frente al promedio de 5 campañas`,
+  if (ag) ps.agro = panel({ titulo: ag.titulo, clase: "compacto", cifra: ha(ag.a.pico_ha),
+    ud: `en el campo en ${MESES[ag.a.pico_mes - 1]} (promedio ${ag.a.normal}). En 2023, con el Niño costero, la producción valió unos
+      ${millonesSoles(Math.abs(D.agro.nino.valor_constante.golpe_millones))} menos (a precios de ${D.agro.nino.valor_constante.base})`,
     ver: ["#agro", "Ver agro"], pie: `MIDAGRI-SIEA (BCRP Sucursal Piura), datos a ${mmaaaa(D.agro.fecha_corte)}` });
   el.innerHTML = ["dengue", "camas", "vul", "gasto", "obras", "ipc", "agro"].map(k => ps[k] || "").join("");
   el.removeAttribute("aria-busy");
 }
 
-/* ---------- Agro: superficie agrícola (MIDAGRI-SIEA, base del BCRP Sucursal Piura; Tarea 24) ---------- */
-// La serie empieza en 2018: no se compara con 1998 ni con 2017 (ver «Cómo se calcula»)
+/* ---------- Agro (Tareas 24 y 25): ¿cuánto del agro está expuesto a El Niño y qué tan grande fue el golpe la última vez? ---------- */
+// MIDAGRI-SIEA, base del BCRP Sucursal Piura. La serie empieza en 2018: no se compara con 1998 ni con 2017
 const mmaaaa = am => `${am.slice(5, 7)}/${am.slice(0, 4)}`;
 const ha = v => `${num(Math.round(v))} ha`;
 const camp = c => c.replace(/^(\d{4})-\d{2}(\d{2})$/, "$1-$2");  // 2025-2026 → 2025-26
 const CULTIVO = { "MAIZ AMARILLO DURO": "Maíz amarillo duro", "MAIZ AMILACEO": "Maíz amiláceo", "FRIJOL CAUPI CHICLAYO,CASTILLA,CHILENO GS": "Frijol caupí (castilla)",
-  "FRIJOL GRANO SECO": "Frijol grano seco", "ARVEJA GRANO SECO": "Arveja grano seco", ALGODON: "Algodón", LIMON: "Limón", PLATANO: "Plátano", MAIZ: "Maíz" };
-const cultivo = c => CULTIVO[c] ?? mayus(c.toLowerCase());
+  "FRIJOL GRANO SECO": "Frijol grano seco", "ARVEJA GRANO SECO": "Arveja grano seco", ALGODON: "Algodón", LIMON: "Limón", PLATANO: "Plátano", MAIZ: "Maíz",
+  "CAÑA DE AZUCAR (ETANOL )": "Caña de azúcar (etanol)", CAFE: "Café", ARANDANO: "Arándano", VID: "Vid", MANGO: "Mango", ARROZ: "Arroz", PIQUILLO: "Pimiento piquillo" };
+const cultivo = c => CULTIVO[c] ?? (/^FRIJOL CAUPI/.test(c) ? "Frijol caupí (castilla)" : mayus(c.toLowerCase()));
 const pieAgro = () => `Fuente: MIDAGRI-SIEA (base procesada por BCRP Sucursal Piura), datos a ${mmaaaa(D.agro.fecha_corte)} · <a href="#como-agro" class="ir-como">Cómo se calcula</a>`;
 const varTxt = v => v == null ? "—" : `${v > 0.05 ? "+" : v < -0.05 ? "−" : ""}${num(Math.abs(v), 1)} %`;
+const millonesSoles = v => `${v < 0 ? "−" : ""}${num(Math.abs(v))} millones de soles`;
+const GRUPOS_AGRO = { transitorios: ["Transitorios", "--acento"], semipermanentes: ["Semipermanentes", "--cat3"], permanentes: ["Permanentes", "--cat2"], pastos: ["Pastos", "--gris-medio"] };
 function agroResumen() {
-  const a = D.agro; if (!a) return null;
-  const v = a.var_promedio5, dir = Math.abs(v) < 1 ? "van igual que lo habitual" : `van ${num(Math.abs(v), 1)} % ${v > 0 ? "sobre" : "bajo"} lo habitual`;
-  return { v, titulo: `Las siembras de esta campaña ${dir} (agosto a ${MESES[a.ventana.at(-1) - 1]})` };
+  const a = D.agro?.campo; if (!a) return null;
+  return { titulo: `Unas ${num(Math.round(a.pico_ha / 1000))} mil hectáreas de cultivos están en el campo en ${MESES[a.pico_mes - 1]}, el mes pico de lluvias`, a };
 }
-// Barras por campaña (siembras o pérdidas): la campaña en curso, más clara y con «parcial»; rótulos opcionales encima
-function barrasCampanas(el, items, etiqueta) {
-  if (!el) return;
-  const W = Math.max(300, Math.min(900, el.clientWidth || 640)), H = W < 500 ? 210 : 240, m = { l: 56, r: 8, t: 30, b: 40 }, n = items.length;
-  const max = Math.max(...items.map(x => x.v)), paso = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000].find(p => max / p <= 4) || 100000;
-  const hi = Math.ceil(max / paso) * paso, y = v => m.t + (hi - v) * (H - m.t - m.b) / hi, bw = (W - m.l - m.r) / n;
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(etiqueta)}">`;
-  for (let v = 0; v <= hi + 1e-9; v += paso) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? "var(--linea)" : "var(--texto-3)"}"/>
-    <text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`;
-  items.forEach((x, i) => {
-    const cx = m.l + (i + .5) * bw, w = bw * .62;
-    svg += `<rect x="${cx - w / 2}" y="${y(x.v)}" width="${w}" height="${Math.max(1, y(0) - y(x.v))}" rx="2" fill="var(--acento)"${x.tenue ? ' fill-opacity=".4"' : ""}><title>${esc(`${x.t}: ${ha(x.v)}${x.nota ? ` (${x.nota})` : ""}`)}</title></rect>`;
-    // en el celular, rótulo corto («24-25») y uno sí, uno no, contando desde la última campaña (que siempre se rotula)
-    const rot = W < 500 ? ((n - 1 - i) % 2 ? "" : camp(x.t).slice(2)) : camp(x.t);
-    svg += `<text x="${cx}" y="${H - m.b + 15}" text-anchor="middle">${esc(rot)}</text>`;
-    if (x.nota) svg += `<text class="nota-barra" x="${cx}" y="${H - m.b + 29}" text-anchor="middle">${esc(x.nota)}</text>`;
-    if (x.rotulo) svg += `<text class="rotulo-barra" x="${cx}" y="${y(x.v) - 6}" text-anchor="middle">${esc(x.rotulo)}</text>`;
-  });
+// barras horizontales en HTML (cultivo, provincia, valor): una fila por dato, el valor al final; `destacar` pinta la barra de otro color
+function barrasH(items, fmt, op = {}) {
+  const max = Math.max(...items.map(x => x.v));
+  return `<ol class="barras-h">${items.map(x => `<li><span class="bh-et">${esc(x.t)}</span><span class="bh-barra"><span style="width:${(100 * x.v / max).toFixed(1)}%;--c:var(${x.color || op.color || "--acento"})"></span></span><span class="bh-v">${fmt(x.v)}</span></li>`).join("")}</ol>`;
+}
+// 1. superficie en el campo por mes: área apilada por grupo (promedio), el año en curso como línea y los meses de lluvia sombreados
+function campoMeses(el) {
+  const c = D.agro.campo, W = Math.max(300, Math.min(900, el.clientWidth || 640)), H = W < 500 ? 230 : 270, m = { l: 52, r: W < 500 ? 10 : 110, t: 16, b: 30 };
+  const tot = c.promedio.map(r => c.grupos.reduce((s_, g_) => s_ + r[g_], 0)), hi = Math.ceil(Math.max(...tot, ...c.actual.map(x => x.total)) / 50000) * 50000;
+  const x = i => m.l + i * (W - m.l - m.r) / 11, y = v => m.t + (hi - v) * (H - m.t - m.b) / hi;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Superficie en el campo por mes, promedio ${c.normal}, apilada por tipo de cultivo, y ${c.anio_actual}">`;
+  svg += `<rect x="${x(c.lluvias[0] - 1) - 6}" y="${m.t}" width="${x(c.lluvias.at(-1) - 1) - x(c.lluvias[0] - 1) + 12}" height="${H - m.t - m.b}" fill="var(--acento-suave)"/>
+    <text class="rot-lluvia" x="${(x(c.lluvias[0] - 1) + x(c.lluvias.at(-1) - 1)) / 2}" y="${H - m.b - 6}" text-anchor="middle">Meses de lluvia</text>`;
+  for (let v = 0; v <= hi; v += 50000) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--linea)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${num(v / 1000)} mil</text>`;
+  MES_CORTO.forEach((t, i) => { if (W >= 500 || i % 2 === 0) svg += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle">${t}</text>`; });
+  const base = Array(12).fill(0);
+  for (const g_ of c.grupos) {
+    const arriba = c.promedio.map((r, i) => base[i] + r[g_]);
+    svg += `<polygon fill="var(${GRUPOS_AGRO[g_][1]})" fill-opacity=".55" stroke="var(${GRUPOS_AGRO[g_][1]})" stroke-width="1" points="${arriba.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")} ${
+      base.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).reverse().join(" ")}"><title>${GRUPOS_AGRO[g_][0]}</title></polygon>`;
+    if (W >= 500) svg += `<text class="rot-area" x="${W - m.r + 6}" y="${y((base[11] + arriba[11]) / 2) + 4}">${GRUPOS_AGRO[g_][0]}</text>`;
+    arriba.forEach((v, i) => base[i] = v);
+  }
+  const act = c.actual;
+  svg += `<polyline fill="none" stroke="var(--texto)" stroke-width="2.5" stroke-dasharray="6 3" points="${act.map(r => `${x(r.mes - 1).toFixed(1)},${y(r.total).toFixed(1)}`).join(" ")}"/>`;
+  svg += `<circle cx="${x(act.at(-1).mes - 1)}" cy="${y(act.at(-1).total)}" r="4" fill="var(--texto)"/>`;
+  svg += `<circle cx="${x(c.pico_mes - 1)}" cy="${y(c.pico_ha)}" r="4.5" fill="var(--superficie)" stroke="var(--texto)" stroke-width="2"/>`;
+  el.innerHTML = svg + "</svg>";
+}
+// 2. pérdidas mensuales: línea de 2018 a hoy, con el Niño costero 2023 anotado y el pico de 2024-25 «causa por verificar»
+function perdidasMes(el) {
+  const n = D.agro.nino, s = n.perdidas_mes, W = Math.max(300, Math.min(900, el.clientWidth || 640)), H = W < 500 ? 210 : 240, m = { l: 48, r: 12, t: 34, b: 30 };
+  const hi = Math.ceil(Math.max(...s.map(x => x.ha)) / 1000) * 1000, X = i => m.l + i * (W - m.l - m.r) / (s.length - 1), Y = v => m.t + (hi - v) * (H - m.t - m.b) / hi;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hectáreas perdidas por mes, de ${mesTxt(s[0].mes)} a ${mesTxt(s.at(-1).mes)}">`;
+  for (let v = 0; v <= hi; v += hi / 3) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--linea)"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${num(v)}</text>`;
+  s.forEach((r, i) => { if (r.mes.endsWith("-01") && (W >= 500 || +r.mes.slice(0, 4) % 2 === 0)) svg += `<text x="${X(i)}" y="${H - 10}" text-anchor="middle">${r.mes.slice(0, 4)}</text>`; });
+  svg += `<polyline fill="none" stroke="var(--acento)" stroke-width="2" stroke-linejoin="round" points="${s.map((r, i) => `${X(i).toFixed(1)},${Y(r.ha).toFixed(1)}`).join(" ")}"/>`;
+  const marca = (mes, texto, clase) => { const i = s.findIndex(r => r.mes === mes); if (i < 0) return;
+    const izq = X(i) > W * .7;
+    svg += `<circle cx="${X(i)}" cy="${Y(s[i].ha)}" r="4" fill="var(--superficie)" stroke="var(--texto)" stroke-width="2"/>
+      <text class="${clase}" x="${X(i) + (izq ? -8 : 8)}" y="${Y(s[i].ha) - 6}" text-anchor="${izq ? "end" : "start"}">${esc(texto)}</text>`; };
+  const pico23 = s.filter(r => r.mes.startsWith("2023")).reduce((a, b) => b.ha > a.ha ? b : a);
+  const corto = W < 500;  // en el celular, rótulos cortos (el detalle va en la nota)
+  marca(pico23.mes, corto ? "Niño costero 2023" : `Niño costero 2023 (${MESES[+pico23.mes.slice(5) - 1]}: ${num(pico23.ha)} ha)`, "rot-nino");
+  marca(n.marca_verificar, corto ? "causa por verificar" : `${MESES[+n.marca_verificar.slice(5) - 1]} de ${n.marca_verificar.slice(0, 4)}: causa por verificar`, "rot-verificar");
   el.innerHTML = svg + "</svg>";
 }
 function pintarAgro() {
   const a = D.agro, el = $("agro-paneles");
   if (!el) return;
-  if (!a) { el.innerHTML = sinDatos("Superficie agrícola", "MIDAGRI-SIEA"); return; }
-  const r = agroResumen(), act = a.transitorios.at(-1), hasta = MESES[a.ventana.at(-1) - 1];
-  const filas = a.cultivos.map(c => `<tr><td>${esc(cultivo(c.cultivo))}</td><td class="n">${num(c.actual)}</td><td class="n">${num(c.anterior)}</td>
-    <td class="n">${num(c.promedio5)}</td><td class="n">${varTxt(c.promedio5 ? 100 * (c.actual / c.promedio5 - 1) : null)}</td></tr>`).join("");
-  const v = a.verde.at(-1), v0 = a.verde.find(x => x.mes === `${+v.mes.slice(0, 4) - 1}${v.mes.slice(4)}`), tot = x => x.permanente + x.semipermanente;
-  const pmax = a.perdidas.reduce((p, x) => x.perdidas_ha > p.perdidas_ha ? x : p);
+  if (!a?.campo) { el.innerHTML = sinDatos("Superficie agrícola", "MIDAGRI-SIEA"); return; }
+  const c = a.campo, n = a.nino, v = n.valor_constante, j = a.en_juego, r = agroResumen();
+  const prom = (v.anios[2022] + v.anios[2024]) / 2;
+  const todosLluvia = j.cultivos.every(x => x.en_lluvia);
   el.innerHTML = [
-    panel({ id: "agro-tendencia", clase: "ancho", titulo: r.titulo, cifra: ha(act.siembras_ha),
-      ud: `${g("transitorios", "cultivos transitorios")} sembrados de agosto a ${hasta} de la campaña ${camp(act.campana)} (parcial); promedio de las 5 anteriores
-        en esos meses: ${ha(a.promedio5)} (${varTxt(a.var_promedio5)}); campaña anterior: ${varTxt(a.var_anterior)}`,
-      extra: `<div class="grafico" id="g-agro-siembras"></div>`, pie: pieAgro() }),
-    panel({ id: "agro-cultivos", clase: "ancho", titulo: `Principales cultivos transitorios: siembras de agosto a ${hasta} (ha)`,
-      extra: `<div class="tabla"><table class="tabla-640"><thead><tr><th>Cultivo</th><th class="n">${camp(act.campana)}</th><th class="n">${camp(a.anteriores.at(-1))}</th>
-        <th class="n">Promedio de 5</th><th class="n">Frente al promedio</th></tr></thead><tbody>${filas}</tbody></table></div>`, pie: pieAgro() }),
-    panel({ id: "agro-verde", clase: "ancho", titulo: `${g("superficie_verde", "Superficie verde")} de permanentes y semipermanentes`,
-      cifra: ha(tot(v)), ud: `en ${mesTxt(v.mes)}${v0 ? `; ${varTxt(100 * (tot(v) / tot(v0) - 1))} frente a ${mesTxt(v0.mes)}` : ""} (permanentes: ${ha(v.permanente)};
-        semipermanentes: ${ha(v.semipermanente)})`,
-      extra: `<div class="leyenda"><span style="--c:var(--acento)">Permanentes</span><span style="--c:var(--gris-medio)">Semipermanentes</span></div>
-        <div class="grafico" id="g-agro-verde"></div>`, pie: pieAgro() }),
-    panel({ id: "agro-perdidas", clase: "ancho", titulo: `Superficie perdida por campaña: la mayor de la serie fue ${camp(pmax.campana)}${pmax.rotulo ? ` (${pmax.rotulo})` : ""}`,
-      extra: `<div class="grafico" id="g-agro-perdidas"></div><p class="nota">Todas las categorías. ${camp(act.campana)}: parcial, hasta ${hasta}.
-        2017-18: incompleta (la serie empieza en enero de 2018).</p>`, pie: pieAgro() }),
-    panel({ id: "agro-mapa-panel", clase: "ancho", titulo: `Siembras de transitorios por distrito: campaña en curso frente al promedio de 5`,
-      extra: `<div class="leyenda cajas" id="leyenda-agro"></div><div class="mapa-l" id="mapa-agro" role="region" aria-label="Mapa de siembras de transitorios por distrito"></div><p class="nota" id="nota-mapa-agro"></p>`, pie: pieAgro() }),
+    panel({ id: "agro-campo", clase: "ancho", titulo: "Lo que hay en el campo cuando llueve", cifra: ha(c.pico_ha),
+      ud: `de cultivos en el campo en ${MESES[c.pico_mes - 1]}, el mes pico de lluvias (promedio ${c.normal}): ${g("superficie_verde", "superficie verde")} de todos los tipos de cultivo`,
+      extra: `<div class="leyenda">${c.grupos.map(g_ => `<span class="caja" style="--c:var(${GRUPOS_AGRO[g_][1]})">${GRUPOS_AGRO[g_][0]}</span>`).join("")}
+        <span class="punteada" style="--c:var(--texto)">${c.anio_actual} (hasta ${MESES[c.actual.at(-1).mes - 1]})</span></div><div class="grafico" id="g-agro-campo"></div>
+        <p class="nota">Área apilada: promedio de cada mes en ${c.normal}. Sombreado: meses de lluvia (enero a abril). La línea punteada es ${c.anio_actual}.</p>`, pie: pieAgro() }),
+    panel({ id: "agro-nino", clase: "ancho destacado", titulo: "Lo que dejó el Niño costero 2023", cifra: ha(n.perdidas_campana),
+      ud: `perdidas en la campaña 2022-23; la producción de 2023 valió unos <strong>${millonesSoles(-Math.abs(v.golpe_millones))}</strong> menos que el promedio de 2022 y 2024
+        (${varTxt(v.golpe_pct)}, a ${g("precios_constantes", `precios constantes de ${v.base}`)})`,
+      extra: `<h4 class="vul-sub">Hectáreas perdidas por mes</h4><div class="grafico" id="g-agro-perdidas"></div>
+        <div class="agro-dos"><div><h4 class="vul-sub">Pérdidas 2022-23 por cultivo (ha)</h4>${barrasH(n.por_cultivo.map(x => ({ t: cultivo(x.cultivo), v: x.ha })), num)}</div>
+          <div><h4 class="vul-sub">Por provincia (ha)</h4>${barrasH(n.por_provincia.map(x => ({ t: lugar(x.provincia), v: x.ha })), num)}</div></div>
+        <h4 class="vul-sub">Valor de la producción a precios de ${v.base} (millones de soles)</h4>
+        ${barrasH([2022, 2023, 2024].map(y_ => ({ t: String(y_), v: v.anios[y_], color: y_ === 2023 ? "--sube" : "--acento" })), num)}
+        <p class="frase">2023 quedó ${millonesSoles(Math.abs(Math.round(v.anios[2023] - prom)))} por debajo del promedio de 2022 y 2024. Bajaron sobre todo
+          ${lista(v.bajan.slice(0, 3).map(x => `${cultivo(x.cultivo).toLowerCase()} (${millonesSoles(x.millones)})`))}; subieron ${lista(v.suben.map(x => cultivo(x.cultivo).toLowerCase()))}.</p>
+        <p class="nota"><strong>Es una estimación, no todo es atribuible a El Niño:</strong> también influyen precios, plagas, agua y decisiones de siembra.
+          Con precios promedio de 2019 a 2022 la diferencia es de ${millonesSoles(v.golpe_base_2019_2022)}. No se usan toneladas: la caña para etanol domina el total.</p>`,
+      pie: pieAgro() }),
+    panel({ id: "agro-juego", clase: "ancho", titulo: `Qué está en juego: los 10 cultivos de mayor valor en ${j.anio}`,
+      cifra: millonesSoles(j.total_millones).replace(" de soles", ""), ud: `de soles valió toda la producción agrícola de Piura en ${j.anio} (precios de ese año)`,
+      extra: barrasH(j.cultivos.map(x => ({ t: cultivo(x.cultivo), v: x.millones, color: x.en_lluvia ? "--acento" : "--gris-medio" })), v_ => `${num(v_)} mill.`)
+        + `<p class="nota">${todosLluvia ? "Los 10 están en el campo en los meses de lluvia (enero a abril): su superficie en esos meses es al menos la mitad de su máximo del año."
+          : "En azul, los que están en el campo en los meses de lluvia (su superficie de enero a abril es al menos la mitad de su máximo del año); en gris, los demás."}
+          Valor = producción × precio en chacra, a precios de ${j.anio}.</p>`, pie: pieAgro() }),
+    panel({ id: "agro-mapa-panel", clase: "ancho", titulo: "Por distrito",
+      extra: `<div class="filtros"><label>Mostrar<select id="f-agro-mapa"><option value="campo_pico_ha">Hectáreas en el campo en ${MESES[c.pico_mes - 1]} (promedio ${c.normal})</option>
+        <option value="perdidas_nino_ha">Pérdidas de la campaña 2022-23 (ha)</option><option value="valor_millones">Valor de la producción ${j.anio} (millones de soles)</option></select></label></div>
+        <div class="leyenda cajas" id="leyenda-agro"></div><div class="mapa-l" id="mapa-agro" role="region" aria-label="Mapa por distrito de la variable elegida"></div>
+        <p class="nota" id="nota-mapa-agro"></p>`, pie: pieAgro() }),
   ].join("");
+  // detalle
+  $("agro-cultivos-tabla").innerHTML = `<thead><tr><th>Cultivo</th><th class="n">${camp(a.campana_actual)}</th><th class="n">${camp(a.anteriores.at(-1))}</th><th class="n">Promedio de 5</th>
+    <th class="n">Frente al promedio</th></tr></thead><tbody>${a.cultivos.map(x => `<tr><td>${esc(cultivo(x.cultivo))}</td><td class="n">${num(x.actual)}</td>
+    <td class="n">${num(x.anterior)}</td><td class="n">${num(x.promedio5)}</td><td class="n">${varTxt(x.promedio5 ? 100 * (x.actual / x.promedio5 - 1) : null)}</td></tr>`).join("")}</tbody>
+    <caption class="nota">Siembras de agosto a ${MESES[a.ventana.at(-1) - 1]} en cada campaña. Promedio de 5: ${a.anteriores.map(camp).join(", ")}.</caption>`;
   const d = D.agroDist?.distritos || {};
-  $("agro-dist").innerHTML = Object.values(d).sort((x, y) => y.actual - x.actual).map(x => `<tr><td>${esc(lugar(x.distrito))}</td><td>${esc(lugar(x.provincia))}</td>
-    <td class="n">${num(x.actual)}</td><td class="n">${num(x.promedio5)}</td><td class="n">${x.base_chica ? "base chica" : varTxt(x.var)}</td></tr>`).join("");
-  $("agro-notas").innerHTML = `<li>Fuente: ${esc(a.fuente)}: siembras, cosechas, pérdidas y superficie verde por distrito, cultivo y mes, de enero de 2018 a
-      ${mesTxt(a.fecha_corte)}. La fecha de corte es el último mes con datos.</li>
-    <li>${g("campana")}: de agosto a julio. Para comparar campañas se usan los mismos meses que tiene la campaña en curso (hoy, agosto a ${hasta});
-      2017-18 queda fuera porque empieza en enero. Lo habitual: promedio de las 5 campañas anteriores (${a.anteriores.map(camp).join(", ")}).</li>
-    <li>${g("transitorios", "Transitorios")}: principales y comunes. En los cultivos permanentes y semipermanentes las «siembras» son solo plantaciones nuevas;
-      por eso se miden con la ${g("superficie_verde", "superficie verde")}.</li>
-    <li>Filas repetidas: hasta dos filas por mes, distrito y cultivo son dos productos con el mismo nombre de cultivo (limón sutil y Tahití, plátano y
-      banano orgánico, algodón y algodón pima) y se suman. Se descartan 15 copias exactas (plátano en Amotape, de agosto de 2024 a noviembre de 2025);
-      los vacíos cuentan como 0 y 3 valores negativos (−2 ha) se ponen en 0. Control: las siembras de transitorios de agosto a mayo dan 111,7 mil ha en
-      2018-19, 129,6 mil en 2022-23, 127,1 mil en 2024-25 y 118,5 mil en 2025-26, igual que las cifras de referencia.</li>
-    <li>Mapa: variación de la campaña en curso frente al promedio de 5, en los mismos meses. Con menos de ${num(D.agroDist?.base_minima_ha ?? 100)} ha de base
-      el distrito va como «base chica»; ${num(65 - Object.keys(d).length)} distritos no aparecen en la base (sin dato).</li>
-    <li>No se compara con los Niños de 1998 ni de 2017 ni se proyecta el impacto: la serie empieza en 2018. 2022-23 corresponde al Niño costero de 2023.</li>`;
+  $("agro-dist").innerHTML = Object.values(d).sort((x, y) => y.campo_pico_ha - x.campo_pico_ha).map(x => `<tr><td>${esc(lugar(x.distrito))}</td><td>${esc(lugar(x.provincia))}</td>
+    <td class="n">${num(x.campo_pico_ha)}</td><td class="n">${num(x.perdidas_nino_ha)}</td><td class="n">${num(x.valor_millones, 1)}</td></tr>`).join("");
+  $("agro-notas").innerHTML = `<li>Fuente: ${esc(a.fuente)}: siembras, cosechas, pérdidas, superficie verde, producción y valor de la producción (producción ×
+      precio en chacra) por distrito, cultivo y mes, de enero de 2018 a ${mesTxt(a.fecha_corte)}. La fecha de corte es el último mes con datos.</li>
+    <li>En el campo: ${g("superficie_verde")} de todos los tipos de cultivo (transitorios, semipermanentes, permanentes y pastos), promedio de cada mes en ${c.normal}.
+      Meses de lluvia: enero a abril, como la lluvia por satélite del resto del sitio. El pico es ${MESES[c.pico_mes - 1]}.</li>
+    <li>Golpe de 2023: valor de la producción a ${g("precios_constantes")} de ${v.base} (cada cultivo con su precio medio en chacra de ${v.base}, solo los que entran en el valor
+      bruto de producción), 2023 frente al promedio de 2022 y 2024. Con precios promedio de 2019 a 2022 da ${millonesSoles(v.golpe_base_2019_2022)}: el resultado se sostiene.
+      Es una estimación: la diferencia también recoge precios, plagas, agua y decisiones de siembra. No se usan toneladas totales porque la caña para etanol las domina.</li>
+    <li>Pérdidas: hectáreas perdidas por mes, todas las categorías. El pico de ${mesTxt(n.marca_verificar)} (campaña 2024-25) se marca «causa por verificar», sin
+      atribuirlo; noviembre de 2025 también es alto.</li>
+    <li>${g("campana")}: de agosto a julio. Filas repetidas: dos productos con el mismo cultivo (limón sutil y Tahití, plátano y banano orgánico, algodón y algodón
+      pima) se suman; las copias exactas se descartan; los vacíos y negativos cuentan como 0. Control: siembras de transitorios de agosto a mayo de 111,7 mil ha
+      (2018-19), 129,6 mil (2022-23), 127,1 mil (2024-25) y 118,5 mil (2025-26).</li>
+    <li>No se compara con los Niños de 1998 ni de 2017 ni se proyecta el impacto: la serie empieza en 2018 y solo cubre el Niño costero de 2023.</li>`;
+  $("f-agro-mapa").onchange = () => colorearMapaAgro();
   graficosAgro();
 }
 function graficosAgro() {
   const a = D.agro;
-  if (!a || !$("g-agro-siembras")) return;
-  barrasCampanas($("g-agro-siembras"), a.transitorios.map(x => ({ t: x.campana, v: x.siembras_ha, tenue: x.parcial, nota: x.parcial ? "parcial" : "" })),
-    "Siembras de transitorios por campaña, mismos meses");
-  barrasCampanas($("g-agro-perdidas"), a.perdidas.map(x => ({ t: x.campana, v: x.perdidas_ha, tenue: x.parcial || x.incompleta,
-    nota: x.parcial ? "parcial" : x.incompleta ? "incompleta" : "", rotulo: x.rotulo })), "Superficie perdida por campaña");
-  // en miles de hectáreas: graficoMeses no tiene pasos de eje para decenas de miles
-  const angosto = ($("g-agro-verde").clientWidth || 720) < 500;  // en el celular, nombres cortos al final de la línea y un año sí, uno no
-  graficoMeses($("g-agro-verde"), a.verde.map(x => x.mes), [{ nombre: angosto ? "Perm." : "Permanentes", color: "var(--acento)", principal: true, v: a.verde.map(x => x.permanente / 1000) },
-    { nombre: angosto ? "Semiperm." : "Semipermanentes", color: "var(--gris-medio)", v: a.verde.map(x => x.semipermanente / 1000) }], "lineas",
-    { fmt: v => `${num(v, 0)} mil`, eje: v => `${num(v)} mil`, dias: true, marcaEje: f => f.endsWith("-01") && (!angosto || +f.slice(0, 4) % 2 === 0), ejeTxt: f => f.slice(0, 4),
-      cada: 1 });  // eje solo con años: con 100 meses, los rótulos de mes se enciman
+  if (!a?.campo || !$("g-agro-campo")) return;
+  campoMeses($("g-agro-campo"));
+  perdidasMes($("g-agro-perdidas"));
+  // detalle: tendencia de siembras como línea (no barras desde cero)
+  if ($("g-agro-siembras")?.offsetParent) graficoMeses($("g-agro-siembras"), a.transitorios.map(x => camp(x.campana)), [{ nombre: "Siembras de transitorios",
+    color: "var(--acento)", principal: true, v: a.transitorios.map(x => x.siembras_ha / 1000) }], "lineas", { anual: true, sinCero: true, alto: 180,
+    fmt: v => `${num(v, 1)} mil ha`, eje: v => `${num(v)} mil` });
 }
-// Mapa por distrito: cinco clases de variación (azul: menos que lo habitual; naranja: más), gris claro: base chica o sin dato
-const CORTES_AGRO = [-25, -10, 10, 25];
-let mapaAgroL;
+// Mapa por distrito: la variable elegida en cinco grupos con el mismo número de distritos (tonos del acento); sin dato, en blanco
+let mapaAgroL, capaAgro;
 function mezcla(a, b, t) { const h = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)); const [p, q] = [h(a), h(b)];
   return "#" + p.map((v, i) => Math.round(v * t + q[i] * (1 - t)).toString(16).padStart(2, "0")).join(""); }
+function clasesAgro() {
+  const k = $("f-agro-mapa")?.value || "campo_pico_ha", d = D.agroDist.distritos, vals = Object.values(d).map(x => x[k]).filter(v => v > 0).sort((a, b) => a - b);
+  const cortes = [.2, .4, .6, .8].map(f => vals[Math.floor(f * (vals.length - 1))]), sup = token("--superficie") || "#ffffff";
+  const tonos = [.25, .42, .6, .78, .95].map(t => mezcla(token("--acento"), sup, t));
+  return { k, cortes, tonos, sup, clase: v => !v ? -1 : cortes.filter(c => v > c).length };
+}
+function colorearMapaAgro() {
+  if (!capaAgro) return;
+  const c = clasesAgro(), d = D.agroDist.distritos, fmt = c.k === "valor_millones" ? v => num(v, 1) : v => num(v);
+  capaAgro.eachLayer(l => { if (!l._u) return; const k = c.clase(d[l._u]?.[c.k]); l.setStyle({ fillColor: k >= 0 ? c.tonos[k] : c.sup, fillOpacity: k >= 0 ? .85 : .5 }); });
+  $("leyenda-agro").innerHTML = c.tonos.map((t, i) => `<span style="--c:${t}">${i === 0 ? `hasta ${fmt(c.cortes[0])}` : i === 4 ? `más de ${fmt(c.cortes[3])}` : `${fmt(c.cortes[i - 1])} a ${fmt(c.cortes[i])}`}</span>`).join("")
+    + `<span style="--c:${c.sup}">Cero o sin dato</span>`;
+  $("nota-mapa-agro").textContent = `Cinco grupos con el mismo número de distritos. ${c.k === "campo_pico_ha" ? `Superficie verde en ${MESES[D.agroDist.pico_mes - 1]}, promedio ${D.agroDist.normal}`
+    : c.k === "perdidas_nino_ha" ? "Hectáreas perdidas en la campaña 2022-23 (agosto de 2022 a julio de 2023)" : `Valor de la producción ${D.agroDist.anio_valor}, a precios de ese año`}. Límites: INEI 2007.`;
+}
 async function pintarMapaAgro() {
   if (!$("mapa-agro") || !D.agroDist || !D.mapa) return;
   if (mapaAgroL) return (await mapaAgroL)?.invalidateSize();
-  const d = D.agroDist.distritos, sup = token("--superficie") || "#ffffff";
-  const tonos = [mezcla(token("--baja"), sup, .9), mezcla(token("--baja"), sup, .45), token("--neutro"), mezcla(token("--sube"), sup, .45), mezcla(token("--sube"), sup, .9)];
-  const clase = v => v == null ? -1 : CORTES_AGRO.filter(c => v > c).length;
-  const relleno = u => { const x = d[u], k = x ? clase(x.var) : -1;
-    return { fillColor: k >= 0 ? tonos[k] : sup, fillOpacity: k >= 0 ? .85 : .5 }; };
-  mapaAgroL = mapaBase($("mapa-agro"), relleno, (u, m) => { const x = d[u];
-    return `<strong>${esc(lugar(m.nombre))}</strong> (${esc(lugar(m.provincia))})<br>${!x ? "Sin dato en la base del MIDAGRI" : `Campaña en curso: ${ha(x.actual)}; promedio de 5: ${ha(x.promedio5)}<br>${
-      x.base_chica ? "Base chica (menos de 100 ha): sin variación" : `Variación: ${varTxt(x.var)}`}`}`; });
-  const et = ["más de 25 % menos", "10 a 25 % menos", "entre −10 y +10 %", "10 a 25 % más", "más de 25 %"];
-  $("leyenda-agro").innerHTML = tonos.map((t, k) => `<span style="--c:${t}">${et[k]}</span>`).join("") + `<span style="--c:${sup}">Base chica o sin dato</span>`;
-  $("nota-mapa-agro").textContent = `Siembras de transitorios de agosto a ${MESES[D.agroDist.ventana.at(-1) - 1]} de la campaña ${camp(D.agroDist.campana_actual)}
-    frente al promedio de las 5 anteriores en los mismos meses. Límites: INEI 2007.`;
-  return mapaAgroL;
+  const d = D.agroDist.distritos, c = clasesAgro();
+  mapaAgroL = mapaBase($("mapa-agro"), u => { const k = c.clase(d[u]?.[c.k]); return { fillColor: k >= 0 ? c.tonos[k] : c.sup, fillOpacity: k >= 0 ? .85 : .5 }; },
+    (u, m) => { const x = d[u];
+      return `<strong>${esc(lugar(m.nombre))}</strong> (${esc(lugar(m.provincia))})<br>${!x ? "Sin dato en la base del MIDAGRI" : `En el campo en ${MESES[D.agroDist.pico_mes - 1]}: ${ha(x.campo_pico_ha)}
+        <br>Pérdidas 2022-23: ${ha(x.perdidas_nino_ha)}<br>Valor de la producción ${D.agroDist.anio_valor}: ${num(x.valor_millones, 1)} millones de soles`}`; });
+  const m = await mapaAgroL;
+  capaAgro = m && { eachLayer: f => m.eachLayer(l => l._u && f(l)) };
+  colorearMapaAgro();
+  return m;
 }
 
 /* ---------- Clima: ENFEN, temperatura del mar, lluvia y radar ---------- */
