@@ -597,6 +597,7 @@
   .buscador { position: relative; display: flex; flex-direction: column; gap: 4px; }
   .sugerencias { position: absolute; top: 100%; left: 0; right: 0; z-index: 1000; margin: 2px 0 0; padding: 4px 0; list-style: none; max-height: 320px;
     overflow-y: auto; background: var(--superficie); border: 1px solid var(--linea); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
+  .sugerencias .sug-incluye { color: var(--texto-2); font-size: 13px; }
   .sugerencias .grupo { padding: 6px 12px 2px; font-size: 12px; font-weight: 700; color: var(--texto-2); text-transform: uppercase; letter-spacing: .03em; }
   .sugerencias [role=option] { padding: 8px 12px; cursor: pointer; min-height: 36px; }
   .sugerencias [role=option][aria-selected=true], .sugerencias [role=option]:hover { background: var(--acento-suave); }
@@ -1111,11 +1112,10 @@
             <div class="filtros filtros-principal">
               <label id="l-pts-dist">Distrito<select id="f-pts-dist"><option value="">Todos (Ciudad de Piura)</option><option value="200101">Piura</option>
                 <option value="200104">Castilla</option><option value="200115">Veintiséis de Octubre</option></select></label>
-              <div class="buscador" id="l-pts-busca"><label for="f-pts-busca">Buscar sector</label>
+              <div class="buscador" id="l-pts-busca"><label for="f-pts-busca">Buscar zona</label>
                 <input type="search" id="f-pts-busca" placeholder="Ej.: Ana María" autocomplete="off" role="combobox" aria-autocomplete="list"
                   aria-expanded="false" aria-controls="pts-sugerencias">
                 <ul class="sugerencias" id="pts-sugerencias" role="listbox" hidden></ul></div>
-              <label class="control">Año<select id="f-lluvia-vul" disabled><option>2017</option></select></label>
             </div>
             <div class="vista-comp" role="group" aria-label="Vista de la comparación">
               <button type="button" data-vista="puntos" aria-pressed="true">Gráfico de puntos</button><button type="button" data-vista="barras" aria-pressed="false">Barras</button>
@@ -1126,10 +1126,9 @@
               <details class="personalizar" id="pts-personalizar">
                 <summary>Personalizar</summary>
                 <div class="filtros filtros-exp">
-                  <label>Un punto por<select id="f-pts-unidad"><option value="sectores">sector (unos 350 m)</option><option value="localidades">localidad</option></select></label>
-                  <label id="l-pts-ejex">Eje horizontal (sectores)<select id="f-pts-ejex"><option value="lluvia">Lluvia del año</option>
-                    <option value="rel">Altura relativa del terreno</option><option value="pend">Pendiente del terreno</option></select></label>
-                  <label id="l-pts-loc">Localidad<select id="f-pts-loc"></select></label>
+                  <label class="control">Año de la lluvia<select id="f-lluvia-vul" disabled><option>2017</option></select></label>
+                  <label>Un punto por<select id="f-pts-unidad"><option value="zonas">zona censal (con nombre)</option>
+                    <option value="sectores">detalle: hexágono de 350 m</option><option value="localidades">localidad (26 del departamento)</option></select></label>
                   <label>Eje horizontal<select id="f-pts-x"></select></label>
                   <label>Eje vertical<select id="f-pts-y"></select></label>
                   <label class="check"><input type="checkbox" id="f-pts-prov"> Color por provincia</label>
@@ -1380,7 +1379,20 @@
             (limón sutil y Tahití, plátano y banano orgánico, algodón y algodón pima) y se suman; con eso cuadran los totales de control. <em>Sin
             comparaciones con 1998 ni 2017 ni proyecciones de impacto:</em> la serie empieza en 2018, así que el único Niño que cubre es el costero de 2023
             (campaña 2022-23), y una sola campaña no alcanza para estimar cuánto cae la superficie por un Niño.</li>
-          <li><strong>Gráfico de puntos por sector (02/12/2026).</strong> Por defecto, un punto por sector de unos 350 m
+          <li><strong>Zonas censales en el gráfico de puntos y su mapa (03/12/2026).</strong> Por defecto, un punto por zona censal del INEI
+            (ubigeo + zona) de la Ciudad de Piura: 136 zonas en Piura, Castilla y Veintiséis de Octubre, de 9 a 15.349 habitantes (mediana 3.925).
+            Una zona agrupa unas decenas de manzanas. <em>Indicadores:</em> suma de numeradores entre suma de denominadores de todas sus manzanas,
+            <strong>incluidas las dispersas (código 9999)</strong>, que antes quedaban fuera (39.567 personas); la suma de las zonas da exactamente la
+            población de los tres distritos en los tabulados del INEI (542.373). <em>Polígono:</em> unión de las manzanas de la cartografía 2025 de la zona
+            con un cierre de 10 m para tapar las calles (sin las manzanas extensas, como el aeropuerto o un campus), simplificada a 5 m; las 8 zonas que
+            solo tienen manzanas dispersas no tienen polígono ni lluvia. <em>Nombre:</em> el lugar de OpenStreetMap (urbanización, asentamiento humano,
+            barrio) con más población de la zona; cada manzana va al polígono residencial que la contiene o al barrio más cercano a menos de 500 m.
+            Formato «[lugar] y alrededores»; si dos zonas quedan iguales, «[1.º] y [2.º]», y si aún se repiten, con el número de zona; sin ningún lugar,
+            «Zona [número] de [distrito]». El buscador encuentra también los barrios que caen dentro de cada zona aunque no le den el nombre.
+            <em>Lluvia:</em> promedio de sus manzanas ponderado por población (las dispersas no tienen ubicación); como una celda de CHIRPS mide 5,5 km,
+            zonas vecinas tienen casi el mismo valor. <em>Terreno:</em> solo si las manzanas con dato reúnen al menos el 80 % de la población con ubicación
+            (21 zonas). El hexágono de 350 m sigue disponible como detalle en «Personalizar».</li>
+          <li><strong>Gráfico de puntos por sector (detalle, 02/12/2026).</strong> En «Personalizar», un punto por sector de unos 350 m
             (hexágono H3 de resolución 9, el mismo del mapa, con su nombre de OpenStreetMap: «Sector cerca de …»); también se
             puede ver un punto por localidad. Indicador del sector: suma de los numeradores entre suma de los denominadores de sus
             manzanas (no un promedio de porcentajes); se omiten los sectores con menos de 30 viviendas (o personas) en la base del
@@ -1589,6 +1601,7 @@ const DEFINICIONES = {
   chirps: ["CHIRPS", "Lluvia mensual estimada por satélite y calibrada con estaciones (Climate Hazards Center, Universidad de California en Santa Bárbara), en celdas de unos 5,5 km. Dentro de una celda no se sabe cómo varió la lluvia: los sectores vecinos comparten el mismo valor."],
   altura_relativa: ["Altura relativa", "Altitud del sector menos la altitud mediana del terreno en 500 m a la redonda. Negativa: el sector está más bajo que su entorno, donde el agua tiende a empozarse. Sale de las curvas de nivel del núcleo Piura–Castilla (una por metro)."],
   pendiente: ["Pendiente", "Cuánto sube o baja el terreno por cada 100 m, en %, promedio de las manzanas del sector. En la ciudad casi todo es plano (1 a 5 %)."],
+  zona_censal: ["Zona censal", "Unidad del INEI que agrupa unas decenas de manzanas. Aquí se dibuja uniendo sus manzanas y se nombra con el lugar de OpenStreetMap (urbanización, asentamiento humano, barrio) donde vive más gente de la zona: «[lugar] y alrededores». Incluye las manzanas dispersas (código 9999), que no tienen ubicación en el mapa."],
   sector: ["Sector", "Un sector es un hexágono de unos 350 m; no coincide exactamente con los límites del barrio. Se nombra «Sector [nombre]» si su centro cae en una urbanización o asentamiento de OpenStreetMap, y «Sector cerca de [nombre]» si el nombre es de un barrio o una vía cercana."],
   sectores: ["Sectores (hexágonos)", "El mapa agrupa las manzanas en hexágonos H3: de unos 350 m (resolución 9) hasta zoom 14 y, solo en la Ciudad de Piura, de unos 130 m (resolución 10) en zoom 15; con zoom 16 o más (en las demás localidades, desde 15) se ven las manzanas. En las localidades se salta el nivel de 130 m porque, menos densas, quedaba oculto hasta el 42 % de sus viviendas. Cada manzana va al hexágono donde cae su centro y se suman sus numeradores, denominadores y áreas; las manzanas muy extensas no entran. No se dibujan los sectores con menos de 30 viviendas (o 30 personas) en la base del indicador; en los de 130 m, menos de 20. La vista de número divide los afectados entre las hectáreas de manzana del sector (sin calles, parques ni terreno vacío): así la medida es parecida en los tres niveles, cosa que no pasa con el área del hexágono. La barra y sus frases usan siempre los sectores de 350 m de toda la localidad. En servicios y vivienda, los sectores críticos son los de 350 m donde más de la mitad de las viviendas está en la situación del indicador (por ejemplo, sin desagüe), ordenados por número de viviendas. En los indicadores de población se listan los 5 sectores de mayor porcentaje. Su nombre sale de OpenStreetMap: la urbanización o asentamiento que contiene el centro, el barrio más cercano a menos de 400 m o, si no hay, «cerca de» la vía principal más cercana."],
   extensa: ["Manzana muy extensa", "Manzana de más de 0,05 km² con menos de 1000 viviendas por km², como las que incluyen el campus de la UDEP, el aeropuerto o chacras. El INEI la traza de calle a calle y no indica dónde están sus viviendas, así que pintarla entera exageraría el área. Se dibuja solo su contorno; sus viviendas cuentan en el total del distrito."],
@@ -3431,18 +3444,26 @@ const PROVINCIAS = { "2001": "Piura", "2002": "Ayabaca", "2003": "Huancabamba", 
 const CATEG = ["--cat1", "--cat2", "--cat3", "--cat4", "--cat5", "--cat6", "--cat7"];
 let vistaComp = "puntos", ptsCustom = false, ptsIniciado = false;
 // Sectores de 350 m (02/12/2026, pedido de Germán Vega): un punto por sector con nombre («Sector cerca de …»); se cargan al elegirlos
-let ptsUnidad = "sectores", ptsLocSel = "metro", ptsSel = null, ptsDist = "", sectoresP = null;
+// Tarea 26: la unidad por defecto es la zona censal del INEI con nombre; el hexágono de 350 m queda como detalle (solo Ciudad de Piura)
+let ptsUnidad = "zonas", ptsSel = null, ptsDist = "", sectoresP = null;
+const ptsLocSel = "metro";
 // nombre visible del sector (Tarea 25): sin «Sector»; si se repite en el mismo distrito, «(2)», «(3)»… por población
 function nombresSectores(d) {
   const grupos = {};
   for (const x of d.sectores) (grupos[`${x.loc}|${x.u}|${x.n}`] ||= []).push(x);
   for (const g_ of Object.values(grupos)) g_.sort((a, b) => b.p - a.p).forEach((x, k) => x.vis = x.n.replace(/^Sector /, "") + (k ? ` (${k + 1})` : ""));
 }
-const esSect = () => ptsUnidad === "sectores" && vistaComp === "puntos";  // la vista de barras sigue por localidad
-const cargarSectores = () => sectoresP ||= Promise.all([cargar("sectores_puntos.json"), cargar("terreno_sectores.json")])
-  .then(([d, t]) => { nombresSectores(d); D.sectores = d; D.terreno = t; });
-// Terreno (Tarea 22, piloto): eje horizontal de lluvia, altura relativa o pendiente; solo hay curvas de nivel para el norte de Piura
-let ptsEjeX = "lluvia";
+const esSect = () => ptsUnidad !== "localidades" && vistaComp === "puntos";  // zona o hexágono: unidad fina  // la vista de barras sigue por localidad
+const cargarSectores = () => sectoresP ||= Promise.all([cargar("sectores_puntos.json"), cargar("terreno_sectores.json"), cargar("zonas_censales.json")])
+  .then(([d, t, z]) => { nombresSectores(d); D.sectores = d; D.terreno = t; D.zonas = z; });
+const esZona = () => ptsUnidad === "zonas";
+const UNIDAD_FINA = () => esZona() ? { pl: "zonas", sing: "zona", art: "las" } : { pl: "sectores", sing: "sector", art: "los" };
+// filas de la unidad fina (zona o hexágono) de la Ciudad de Piura, con la misma forma: key, vis (nombre), u, p, v, ll, t y los indicadores
+function filasFinas() {
+  if (esZona()) return (D.zonas?.features || []).map(f => ({ ...f.properties, key: "z:" + f.id, vis: f.properties.n, t: f.properties.terr }));
+  return (D.sectores?.sectores || []).filter(x => x.loc === "metro").map(x => ({ ...x, key: `${x.loc}:${x.id}`,
+    t: D.terreno?.sectores[x.id]?.alt != null ? D.terreno.sectores[x.id] : null }));
+}
 const ptsColorBusca = "--pt-buscado";  // sector buscado: marino (Tarea 23)
 // desplazamiento horizontal fijo de cada sector (±1 % del ancho del eje), solo visual: con la lluvia de celdas de ~5,5 km
 // muchos sectores comparten el mismo valor y se taparían; sale del código del sector, así no cambia entre redibujos
@@ -3472,16 +3493,15 @@ function ptsValor(V, x) {
 }
 // ejes de la vista: guiados (lluvia del mapa × indicador del panel) o los de «Personalizar»
 const ptsEjes = () => { const e = vistaComp === "puntos" && ptsCustom ? [$("f-pts-x").value, $("f-pts-y").value] : [`ll:${anioLluvia()}`, `c:${vulInd().k}`];
-  return esSect() && ptsEjeX !== "lluvia" ? [`t:${ptsEjeX}`, e[1]] : e; };
+  return e; };
 function datosPuntos(vx, vy) {
   const X = ptsVar(vx), Y = ptsVar(vy);
   if (esSect()) {
     // el mismo mínimo del mapa: al menos 30 viviendas (o personas) en la base de cada indicador usado
     const base = (V, x) => !V.i || x[V.i.k][1] >= D.sectores.minimo;
     const L_ = { lluvia: true, anio: +anioLluvia() };
-    const todos = D.sectores.sectores.filter(x => (ptsLocSel === "todas" || x.loc === ptsLocSel) && (ptsLocSel !== "metro" || !ptsDist || x.u === ptsDist))
-      .map(x => ({ ...x, t: x.loc === "metro" && D.terreno?.sectores[x.id]?.alt != null ? D.terreno.sectores[x.id] : null }));
-    const pts = todos.filter(x => base(X, x) && base(Y, x)).map(x => ({ id: `${x.loc}:${x.id}`, nombre: x.vis, u: x.u, loc: x.loc, v: x.v, p: x.p,
+    const todos = filasFinas().filter(x => !ptsDist || x.u === ptsDist);
+    const pts = todos.filter(x => base(X, x) && base(Y, x)).map(x => ({ id: x.key, nombre: x.vis, u: x.u, loc: "metro", v: x.v, p: x.p,
       x: ptsValor(X, x), y: ptsValor(Y, x), ll: ptsValor(L_, x) })).filter(q => q.x != null && q.y != null);
     if (X.terreno) Object.assign(pts, { conTerreno: todos.filter(x => x.t).length, total: todos.length });
     pts.fuera = todos.filter(x => !(base(X, x) && base(Y, x))).length;  // solo por el mínimo de la base (sin terreno se cuenta aparte)
@@ -3503,12 +3523,12 @@ function corrPond(ps, conPeso = true) {
 // Titular en palabras (sin coeficientes): la tendencia y las localidades del cuadrante destacado. Bajo 0,2 en valor absoluto, «no
 // hay una relación clara»; de 0,2 a 0,4, «débil»; de 0,4 a 0,6, sin adjetivo; desde 0,6, «marcada»
 function titularRelacion(X, Y, pts, cuad) {
-  const [las, uds] = esSect() ? ["los", "sectores"] : ["las", "localidades"];
-  if (pts.length < 3) return `Muy pocos ${uds} para comparar (${pts.length}).`;
+  const [las, uds] = esSect() ? [UNIDAD_FINA().art, UNIDAD_FINA().pl] : ["las", "localidades"];
+  if (pts.length < 3) return `Muy ${las === "las" ? "pocas" : "pocos"} ${uds} para comparar (${pts.length}).`;
   const r0 = corrPond(pts, false), a = Math.abs(r0 ?? 0), nx = ptsNombre(X), ny = ptsNombre(Y);
   // con altura relativa se habla de los sectores más bajos que su entorno: el signo de la relación se invierte
   const r = X.terreno === "rel" && r0 != null ? -r0 : r0;
-  const sujeto = X.terreno === "rel" ? `En ${las} ${uds} más bajos que su entorno` : X.lluvia ? `En ${las} ${uds} donde llovió más en ${X.anio}`
+  const sujeto = X.terreno === "rel" ? `En ${las} ${uds} más ${las === "las" ? "bajas" : "bajos"} que su entorno` : X.lluvia ? `En ${las} ${uds} donde llovió más en ${X.anio}`
     : `En ${las} ${uds} donde ${nx} ${ptsGenero(X).pl ? "son mayores" : "es mayor"}`;
   let t = r == null || a < .2 ? `Entre ${las} ${num(pts.length)} ${uds} no hay una relación clara entre ${nx} y ${ny}.`
     : `${sujeto}, ${ny} ${
@@ -3517,7 +3537,7 @@ function titularRelacion(X, Y, pts, cuad) {
   const rs = pts.filter(q => cuad.ids.has(q.id)).sort((p, q) => q.y - p.y);
   const rot = rotCuad(X, Y);
   // con cientos de sectores se nombran los 3 de mayor valor y se cuenta el resto
-  if (esSect()) return t + (rs.length ? ` ${esc(rot)} (por encima del promedio en las dos): ${num(rs.length)} sectores, entre ellos ${
+  if (esSect()) return t + (rs.length ? ` ${esc(rot)} (por encima del promedio en las dos): ${num(rs.length)} ${uds}, entre ${las === "las" ? "ellas" : "ellos"} ${
     lista([...new Set(rs.map(q => q.nombre.replace(/^Sector /, "").replace(/ \(\d+\)$/, "")))].slice(0, 3).map(n => `<strong>${esc(n)}</strong>`))}.` : "");
   t += rs.length ? ` ${esc(rot)} (por encima del promedio en las dos): ${lista(rs.map(q => `<strong>${esc(q.nombre)}</strong>`))}.`
     : ` Ninguna localidad está a la vez por encima del promedio en ${ptsMas(X)} y en ${ptsMas(Y)}.`;
@@ -3538,7 +3558,7 @@ function contornoTerreno(ver) {
 // ---------- Tarea 25: selección, buscador con sugerencias y mapa de sectores enlazado ----------
 function seleccionar(id, pintar = true) {
   ptsSel = id;
-  const x = id && D.sectores?.sectores.find(s_ => `${s_.loc}:${s_.id}` === id);
+  const x = id && filasFinas().find(s_ => s_.key === id);
   $("f-pts-busca").value = x ? x.vis : "";
   if (pintar) pintarRelacion();
 }
@@ -3551,17 +3571,19 @@ function iniciarBuscador() {
     const t = sinTilde(inp.value.trim()).toLowerCase();
     if (!t) { cerrar(); if (ptsSel) seleccionar(null); return; }
     if (!D.sectores) return;
-    opciones = D.sectores.sectores.filter(x => (ptsLocSel === "todas" || x.loc === ptsLocSel) && (ptsLocSel !== "metro" || !ptsDist || x.u === ptsDist)
-      && sinTilde(x.vis).toLowerCase().includes(t)).sort((a, b) => a.u.localeCompare(b.u) || a.vis.localeCompare(b.vis)).slice(0, 8);
+    // por nombre de la zona o por cualquier barrio de OpenStreetMap que caiga dentro de ella
+    const tiene = s_ => sinTilde(s_).toLowerCase().includes(t);
+    opciones = filasFinas().filter(x => (!ptsDist || x.u === ptsDist) && (tiene(x.vis) || (x.lugares || []).some(tiene)))
+      .map(x => ({ ...x, incluye: tiene(x.vis) ? null : x.lugares.find(tiene) })).sort((a, b) => a.u.localeCompare(b.u) || a.vis.localeCompare(b.vis)).slice(0, 8);
     let html = "", u0 = null;
     opciones.forEach((x, i) => {
       if (x.u !== u0) { u0 = x.u; html += `<li class="grupo" role="presentation">${esc(lugar(D.censo.distritos[x.u]?.nombre ?? ""))}</li>`; }
-      html += `<li role="option" id="sug-${i}" data-i="${i}" aria-selected="false">${esc(x.vis)}</li>`;
+      html += `<li role="option" id="sug-${i}" data-i="${i}" aria-selected="false">${esc(x.vis)}${x.incluye ? `<span class="sug-incluye"> · incluye ${esc(x.incluye)}</span>` : ""}</li>`;
     });
-    lista.innerHTML = html || `<li class="grupo" role="presentation">Ningún sector con ese nombre</li>`;
+    lista.innerHTML = html || `<li class="grupo" role="presentation">${esZona() ? "Ninguna zona ni barrio" : "Ningún sector"} con ese nombre</li>`;
     lista.hidden = false; inp.setAttribute("aria-expanded", "true"); activa = -1;
   };
-  const elegir = i => { const x = opciones[i]; if (!x) return; cerrar(); seleccionar(`${x.loc}:${x.id}`); };
+  const elegir = i => { const x = opciones[i]; if (!x) return; cerrar(); seleccionar(x.key); };
   lista.onmousedown = ev => { const o = ev.target.closest("[role=option]"); if (o) { ev.preventDefault(); elegir(+o.dataset.i); } };
   inp.onkeydown = ev => {
     if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); if (lista.hidden) inp.oninput();
@@ -3580,47 +3602,53 @@ function estiloHex(l) {
   if (!q) return { opacity: 0, fillOpacity: 0, interactive: false };
   const sel = q.id === ptsSel, encima = q.id === hexEncima;
   return { fillColor: colorReal(q.fill), fillOpacity: sel ? .95 : ptsSel ? .3 : .6, color: sel ? colorReal("var(--superficie)") : encima ? colorReal("var(--texto)") : colorReal("var(--superficie)"),
-    weight: sel ? 2.5 : encima ? 2.5 : .6, opacity: 1 };
+    weight: sel ? 2.5 : encima ? 2.5 : esZona() ? 1 : .6, opacity: 1 };
 }
 function resaltarHex(id) {
   hexEncima = id || null;
   mapaSectCapa?.eachLayer(l => l.setStyle(estiloHex(l)));
 }
 async function pintarMapaSectores(pts) {
-  if (ptsLocSel === "todas") return;
   const m = await (mapaSectP ||= mapaBase($("mapa-sectores"), null));
   if (!m) return;
-  if (mapaSectLoc !== ptsLocSel) {
-    const loc = D.censo.localidades.find(x => x.id === ptsLocSel), hex = ptsLocSel === "metro" ? D.censo.hexagonos : (await cargar(loc.archivo))?.hexagonos;
+  if (mapaSectLoc !== ptsUnidad) {
+    // zonas censales (polígonos que siguen las manzanas) o, en el detalle, hexágonos de 350 m
+    const feats = esZona() ? D.zonas.features.filter(f => f.geometry) : D.censo.hexagonos.features, pref = esZona() ? "z:" : "metro:";
     mapaSectCapa && m.removeLayer(mapaSectCapa);
-    const capaLoc = ptsLocSel;
-    mapaSectCapa = L.geoJSON({ type: "FeatureCollection", features: hex?.features || [] }, { style: estiloHex,
-      onEachFeature: (f, l) => { l._id = `${capaLoc}:${f.id}`;
+    mapaSectCapa = L.geoJSON({ type: "FeatureCollection", features: feats }, { style: estiloHex,
+      onEachFeature: (f, l) => { l._id = pref + f.id;
         l.on({ mouseover: () => { if (!mapaSectPts.has(l._id)) return; hexEncima = l._id; l.setStyle(estiloHex(l));
+                 const q = mapaSectPts.get(l._id), P = $("pts-grafico")._pintado;
+                 if (l._id !== ptsSel && P) l.bindTooltip(`<strong>${esc(q.nombre)}</strong><br>${esc(lugar(D.censo.distritos[q.u]?.nombre ?? ""))} · ${num(q.p)} personas<br>${
+                   esc(ptsRotulo(P.X).replace(/ \(.*\)$/, ""))}: ${ptsFmt(P.X, q.x)}<br>${esc(ptsRotulo(P.Y).replace(/ \(.*\)$/, ""))}: ${ptsFmt(P.Y, q.y)}`,
+                   { sticky: true, direction: "top", className: "tt-zona" }).openTooltip();
                  const c = document.querySelector(`#pts-grafico circle[data-loc="${CSS.escape(l._id)}"]`); c?.classList.add("encima"); ptsGlobo(c); },
-               mouseout: () => { hexEncima = null; l.setStyle(estiloHex(l)); document.querySelectorAll("#pts-grafico circle.encima").forEach(c => c.classList.remove("encima")); ptsGlobo(null); },
+               mouseout: () => { hexEncima = null; l.setStyle(estiloHex(l)); if (l._id !== ptsSel) l.unbindTooltip(); document.querySelectorAll("#pts-grafico circle.encima").forEach(c => c.classList.remove("encima")); ptsGlobo(null); },
                click: () => { if (mapaSectPts.has(l._id)) seleccionar(l._id === ptsSel ? null : l._id); } }); } }).addTo(m);
-    mapaSectLoc = ptsLocSel; mapaSectEncuadre = null;
+    mapaSectLoc = ptsUnidad; mapaSectEncuadre = null;
   }
   mapaSectPts = new Map(pts.map(q => [q.id, q]));
   mapaSectCapa.eachLayer(l => { l.setStyle(estiloHex(l)); l.unbindTooltip();
     if (l._id === ptsSel) { l.bindTooltip(esc(mapaSectPts.get(l._id).nombre), { permanent: true, direction: "top", className: "tt-sector" }).openTooltip(); l.bringToFront(); } });
   // zoom: a la localidad o al distrito elegido (solo cuando cambia el filtro)
-  const clave = ptsLocSel + "|" + ptsDist;
+  const clave = ptsUnidad + "|" + ptsDist;
   if (mapaSectEncuadre !== clave) {
     // encuadre al grueso de los sectores (sin el 3 % más alejado en cada eje): unos pocos sectores lejanos achicaban la ciudad
     const cs = []; mapaSectCapa.eachLayer(l => mapaSectPts.has(l._id) && cs.push(l.getBounds().getCenter()));
     if (cs.length) {
       const q_ = (xs, f) => { const o = [...xs].sort((a, b) => a - b); return o[Math.min(o.length - 1, Math.max(0, Math.round(f * (o.length - 1))))]; };
-      const la = cs.map(c => c.lat), lo = cs.map(c => c.lng), recorte = cs.length > 40 ? .03 : 0;
+      const la = cs.map(c => c.lat), lo = cs.map(c => c.lng), recorte = cs.length > 40 ? (esZona() ? .1 : .03) : 0;  // zonas rurales grandes estiran el encuadre
       m.invalidateSize(); m.fitBounds([[q_(la, recorte), q_(lo, recorte)], [q_(la, 1 - recorte), q_(lo, 1 - recorte)]], { padding: [12, 12] });
       mapaSectEncuadre = clave;
     }
   }
   // el seleccionado siempre a la vista
-  mapaSectCapa.eachLayer(l => { if (l._id === ptsSel) m.panInside(l.getBounds().getCenter(), { padding: [40, 40] }); });
-  $("pts-mapa-nota").textContent = `Hexágonos de unos 350 m con los colores del gráfico; los que no tienen punto (base menor de ${D.sectores.minimo} o sin dato) no se dibujan.
-    Pasa el cursor o toca un sector para resaltarlo en los dos; un clic lo selecciona.`;
+  // el seleccionado siempre a la vista; si el mapa está muy lejos, se acerca a él
+  mapaSectCapa.eachLayer(l => { if (l._id !== ptsSel) return;
+    if (m.getZoom() < 13) m.setView(l.getBounds().getCenter(), 14); else m.panInside(l.getBounds().getCenter(), { padding: [40, 40] }); });
+  $("pts-mapa-nota").textContent = `${esZona() ? "Zonas censales del INEI: unión de sus manzanas (sin calles anchas, el aeropuerto ni el río)" : "Hexágonos de unos 350 m"}
+    con los colores del gráfico; ${esZona() ? "las" : "los"} que no tienen punto (base menor de ${D.sectores.minimo} o sin dato) no se dibujan.
+    Pasa el cursor o toca ${esZona() ? "una zona" : "un sector"} para resaltarla en los dos; un clic la selecciona.`;
 }
 function iniciarPuntos() {
   if (ptsIniciado || !D.censo || !lluviaSect) return;
@@ -3628,6 +3656,7 @@ function iniciarPuntos() {
   const opts = Object.entries(GRUPOS_SELECTOR).map(([g_, nombre]) => `<optgroup label="${nombre}">${D.censo.indicadores.filter(i => i.grupo === g_)
     .map(i => `<option value="c:${i.k}">${esc(i.rotulo)}${esMag(i) ? ` (${i.unidad})` : ""}</option>`).join("")}</optgroup>`).join("")
     + `<optgroup label="Lluvia de enero a abril">${lluviaSect.anios.map(a => `<option value="ll:${a}">Lluvia ${a}</option>`).join("")}</optgroup>`
+    + `<optgroup label="Terreno (zonas y hexágonos del norte de Piura)"><option value="t:rel">Altura relativa del terreno</option><option value="t:pend">Pendiente del terreno</option></optgroup>`
     + `<optgroup label="Tamaño"><option value="v">Viviendas</option><option value="p">Población</option></optgroup>`;
   $("f-pts-x").innerHTML = $("f-pts-y").innerHTML = opts;
   for (const id of ["f-pts-x", "f-pts-y"]) $(id).onchange = () => { ptsCustom = true; pintarRelacion(); };
@@ -3635,12 +3664,6 @@ function iniciarPuntos() {
   $("f-pts-unidad").onchange = () => { ptsUnidad = $("f-pts-unidad").value; seleccionar(null, false); pintarRelacion(); };
   $("f-pts-dist").onchange = () => { ptsDist = $("f-pts-dist").value; seleccionar(null, false); pintarRelacion(); };
   iniciarBuscador();
-  $("f-pts-loc").innerHTML = D.censo.localidades.map(x => `<option value="${x.id}">${esc(x.id === "metro" ? "Ciudad de Piura" : x.nombre)}</option>`).join("")
-    + `<option value="todas">Todas (26 localidades)</option>`;
-  // el terreno solo existe en la Ciudad de Piura: elegir terreno fija esa localidad, y elegir otra localidad vuelve a la lluvia
-  $("f-pts-loc").onchange = () => { ptsLocSel = $("f-pts-loc").value; seleccionar(null, false); ptsDist = $("f-pts-dist").value = "";
-    if (ptsLocSel !== "metro") ptsEjeX = $("f-pts-ejex").value = "lluvia"; pintarRelacion(); };
-  $("f-pts-ejex").onchange = () => { ptsEjeX = $("f-pts-ejex").value; if (ptsEjeX !== "lluvia") ptsLocSel = $("f-pts-loc").value = "metro"; pintarRelacion(); };
   $("pts-personalizar").ontoggle = () => { if ($("pts-personalizar").open && !ptsCustom) [$("f-pts-x").value, $("f-pts-y").value] = ptsEjes(); };
   $("f-pregunta").onchange = () => { ptsCustom = false; const k = $("f-pregunta").value;
     if (k && k !== $("f-vul").value) { $("f-vul").value = k; cambiarVul({ target: $("f-vul") }); } else pintarRelacion(); };
@@ -3690,17 +3713,18 @@ function pintarRelacion() {
   if (usaLluvia && !conLluvia) { $("vul-comp-titular").textContent = "Cargando la lluvia…"; return; }
   // la vista de barras sigue por localidad; los controles de sector solo se ven en la de puntos con sectores
   const sect = esSect();
-  for (const id of ["l-pts-loc", "l-pts-busca", "l-pts-ejex"]) $(id).hidden = !sect;
-  $("l-pts-dist").hidden = !(sect && ptsLocSel === "metro");
+  $("l-pts-busca").hidden = $("l-pts-dist").hidden = !sect;
+  $("f-pts-x").querySelectorAll('option[value^="t:"]').forEach(o => o.disabled = !sect);  // sin terreno por localidad
   const tres = document.querySelector(".lluvia-tres"), eraSector = tres.classList.contains("modo-sector");
   tres.classList.toggle("modo-sector", sect);
   // el mapa de franjas estuvo oculto (tamaño 0) con un punto por sector: al volver a localidades se reencuadra y se rotula de nuevo
   if (eraSector && !sect) mapaLluviaVulP?.then(m => { if (!m) return; m.invalidateSize(); if (m._franjas) m.fitBounds(m._franjas.getBounds(), { padding: [8, 8] }); rotularMapaLluvia(m); });
-  document.querySelector(".pts-par").classList.toggle("sin-mapa", !sect || ptsLocSel === "todas");
-  $("vul-comp-sub").textContent = sect ? "Sectores de unos 350 m: la lluvia del año elegido (o el terreno) y el indicador en cada uno"
+  document.querySelector(".pts-par").classList.toggle("sin-mapa", !sect);
+  $("vul-comp-sub").textContent = sect ? (esZona() ? "Zonas censales de la Ciudad de Piura: la lluvia del año elegido (o el terreno) y el indicador en cada una"
+    : "Detalle con hexágonos de unos 350 m: la lluvia del año elegido (o el terreno) y el indicador en cada uno")
     : "Comparación entre localidades: la lluvia del año elegido y el indicador en cada una";
   contornoTerreno(sect && X.terreno);
-  if (sect && !D.sectores) { $("vul-comp-titular").textContent = "Cargando los sectores…"; cargarSectores().then(pintarRelacion); return; }
+  if (sect && !D.zonas) { $("vul-comp-titular").textContent = "Cargando las zonas…"; cargarSectores().then(pintarRelacion); return; }
   const crudos = datosPuntos(vx, vy), pts = Object.assign(crudos.map(q => ({ ...q, peso: q.v })), { fuera: crudos.fuera, conTerreno: crudos.conTerreno, total: crudos.total });
   // con terreno: altura relativa destaca lo más bajo que su entorno (a la izquierda); la pendiente no tiene cuadrante destacado
   let cuad = cuadrante(pts);
@@ -3708,16 +3732,17 @@ function pintarRelacion() {
   const a = X.lluvia ? X.anio : Y.anio;
   $("vul-comp-titular").innerHTML = titularRelacion(X, Y, pts, cuad)
     + (usaLluvia && String(a) === "1983" ? ` En 1983 el satélite subestima mucho la lluvia de la costa: compárese con cuidado.` : "");
-  const disp = sect && Object.entries(D.sectores.dispersas).filter(([k]) => ptsLocSel === "todas" || k === ptsLocSel)
-    .reduce((s_, [, d]) => s_ + (d?.p ?? 0), 0);
+  const disp = sect && !esZona() && (D.sectores.dispersas.metro?.p ?? 0), U = UNIDAD_FINA();
   $("vul-comp-nota").innerHTML = sect
-    ? `Cruce descriptivo entre sectores de unos 350 m; no muestra causalidad. Líneas punteadas: promedio simple de los sectores. Tamaño del punto: población.`
-      + (X.terreno ? ` <strong>Terreno disponible solo para el norte de Piura</strong> (contorno punteado en el mapa): ${num(pts.conTerreno)} sectores de ${
-        num(pts.total)} de la Ciudad de Piura tienen dato (al menos el 80 % de su población dentro de las curvas); el resto queda sin dato de terreno. ${X.terreno === "rel" ? g("altura_relativa") : g("pendiente")} calculada
+    ? (esZona() ? `Cruce descriptivo entre ${g("zona_censal", "zonas censales")} de la Ciudad de Piura; no muestra causalidad. Cada zona suma sus manzanas, incluidas las
+        dispersas (código 9999), y se nombra por el lugar con más población. Líneas punteadas: promedio simple de las zonas. Tamaño del punto: población.`
+      : `Cruce descriptivo entre hexágonos de unos 350 m (detalle); no muestra causalidad. Líneas punteadas: promedio simple. Tamaño del punto: población.`)
+      + (X.terreno ? ` <strong>Terreno disponible solo para el norte de Piura</strong> (contorno punteado en el mapa): ${num(pts.conTerreno)} ${U.pl} de ${
+        num(pts.total)} de la Ciudad de Piura tienen dato (al menos el 80 % de su población con ubicación dentro de las curvas); el resto queda sin dato de terreno. ${X.terreno === "rel" ? g("altura_relativa") : g("pendiente")} calculada
         con las curvas de nivel del núcleo Piura–Castilla (una por metro). Color del punto: lluvia de enero a abril de ${anioLluvia()} (${g("chirps")}).` : "")
-      + (usaLluvia ? ` La lluvia viene de celdas de satélite de unos 5,5 km (${g("chirps")}): muchos sectores vecinos comparten el mismo valor. Para que no se tapen,
+      + (usaLluvia ? ` La lluvia viene de celdas de satélite de unos 5,5 km (${g("chirps")}): muchas ${U.pl} vecinas comparten casi el mismo valor. Para que no se tapen,
       cada punto se corre un poco a los lados (hasta 1 % del ancho del eje), solo en el dibujo, y los puntos son semitransparentes: donde se apilan, el color se ve más intenso; el valor real está en el globo.` : "")
-      + ` Se omiten ${num(pts.fuera)} sectores con menos de ${D.sectores.minimo} viviendas (o personas) en la base del indicador`
+      + ` Se omiten ${num(pts.fuera)} ${U.pl} con menos de ${D.sectores.minimo} viviendas (o personas) en la base del indicador`
       + (disp ? ` y ${num(disp)} personas de manzanas dispersas (código 9999), que no tienen ubicación en el mapa` : "") + "."
     : "Cruce descriptivo entre localidades; no muestra causalidad."
     + (puntos ? " Líneas punteadas: promedio simple de las localidades (sin ponderar). Tamaño del punto: viviendas." : "")
@@ -3738,6 +3763,8 @@ function pintarRelacion() {
   pintarPuntos(X, Y, pts, cuad);
 }
 function pintarPuntos(X, Y, pts, cuad) {
+  // sin puntos (p. ej., un filtro sin datos) no se dibuja: con min/max vacíos el ciclo del eje no terminaría
+  if (!pts.length) { $("pts-grafico").innerHTML = `<p class="sin-datos">No hay datos para esta combinación.</p>`; $("pts-grafico")._pintado = null; $("pts-leyenda").innerHTML = ""; return; }
   // margen derecho para «promedio» (fuera del área de datos) y superior para el rótulo vertical o el del cuadrante si no cabe
   const el = $("pts-grafico"), W = Math.max(300, el.clientWidth || 640), celular = W < 500, H = celular ? 340 : 420;
   const m = { l: 46, r: 64, t: 24, b: 46 }, prov = $("f-pts-prov").checked;
@@ -3850,9 +3877,9 @@ function pintarPuntos(X, Y, pts, cuad) {
     .map(c => `<span class="circulo" style="--c:var(${CATEG[orden.indexOf(c) % CATEG.length]})">${esc(PROVINCIAS[c])}</span>`).join("")
     : X.terreno ? `<span class="sin-muestra">Color: lluvia de enero a abril de ${anioLluvia()}, de ${lluviaTxt(llMin)} (claro) a ${lluviaTxt(llMax)} (oscuro)</span>${
       cuad.izq ? `<span class="caja" style="--c:color-mix(in srgb, var(${tono}) 25%, transparent)">${esc(rot)}</span>` : ""}`
-    : `<span class="circulo" style="--c:var(${tono})">${esc(rot)}</span><span class="circulo" style="--c:var(--gris-medio)">Resto de ${sect ? "sectores" : "localidades"}</span>`)
+    : `<span class="circulo" style="--c:var(${tono})">${esc(rot)}</span><span class="circulo" style="--c:var(--gris-medio)">Resto de ${sect ? UNIDAD_FINA().pl : "localidades"}</span>`)
     + (marcados.length ? `<span class="circulo buscado-ley" style="--c:var(${ptsColorBusca})">${esc(marcados[0].nombre)} (seleccionado)</span>`
-      : sect && ptsSel ? `<span class="sin-muestra">El sector seleccionado no está en esta vista (sin dato o fuera del filtro)</span>` : "");
+      : sect && ptsSel ? `<span class="sin-muestra">${esZona() ? "La zona seleccionada" : "El sector seleccionado"} no está en esta vista (sin dato o fuera del filtro)</span>` : "");
   if (sect) pintarMapaSectores(pts);
 }
 
