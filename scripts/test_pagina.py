@@ -587,6 +587,30 @@ def main():
                 $('f-pts-dist').value = '200104'; $('f-pts-dist').dispatchEvent(new Event('change')); await espera(500);
                 r.distrito = $('pts-grafico')._pintado.pts.every(q => q.u === '200104') && mapaSectPts.size === $('pts-grafico')._pintado.pts.length;
                 $('f-pts-dist').value = ''; $('f-pts-dist').dispatchEvent(new Event('change')); await espera(300);
+                // selección directa en el mapa: tarjeta fija, toque a ≤ 22 px de una zona, la × y «Usar mi ubicación» (dentro y fuera)
+                const mS = await mapaSectP, capas = []; mapaSectCapa.eachLayer(l => mapaSectPts.has(l._id) && capas.push(l));
+                const cap = capas.find(l => { const b = l.getBounds(); return mS.getBounds().contains(b); }) || capas[0];
+                const borde = mS.latLngToContainerPoint(cap.getBounds().getNorthEast());
+                const cerca = []; mapaSectCapa.eachLayer(l => mapaSectPts.has(l._id) && cerca.push([dentroDe(l, mS.containerPointToLatLng(borde.add([12, -12]))) ? 0 : distBorde(l, borde.add([12, -12]), x => mS.latLngToContainerPoint(x)), l._id]));
+                cerca.sort((a, b) => a[0] - b[0]);
+                tocarCerca(mS, { containerPoint: borde.add([12, -12]) }); await espera(400);  // después de medir: seleccionar mueve el mapa
+                const md = []; md.push(!!document.querySelector('.pts-mapa-ayuda') && /¿No sabes cómo se llama tu zona\? Toca el mapa/.test(document.querySelector('.pts-mapa-ayuda').textContent)
+                  && (cerca[0][0] > 22 ? ptsSel === null : cerca.some(([d, id]) => d === cerca[0][0] && id === ptsSel)));  // empate a 0: zonas que se tocan
+                seleccionar(cap._id); await espera(500);
+                const tj = $('pts-tarjeta');
+                md.push(!tj.hidden && tj.querySelector('.tarjeta-nombre').textContent === mapaSectPts.get(cap._id).nombre && tj.querySelectorAll('dd').length === 2
+                  && $('f-pts-busca').value === mapaSectPts.get(cap._id).nombre && !!document.querySelector(`#pts-grafico circle.buscado[data-loc="${CSS.escape(cap._id)}"]`));
+                tj.querySelector('.tarjeta-ver').click(); await espera(300);
+                md.push(!!document.querySelector('#pts-grafico circle.parpadeo'));
+                tj.querySelector('.tarjeta-cerrar').click(); await espera(400);
+                md.push(ptsSel === null && tj.hidden);
+                await ubicarEn(L.latLng(-12.05, -77.04)); await espera(300);  // Lima: fuera de la ciudad
+                md.push(/fuera de la Ciudad de Piura/.test($('pts-ubic-msg').textContent) && ptsSel === null);
+                const centro = cap.getBounds().getCenter(), dentroCap = dentroDe(cap, centro);
+                await ubicarEn(centro); await espera(500);
+                md.push(dentroCap ? ptsSel === cap._id && /^Estás en /.test($('pts-ubic-msg').textContent) : /^Estás /.test($('pts-ubic-msg').textContent));
+                r.mapaDirecto = md.every(Boolean) || md.map(Number).join('');
+                seleccionar(null); await espera(300);
                 // terreno, desde el único «Eje horizontal»: solo zonas con dato, nota de cobertura, contorno en el mapa
                 $('f-pts-x').value = 't:rel'; $('f-pts-x').dispatchEvent(new Event('change')); await espera(400);
                 const ST = $('pts-grafico')._pintado, mapaLl = await mapaSectP;
@@ -601,7 +625,7 @@ def main():
                 return r; }""")
             revisar(rx == {"vista": True, "puntos": True, "cuadrante": True, "etiquetas": True, "ejes": True, "sinCoef": True, "chirps": True,
                            "pregunta": True, "otra": True, "custom": True, "vuelve": True, "corr": "1.000,-1.000|0.866,0.739", "debil": True, "concordancia": True, "bordes": True, "barras": True,
-                           "sectoresDefecto": True, "sectores": True, "mapaSectores": True, "distrito": True, "terreno": True},
+                           "sectoresDefecto": True, "sectores": True, "mapaSectores": True, "distrito": True, "mapaDirecto": True, "terreno": True},
                     f"vulnerabilidad, gráfico de puntos: {rx}")
             # Íconos con un indicador bajo (no sabe leer ni escribir, 2 %): cuadrícula de 100 con su frase y texto alternativo,
             # barras por distrito con la misma escala, sectores ordenados por número con al menos 200 personas y sin «Sector sin nombre»

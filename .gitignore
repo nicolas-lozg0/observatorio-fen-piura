@@ -17,3 +17,4 @@ CLAUDE.md
 graphify-out/
 # Bases para el análisis econométrico (lluvia y censo por manzana): no se publican
 data/procesado/
+!data/nombres_zonas_override.csv

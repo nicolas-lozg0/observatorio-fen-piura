@@ -1,0 +1,38 @@
+zona_id,distrito,nombre_auto,nombre_final,motivo
+20010100500,Piura,Los Cocos del Chipe y Quinta Ana María,"Quinta Ana María, La Ribera y Los Cocos del Chipe",Urbanizaciones conocidas de la zona (al lado de la UDEP); la Quinta Ana María debe aparecer
+20010100400,Piura,El Golf y Las Gardenias,"El Golf, Las Gardenias y Santa Isabel","Hacienda Santa Isabel (urbanización conocida) queda a menos de 300 m, en el borde de la zona"
+20010104000,Piura,Zona 04000 de Piura,Centro de Piura,"Contiene la Iglesia San Francisco y las avenidas Loreto, Bolognesi y Sullana; la Plaza de Armas está a 134 m"
+20010104402,Piura,Ejidos de Huan y alrededores,Ejidos de Huan sur,Tres zonas de Ejidos de Huan: se distinguen por posición (esta es la del sur)
+20010104403,Piura,Zona 04403 de Piura,Ejidos de Huan centro,Posta y colegios de Ejidos de Huan a unos 300 m; entre las otras dos zonas
+20010104404,Piura,Zona 04404 de Piura,Ejidos de Huan norte,La más al norte de las tres zonas de Ejidos de Huan
+20010104700,Piura,Las Mercedes y alrededores,Caserío Las Mercedes,Caserío (hamlet en OpenStreetMap); se distingue de la Urbanización Las Mercedes
+20010400100,Castilla,Zona 00100 de Castilla,Avenidas Irazola e Independencia,"Sin barrio con nombre a menos de 480 m; la cruzan las Av. Guillermo Irazola e Independencia. NO es la zona frente a la Plaza de Armas (está 1,3 km al norte): esa es la 01200"
+20010400102,Castilla,Zona 00102 de Castilla,Viviendas dispersas de Castilla 1,"Solo viviendas dispersas (código 9999), sin polígono ni ubicación"
+20010400103,Castilla,Zona 00103 de Castilla,La Alameda de Miraflores Country,El lugar con nombre más cercano (unos 700 m); al noreste de Miraflores Country Club
+20010400104,Castilla,Zona 00104 de Castilla,Miraflores Country Club este,Sin lugar con nombre cerca; al este de Miraflores Country Club
+20010400105,Castilla,Zona 00105 de Castilla,Viviendas dispersas de Castilla 2,"Solo viviendas dispersas (código 9999), sin polígono ni ubicación"
+20010400301,Castilla,Zona 00301 de Castilla,Viviendas dispersas de Castilla 3,"Solo viviendas dispersas (código 9999), sin polígono ni ubicación"
+20010400703,Castilla,Zona 00703 de Castilla,Entre Los Libertadores y Alas Peruanas,Entre los A. H. Los Libertadores - Castilla y Alas Peruanas (unos 500 m); antes repetía «Los Libertadores»
+20010400706,Castilla,Zona 00706 de Castilla,Villa California,El punto «Villa California» está a 175 m (nombre anterior)
+20010400708,Castilla,Zona 00708 de Castilla,Viviendas dispersas de Castilla 4,"Solo viviendas dispersas (código 9999), sin polígono ni ubicación"
+20010400709,Castilla,Zona 00709 de Castilla,Viviendas dispersas de Castilla 5,"Solo viviendas dispersas (código 9999), sin polígono ni ubicación"
+20010400710,Castilla,Zona 00710 de Castilla,Viviendas dispersas de Castilla 6,"Solo viviendas dispersas (código 9999), sin polígono ni ubicación"
+20010400802,Castilla,Zona 00802 de Castilla,Alto Refugio Norte,Iglesia Cenfol Alto Refugio Norte a 365 m; sin barrio con nombre cerca
+20010400803,Castilla,Zona 00803 de Castilla,Cuevín y Vía de Evitamiento Este,Cuevín a unos 980 m; Vía de Evitamiento Este a 650 m
+20010400804,Castilla,Zona 00804 de Castilla,Otro Sol y Campo y alrededores,Otro Sol y Campo a 250 m (nombre anterior)
+20010400808,Castilla,Zona 00808 de Castilla,Nuevo Alto Perú sur,"Asociación Nuevo Alto Perú a 520 m, al norte"
+20010401200,Castilla,Zona 01200 de Castilla,Castilla Centro,"Frente a la Plaza de Armas de Piura, cruzando el río (Av. Grau y Av. Ramón Castilla)"
+20010401300,Castilla,Zona 01300 de Castilla,Castilla Centro sur (Parroquia del Tránsito),"Al sur de Castilla Centro, con la Parroquia Nuestra Señora del Tránsito; antes «Talarita y Castilla»"
+20010401601,Castilla,Zona 01601 de Castilla,Las Palmeras y alrededores,Las Palmeras a 275 m (nombre anterior)
+20010401701,Castilla,Hacienda Monteverde y alrededores,Parque Residencial Monteverde,Antes «Hacienda Monteverde»: nombre del conjunto residencial
+20010402000,Castilla,Zona 02000 de Castilla,Chapairá,Chapairá (pueblo en OpenStreetMap) a 270 m y su establecimiento de salud a 205 m
+20010402100,Castilla,Zona 02100 de Castilla,Chapairá sur,"Al sur de la zona de Chapairá, junto a la Carretera Medio Piura"
+20010402700,Castilla,Zona 02700 de Castilla,Río Seco,"Río Seco (pueblo en OpenStreetMap) a 325 m, con sus colegios"
+20010403100,Castilla,Zona 03100 de Castilla,Vive Hogar Castilla y alrededores,Vive Hogar Castilla a unos 370 m (nombre anterior)
+20010403200,Castilla,Zona 03200 de Castilla,Viviendas dispersas de Castilla 7,"Solo viviendas dispersas (código 9999), sin polígono ni ubicación"
+20010403300,Castilla,Zona 03300 de Castilla,Viviendas dispersas de Castilla 8,"Solo viviendas dispersas (código 9999), sin polígono ni ubicación"
+20011500800,Veintiséis de Octubre,Planta de la I.P.C. y Zona Industrial,Zona Industrial y Condominio Sol de Piura,«Planta de la I.P.C.» no es un barrio; Condominio Sol de Piura era el nombre anterior
+20011501302,Veintiséis de Octubre,Zona 01302 de Veintiséis de Octubre,UPIS La Flor de Piura – Panamericana,Junto a la Panamericana Norte; se distingue de la otra zona de UPIS La Flor de Piura
+20011501700,Veintiséis de Octubre,Zona 01700 de Veintiséis de Octubre,Entre Villa Perú Canadá y Nueva Esperanza,Nueva Esperanza a 126 m y Villa Perú Canadá a 231 m; ambos dan nombre a otras zonas
+20011501801,Veintiséis de Octubre,Zona 01801 de Veintiséis de Octubre,Av. Raúl Mata de la Cruz y Dren Petroperú,Sin barrio con nombre a menos de 850 m
+20011502900,Veintiséis de Octubre,Zona 02900 de Veintiséis de Octubre,La Península – Av. Ejército,Junto a la Av. Ejército; La Península a 500 m. Antes «La Península y San Juan de Coscomba» (San Juan de Coscomba es de Piura)

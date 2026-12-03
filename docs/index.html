@@ -607,6 +607,23 @@
   .mapa-sectores { height: 420px; }
   @media (max-width: 760px) { .pts-par { grid-template-columns: 1fr; } .mapa-sectores { height: 340px; } }
   .puntos-loc circle.encima { stroke: var(--texto); stroke-width: 2; }
+  /* selección directa en el mapa: ayuda, ubicación y tarjeta fija bajo el mapa (no un globo que lo tape) */
+  .pts-mapa-ayuda { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 6px; }
+  .pts-mapa-ayuda p { margin: 0; font-weight: 600; }
+  .boton-ubic, .pts-tarjeta button { min-height: 44px; padding: 0 14px; border: 1px solid var(--linea); border-radius: var(--r-control, 8px);
+    background: var(--superficie); color: var(--texto); font: inherit; cursor: pointer; }
+  .boton-ubic:hover, .pts-tarjeta button:hover { background: var(--acento-suave); }
+  .pts-ubic-msg:empty { display: none; }
+  .pts-tarjeta { position: relative; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--linea); border-left: 4px solid var(--marino);
+    border-radius: 8px; background: var(--superficie); }
+  .pts-tarjeta .tarjeta-nombre { margin: 0 44px 2px 0; font-weight: 700; font-size: 17px; }
+  .pts-tarjeta .nota { margin: 0 0 8px; }
+  .pts-tarjeta dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0 0 10px; }
+  .pts-tarjeta dt { color: var(--texto-2); } .pts-tarjeta dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .pts-tarjeta .tarjeta-cerrar { position: absolute; top: 4px; right: 4px; width: 44px; padding: 0; border: 0; font-size: 22px; line-height: 1; }
+  .puntos-loc circle.parpadeo { animation: parpadeo .45s ease-in-out 4; }
+  @keyframes parpadeo { 50% { opacity: .15; } }
+  @media (prefers-reduced-motion: reduce) { .puntos-loc circle.parpadeo { animation: none; stroke: var(--texto); stroke-width: 3; } }
   .puntos-loc circle.buscado { stroke: var(--superficie); stroke-width: 1.5; }
   .puntos-loc .guia-busca { stroke-width: 1.25; }
   .puntos-loc .et-busca { font-weight: 700; paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; stroke-linejoin: round; }
@@ -1138,8 +1155,14 @@
               <!-- gráfico y mapa de sectores enlazados: lado a lado en PC, el mapa debajo en el celular -->
               <div class="pts-par">
                 <div class="grafico puntos-loc" id="pts-grafico"></div>
-                <div class="pts-mapa-col" id="pts-mapa-col"><div id="mapa-sectores" class="mapa-l mapa-sectores" role="region"
-                  aria-label="Mapa de los sectores de 350 m con los mismos colores del gráfico"></div><p class="nota" id="pts-mapa-nota"></p></div>
+                <div class="pts-mapa-col" id="pts-mapa-col">
+                  <div class="pts-mapa-ayuda"><p>¿No sabes cómo se llama tu zona? Toca el mapa</p>
+                    <button type="button" class="boton-ubic" id="pts-ubicacion">Usar mi ubicación</button></div>
+                  <p class="nota pts-ubic-msg" id="pts-ubic-msg" role="status" aria-live="polite"></p>
+                  <div id="mapa-sectores" class="mapa-l mapa-sectores" role="region"
+                  aria-label="Mapa de las zonas con los mismos colores del gráfico: toca una zona para seleccionarla"></div>
+                  <div class="pts-tarjeta" id="pts-tarjeta" hidden aria-live="polite"></div>
+                  <p class="nota" id="pts-mapa-nota"></p></div>
               </div>
               <details class="detalle" id="pts-detalle-det">
                 <summary><span class="ver">Ver detalle</span><span class="ocultar">Ocultar detalle</span></summary>
@@ -1385,10 +1408,14 @@
             <strong>incluidas las dispersas (código 9999)</strong>, que antes quedaban fuera (39.567 personas); la suma de las zonas da exactamente la
             población de los tres distritos en los tabulados del INEI (542.373). <em>Polígono:</em> unión de las manzanas de la cartografía 2025 de la zona
             con un cierre de 10 m para tapar las calles (sin las manzanas extensas, como el aeropuerto o un campus), simplificada a 5 m; las 8 zonas que
-            solo tienen manzanas dispersas no tienen polígono ni lluvia. <em>Nombre:</em> el lugar de OpenStreetMap (urbanización, asentamiento humano,
-            barrio) con más población de la zona; cada manzana va al polígono residencial que la contiene o al barrio más cercano a menos de 500 m.
-            Formato «[lugar] y alrededores»; si dos zonas quedan iguales, «[1.º] y [2.º]», y si aún se repiten, con el número de zona; sin ningún lugar,
-            «Zona [número] de [distrito]». El buscador encuentra también los barrios que caen dentro de cada zona aunque no le den el nombre.
+            solo tienen manzanas dispersas no tienen polígono ni lluvia. <em>Nombre (03/12/2026):</em> solo lugares de OpenStreetMap (urbanización, asentamiento humano, barrio) de la
+            misma zona y del mismo distrito: los polígonos de barrio que la cubren y los puntos de barrio cuya zona más cercana es esa (a 250 m o menos;
+            cada punto nombra una sola zona). Cada manzana va al polígono que la contiene o al punto más cercano de su zona. Primero el lugar con más
+            área (los polígonos antes que los puntos) y, si es otro, el de más población: «[1.º] y [2.º]»; con un solo lugar, «[lugar] y alrededores».
+            Una urbanización conocida que caiga en la zona (Quinta Ana María, Los Cocos del Chipe, Santa Isabel, Miraflores) siempre entra en el nombre.
+            Si dos zonas quedan iguales, se distinguen con otro lugar, con el distrito o con norte, sur, este u oeste, nunca con códigos. Encima va una
+            tabla de correcciones revisadas a mano (<code>data/nombres_zonas_override.csv</code>), que siempre gana: zonas sin barrio con nombre cerca,
+            erratas y repetidos. El buscador encuentra también los barrios de cada zona aunque no le den el nombre.
             <em>Lluvia:</em> promedio de sus manzanas ponderado por población (las dispersas no tienen ubicación); como una celda de CHIRPS mide 5,5 km,
             zonas vecinas tienen casi el mismo valor. <em>Terreno:</em> solo si las manzanas con dato reúnen al menos el 80 % de la población con ubicación
             (21 zonas). El hexágono de 350 m sigue disponible como detalle en «Personalizar».</li>
@@ -3599,37 +3626,41 @@ const colorReal = (() => { let s_; return c => { if (!s_) { s_ = document.create
 let mapaSectP = null, mapaSectCapa = null, mapaSectLoc = null, mapaSectEncuadre = null, mapaSectPts = new Map(), hexEncima = null;
 function estiloHex(l) {
   const q = mapaSectPts.get(l._id);
-  if (!q) return { opacity: 0, fillOpacity: 0, interactive: false };
+  if (!q) return { opacity: 0, fillOpacity: 0 };  // invisible; sus eventos no hacen nada (setStyle no puede cambiar «interactive»)
   const sel = q.id === ptsSel, encima = q.id === hexEncima;
-  return { fillColor: colorReal(q.fill), fillOpacity: sel ? .95 : ptsSel ? .3 : .6, color: sel ? colorReal("var(--superficie)") : encima ? colorReal("var(--texto)") : colorReal("var(--superficie)"),
-    weight: sel ? 2.5 : encima ? 2.5 : esZona() ? 1 : .6, opacity: 1 };
+  return { fillColor: colorReal(q.fill), fillOpacity: sel ? .95 : ptsSel ? .3 : .6, color: sel ? colorReal("var(--superficie)") : encima ? colorReal("var(--marino)") : colorReal("var(--superficie)"),
+    weight: sel ? 2.5 : encima ? 3.5 : esZona() ? 1 : .6, opacity: 1 };
 }
 function resaltarHex(id) {
   hexEncima = id || null;
   mapaSectCapa?.eachLayer(l => l.setStyle(estiloHex(l)));
 }
 async function pintarMapaSectores(pts) {
-  const m = await (mapaSectP ||= mapaBase($("mapa-sectores"), null));
+  const m = await (mapaSectP ||= mapaBase($("mapa-sectores"), null).then(m => { m?.on("click", e => tocarCerca(m, e)); return m; }));
   if (!m) return;
+  mapaSectPts = new Map(pts.map(q => [q.id, q]));  // antes de crear la capa: su estilo inicial depende de qué zonas tienen punto
   if (mapaSectLoc !== ptsUnidad) {
     // zonas censales (polígonos que siguen las manzanas) o, en el detalle, hexágonos de 350 m
     const feats = esZona() ? D.zonas.features.filter(f => f.geometry) : D.censo.hexagonos.features, pref = esZona() ? "z:" : "metro:";
     mapaSectCapa && m.removeLayer(mapaSectCapa);
     mapaSectCapa = L.geoJSON({ type: "FeatureCollection", features: feats }, { style: estiloHex,
       onEachFeature: (f, l) => { l._id = pref + f.id;
-        l.on({ mouseover: () => { if (!mapaSectPts.has(l._id)) return; hexEncima = l._id; l.setStyle(estiloHex(l));
+        l.on({ mouseover: e => { if (!mapaSectPts.has(l._id) || sinCursor(e)) return; hexEncima = l._id; l.setStyle(estiloHex(l));
                  const q = mapaSectPts.get(l._id), P = $("pts-grafico")._pintado;
                  if (l._id !== ptsSel && P) l.bindTooltip(`<strong>${esc(q.nombre)}</strong><br>${esc(lugar(D.censo.distritos[q.u]?.nombre ?? ""))} · ${num(q.p)} personas<br>${
                    esc(ptsRotulo(P.X).replace(/ \(.*\)$/, ""))}: ${ptsFmt(P.X, q.x)}<br>${esc(ptsRotulo(P.Y).replace(/ \(.*\)$/, ""))}: ${ptsFmt(P.Y, q.y)}`,
                    { sticky: true, direction: "top", className: "tt-zona" }).openTooltip();
                  const c = document.querySelector(`#pts-grafico circle[data-loc="${CSS.escape(l._id)}"]`); c?.classList.add("encima"); ptsGlobo(c); },
                mouseout: () => { hexEncima = null; l.setStyle(estiloHex(l)); if (l._id !== ptsSel) l.unbindTooltip(); document.querySelectorAll("#pts-grafico circle.encima").forEach(c => c.classList.remove("encima")); ptsGlobo(null); },
-               click: () => { if (mapaSectPts.has(l._id)) seleccionar(l._id === ptsSel ? null : l._id); } }); } }).addTo(m);
+               click: e => { if (!mapaSectPts.has(l._id)) return; L.DomEvent.stopPropagation(e); l.unbindTooltip();
+                 // con cursor, otro clic quita la selección; con el dedo, el toque siempre selecciona (se quita con la ×)
+                 seleccionar(l._id === ptsSel && !sinCursor(e) ? null : l._id); } }); } }).addTo(m);
     mapaSectLoc = ptsUnidad; mapaSectEncuadre = null;
   }
-  mapaSectPts = new Map(pts.map(q => [q.id, q]));
   mapaSectCapa.eachLayer(l => { l.setStyle(estiloHex(l)); l.unbindTooltip();
-    if (l._id === ptsSel) { l.bindTooltip(esc(mapaSectPts.get(l._id).nombre), { permanent: true, direction: "top", className: "tt-sector" }).openTooltip(); l.bringToFront(); } });
+    if (l._id === ptsSel) { l.bringToFront();
+      // con cursor, el nombre fijo sobre la zona; en pantallas táctiles no (tapaba el mapa): el nombre va en la tarjeta de abajo
+      if (!sinCursor()) l.bindTooltip(esc(mapaSectPts.get(l._id).nombre), { permanent: true, direction: "top", className: "tt-sector" }).openTooltip(); } });
   // zoom: a la localidad o al distrito elegido (solo cuando cambia el filtro)
   const clave = ptsUnidad + "|" + ptsDist;
   if (mapaSectEncuadre !== clave) {
@@ -3646,9 +3677,88 @@ async function pintarMapaSectores(pts) {
   // el seleccionado siempre a la vista; si el mapa está muy lejos, se acerca a él
   mapaSectCapa.eachLayer(l => { if (l._id !== ptsSel) return;
     if (m.getZoom() < 13) m.setView(l.getBounds().getCenter(), 14); else m.panInside(l.getBounds().getCenter(), { padding: [40, 40] }); });
+  pintarTarjeta();
+  document.querySelector(".pts-mapa-ayuda").hidden = !esZona();  // ubicación y ayuda: solo con zonas censales (los hexágonos son el detalle)
+  if (!esZona()) $("pts-ubic-msg").textContent = "";
   $("pts-mapa-nota").textContent = `${esZona() ? "Zonas censales del INEI: unión de sus manzanas (sin calles anchas, el aeropuerto ni el río)" : "Hexágonos de unos 350 m"}
     con los colores del gráfico; ${esZona() ? "las" : "los"} que no tienen punto (base menor de ${D.sectores.minimo} o sin dato) no se dibujan.
-    Pasa el cursor o toca ${esZona() ? "una zona" : "un sector"} para resaltarla en los dos; un clic la selecciona.`;
+    Pasa el cursor sobre ${esZona() ? "una zona" : "un sector"} para ver sus datos; un clic o un toque la selecciona en el mapa, el gráfico y el buscador.
+    «Usar mi ubicación» pide permiso al navegador y no guarda nada.`;
+}
+// ---------- selección directa en el mapa (para quien no sabe el nombre de su zona) ----------
+// toque o mouse: sin cursor (celular) no hay globo flotante; la información va en la tarjeta fija
+// se mira el último puntero usado (el toque dispara también eventos de mouse de compatibilidad); antes de usar ninguno, lo que
+// declara el aparato
+let ultimoPuntero = null;
+addEventListener("pointerdown", e => { ultimoPuntero = e.pointerType; }, { capture: true, passive: true });
+addEventListener("pointermove", e => { if (e.pointerType === "mouse") ultimoPuntero = "mouse"; }, { capture: true, passive: true });
+const sinCursor = () => ultimoPuntero ? ultimoPuntero === "touch" : matchMedia("(hover: none)").matches;
+const anillos = l => { const r = []; const rec = a => Array.isArray(a[0]) ? a.forEach(rec) : r.push(a); rec(l.getLatLngs()); return r; };
+// ¿el punto cae dentro de la zona? (par-impar sobre todos sus anillos: respeta los huecos)
+function dentroDe(l, ll) {
+  let d = false;
+  for (const a of anillos(l)) for (let i = 0, j = a.length - 1; i < a.length; j = i++)
+    if ((a[i].lat > ll.lat) !== (a[j].lat > ll.lat) && ll.lng < (a[j].lng - a[i].lng) * (ll.lat - a[i].lat) / (a[j].lat - a[i].lat) + a[i].lng) d = !d;
+  return d;
+}
+// distancia del punto p al borde de la zona, con la proyección dada (píxeles de pantalla o metros)
+function distBorde(l, p, proy) {
+  let d = Infinity;
+  for (const a of anillos(l)) { const q = a.map(proy); for (let i = 0; i < q.length; i++) d = Math.min(d, L.LineUtil.pointToSegmentDistance(p, q[i], q[(i + 1) % q.length])); }
+  return d;
+}
+// un toque fuera de toda zona selecciona la más cercana si está a ≤ 22 px (área de toque mínima de 44 px)
+function tocarCerca(m, e) {
+  if (!mapaSectCapa || !esSect()) return;
+  let mejor = null, dm = 22;
+  const ll = m.containerPointToLatLng(e.containerPoint);
+  mapaSectCapa.eachLayer(l => { if (!mapaSectPts.has(l._id)) return;
+    const d = dentroDe(l, ll) ? 0 : distBorde(l, e.containerPoint, x => m.latLngToContainerPoint(x)); if (d <= dm) { dm = d; mejor = l._id; } });
+  if (mejor) seleccionar(mejor);
+}
+function pintarTarjeta() {
+  const t = $("pts-tarjeta"), q = ptsSel && mapaSectPts.get(ptsSel), P = $("pts-grafico")._pintado;
+  t.hidden = !(q && P && esSect());
+  if (t.hidden) return;
+  const r = A => esc(ptsRotulo(A).replace(/ \(.*\)$/, ""));
+  t.innerHTML = `<button type="button" class="tarjeta-cerrar" aria-label="Quitar la selección">×</button>
+    <p class="tarjeta-nombre">${esc(q.nombre)}</p><p class="nota">${esc(lugar(D.censo.distritos[q.u]?.nombre ?? ""))} · ${num(q.p)} personas</p>
+    <dl><dt>${r(P.X)}</dt><dd>${ptsFmt(P.X, q.x)}</dd><dt>${r(P.Y)}</dt><dd>${ptsFmt(P.Y, q.y)}</dd></dl>
+    <button type="button" class="tarjeta-ver">Ver en el gráfico</button>`;
+  t.querySelector(".tarjeta-cerrar").onclick = () => seleccionar(null);
+  t.querySelector(".tarjeta-ver").onclick = () => {
+    const c = document.querySelector(`#pts-grafico circle[data-loc="${CSS.escape(ptsSel)}"]`);
+    $("pts-grafico").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+    if (c) { c.classList.remove("parpadeo"); void c.getBoundingClientRect(); c.classList.add("parpadeo"); }
+  };
+}
+// «Usar mi ubicación»: solo con permiso del navegador; la posición no se guarda ni se envía a ningún lado
+async function ubicarEn(ll) {
+  const m = await mapaSectP, msg = $("pts-ubic-msg");
+  if (!m || !mapaSectCapa) return;
+  m._yo && m.removeLayer(m._yo);
+  m._yo = L.circleMarker(ll, { radius: 7, color: "#fff", weight: 2, fillColor: "#1a73e8", fillOpacity: 1, interactive: false }).addTo(m);
+  const metros = x => L.CRS.EPSG3857.project(x), p = metros(ll);
+  let hit = null, cerca = null, dmin = Infinity;
+  mapaSectCapa.eachLayer(l => { if (dentroDe(l, ll)) hit = l; else { const d = distBorde(l, p, metros) * Math.cos(ll.lat * Math.PI / 180); if (d < dmin) { dmin = d; cerca = l; } } });
+  const l = hit || (dmin <= 300 ? cerca : null);
+  if (!l) { m._yo.remove(); m._yo = null; msg.textContent = "Tu ubicación está fuera de la Ciudad de Piura (Piura, Castilla y Veintiséis de Octubre). Puedes tocar el mapa o buscar una zona por su nombre."; return; }
+  const nombre = l.feature.properties.n;
+  if (ptsDist && l.feature.properties.u !== ptsDist) { ptsDist = ""; $("f-pts-dist").value = ""; pintarRelacion(); await new Promise(r => setTimeout(r, 0)); }
+  if (!mapaSectPts.has(l._id)) { msg.textContent = `Estás en ${nombre}, pero esa zona no tiene dato para este indicador (base menor de ${D.sectores.minimo}).`; return; }
+  seleccionar(l._id);
+  m.setView(ll, Math.max(m.getZoom(), 15));
+  msg.textContent = hit ? `Estás en ${nombre}.` : `Estás a unos ${Math.round(dmin / 10) * 10} m de ${nombre}, la zona más cercana.`;
+}
+function iniciarUbicacion() {
+  $("pts-ubicacion").onclick = () => {
+    const msg = $("pts-ubic-msg");
+    if (!navigator.geolocation) { msg.textContent = "Este navegador no permite usar la ubicación. Puedes tocar el mapa."; return; }
+    msg.textContent = "Buscando tu ubicación…";
+    navigator.geolocation.getCurrentPosition(pos => ubicarEn(L.latLng(pos.coords.latitude, pos.coords.longitude)),
+      err => { msg.textContent = err.code === 1 ? "No se dio permiso para usar la ubicación. Puedes tocar el mapa." : "No se pudo obtener la ubicación. Puedes tocar el mapa."; },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  };
 }
 function iniciarPuntos() {
   if (ptsIniciado || !D.censo || !lluviaSect) return;
@@ -3678,6 +3788,7 @@ function iniciarPuntos() {
   el.onclick = ev => { const c = ev.target.closest("circle"); ptsGlobo(c);
     if (c && esSect()) seleccionar(c.dataset.loc === ptsSel ? null : c.dataset.loc); };
   el.onpointerleave = () => { ptsGlobo(null); resaltarHex(null); };
+  iniciarUbicacion();
   let ancho = 0;
   new ResizeObserver(() => { if (el.clientWidth && el.clientWidth !== ancho) { ancho = el.clientWidth; if (vistaComp === "puntos") pintarRelacion(); } }).observe(el);
   pintarRelacion();
@@ -3735,7 +3846,7 @@ function pintarRelacion() {
   const disp = sect && !esZona() && (D.sectores.dispersas.metro?.p ?? 0), U = UNIDAD_FINA();
   $("vul-comp-nota").innerHTML = sect
     ? (esZona() ? `Cruce descriptivo entre ${g("zona_censal", "zonas censales")} de la Ciudad de Piura; no muestra causalidad. Cada zona suma sus manzanas, incluidas las
-        dispersas (código 9999), y se nombra por el lugar con más población. Líneas punteadas: promedio simple de las zonas. Tamaño del punto: población.`
+        dispersas (código 9999), y se nombra por sus lugares de OpenStreetMap con más área y más población (revisados a mano). Líneas punteadas: promedio simple de las zonas. Tamaño del punto: población.`
       : `Cruce descriptivo entre hexágonos de unos 350 m (detalle); no muestra causalidad. Líneas punteadas: promedio simple. Tamaño del punto: población.`)
       + (X.terreno ? ` <strong>Terreno disponible solo para el norte de Piura</strong> (contorno punteado en el mapa): ${num(pts.conTerreno)} ${U.pl} de ${
         num(pts.total)} de la Ciudad de Piura tienen dato (al menos el 80 % de su población con ubicación dentro de las curvas); el resto queda sin dato de terreno. ${X.terreno === "rel" ? g("altura_relativa") : g("pendiente")} calculada
