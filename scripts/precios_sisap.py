@@ -4,7 +4,7 @@ curso, como el gráfico de Lima que circula, y comparación con lo habitual en e
 
 Fuente: Midagri, SISAP «Precios en ciudades», región Piura (mercados mayoristas y minoristas de Piura).
 El SISAP no tiene descarga documentada: alguien exporta a mano la tabla con el botón «Exportar a Excel» y deja el archivo en
-data/raw/sisap/ (instrucciones en docs/actualizacion_local.md). Este script:
+data/raw/sisap/ (instrucciones en mantenimiento/actualizacion_local.md). Este script:
   1. lee todos los .xls de data/raw/sisap/ (son tablas HTML) y suma sus precios al historial data/sisap_piura.json
      (un precio nuevo reemplaza al de la misma fecha, producto y mercado);
   2. calcula las variaciones y guarda docs/data/precios_sisap.json.

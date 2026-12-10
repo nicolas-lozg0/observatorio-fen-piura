@@ -67,8 +67,20 @@ def main():
         time.sleep(1)
         with sync_playwright() as p:
             nav = abrir_navegador(p)
+            # Política de contenido (CSP): con ella activa, recorrer todas las pestañas (mapas incluidos) sin que bloquee nada.
+            # Las demás pruebas usan bypass_csp porque Playwright evalúa texto como código, y la CSP de la página lo prohíbe.
+            pg = nav.new_page(viewport={"width": 1280, "height": 900})
+            csp = []
+            pg.on("console", lambda m: "Content Security Policy" in m.text and csp.append(m.text))
+            pg.goto(base + "#resumen")
+            pg.wait_for_timeout(2500)
+            for t in PESTANAS:
+                pg.goto(base + "#" + t)
+                pg.wait_for_timeout(2500)
+            revisar(not csp, f"la CSP no bloquea nada al recorrer las pestañas ({len(csp)} avisos: {csp[:2]})")
+            pg.close()
             for ancho in (1280, 375):
-                pg = nav.new_page(viewport={"width": ancho, "height": 900})
+                pg = nav.new_page(bypass_csp=True, viewport={"width": ancho, "height": 900})
                 errores = []
                 pg.on("pageerror", lambda e: errores.append(str(e)))
                 # imerg_piura.json no existe hasta la primera ejecución del workflow imerg.yml (necesita el token): su 404 no es un error de la página
@@ -192,7 +204,7 @@ def main():
                     compartir: !!document.getElementById('compartir'), siguientes: document.querySelectorAll('.siguiente a').length,
                     actualizado: document.getElementById('actualizado').textContent })""")
                 revisar(r["alto"] >= 44, f"{ancho}px: pestañas de {r['alto']:.0f} px (mínimo 44)")
-                revisar(r["compartir"] and r["siguientes"] == len(PESTANAS) and r["actualizado"].startswith("Actualizado al"),
+                revisar(r["compartir"] and r["siguientes"] == len(PESTANAS) and "fuentes al día" in r["actualizado"],
                         f"{ancho}px: compartir {r['compartir']}, enlaces Siguiente {r['siguientes']}, «{r['actualizado']}»")
                 # Todo var(--token) usado en la página (estilos y SVG generados) debe estar definido
                 sin_definir = pg.evaluate("""() => { const css = getComputedStyle(document.documentElement);
@@ -202,7 +214,7 @@ def main():
                 revisar(not errores, f"{ancho}px: errores en la consola: {errores[:3]}")
                 pg.close()
             # Títulos de la portada: 5 con texto; el de salud, por regla, solo si la serie y la cifra son del mismo mes
-            pg = nav.new_page()
+            pg = nav.new_page(bypass_csp=True)
             pg.goto(base + "#resumen")
             pg.wait_for_function("document.querySelectorAll('#resumen-paneles .panel').length >= 5", timeout=15000)
             pg.wait_for_function("'rios' in D", timeout=15000)  # la carga inicial asigna D.rios al terminar: evita una carrera intermitente
@@ -749,7 +761,7 @@ def main():
             pg.close()
             # Infografía de la quincena (docs/infografia/): con los valores por defecto, exactamente las cifras de precios_sisap.json
             # (las del gráfico que estaba en la pestaña); y el botón descarga un PNG
-            pg = nav.new_page(viewport={"width": 1100, "height": 900})
+            pg = nav.new_page(bypass_csp=True, viewport={"width": 1100, "height": 900})
             pg.goto(base.replace("index.html", "infografia/precios_quincena.html"))
             pg.wait_for_function("window.INFOGRAFIA", timeout=20000)
             py = json.loads((DOCS / "data" / "precios_sisap.json").read_text(encoding="utf-8"))
@@ -766,7 +778,7 @@ def main():
                     f"infografía: descarga {d.value.suggested_filename}")
             pg.close()
             # Aviso de datos viejos: con el reloj 60 días adelante deben aparecer avisos
-            pg = nav.new_page()
+            pg = nav.new_page(bypass_csp=True)
             pg.clock.set_fixed_time(datetime.now() + timedelta(days=60))
             pg.goto(base + "#resumen")
             pg.wait_for_function("document.querySelectorAll('#resumen-paneles .panel').length >= 5", timeout=15000)

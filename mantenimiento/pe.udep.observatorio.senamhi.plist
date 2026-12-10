@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Corre scripts/actualizar_senamhi.sh a las 8:00 y a las 20:00. RUTA_DEL_PROYECTO se reemplaza al instalar
+     (ver mantenimiento/actualizacion_local.md). PYTHON: el intérprete con las librerías del proyecto. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>pe.udep.observatorio.senamhi</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/bash</string><string>RUTA_DEL_PROYECTO/scripts/actualizar_senamhi.sh</string></array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHON</key><string>/opt/anaconda3/bin/python3</string>
+    <key>PATH</key><string>/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>20</integer><key>Minute</key><integer>0</integer></dict>
+  </array>
+  <key>StandardOutPath</key><string>/tmp/observatorio-senamhi.log</string>
+  <key>StandardErrorPath</key><string>/tmp/observatorio-senamhi.log</string>
+</dict>
+</plist>

@@ -1,5 +1,5 @@
 """Pruebas de agro_midagri.py: limpieza, totales de control, pico de lluvias y golpe de 2023 a precios constantes.
-Uso: /opt/anaconda3/bin/python3 scripts/test_agro.py"""
+Uso: python3 scripts/test_agro.py (entorno con requirements-local.txt; ver README)"""
 import pandas as pd
 
 from agro_midagri import ESQUEMA, TRANSITORIOS, calcular, leer_bcrp, limpiar

@@ -5,11 +5,16 @@ name: Actualizar dengue
 
 on:
   schedule:
-    - cron: "0 16 * * *"  # todos los días, 11:00 hora de Perú
+    - cron: "23 16 * * *"  # todos los días, 11:23 hora de Perú (en punto, GitHub se atrasa horas)
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# mismo grupo que los otros workflows de datos: corren de a uno sobre main
+concurrency:
+  group: datos-main
+  cancel-in-progress: false
 
 jobs:
   dengue:
@@ -24,14 +29,4 @@ jobs:
       - run: python scripts/test_dengue.py
       - run: python scripts/dengue_diresa.py
       - name: Guardar datos nuevos
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data
-          git diff --cached --quiet || git commit -m "Actualiza dengue $(date -u +%F)"
-          # GitHub a veces rechaza el push con un error interno pasajero: hasta 3 intentos
-          for i in 1 2 3; do
-            git pull --rebase && git push && break
-            [ "$i" = 3 ] && exit 1
-            echo "Push falló (intento $i de 3); nuevo intento en $((15 * i)) s"; sleep $((15 * i))
-          done
+        run: scripts/guardar_y_subir.sh "Actualiza dengue $(date -u +%F)" docs/data

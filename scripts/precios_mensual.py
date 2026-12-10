@@ -114,7 +114,7 @@ def separacion(dif):
 # Serie en revisión (ajustes finales, 30/11/2026): un salto de más de SALTO entre dos fechas seguidas del precio mayorista que el
 # minorista no acompaña (no se mueve al menos ACOMPANA en la misma dirección en los 30 días siguientes frente a los 30 anteriores).
 # Se busca desde REVISA_DESDE (el año en curso). Desde 2023-12-01 también caen saltos de 2025 que inflan lo habitual (choclo,
-# vainita, limón, papa amarilla): ver docs/avance_cierre.md, «Ajustes finales».
+# vainita, limón, papa amarilla): ver mantenimiento/avance_cierre.md, «Ajustes finales».
 SALTO, ACOMPANA, REVISA_DESDE = 0.30, 0.10, f"{ANIOS[-1] - 1}-12-01"
 
 
@@ -319,7 +319,7 @@ def main():
                              "fuente": "ENFEN, Comunicado Oficial N.° 03-2026 (13/02/2026): «dispone la activación del Estado de "
                                        "Alerta de El Niño Costero»",
                              "url": "https://www.senamhi.gob.pe/load/file/02204SENA-209.pdf"}}})
-    guardar("canasta_estimada.json", {"fecha_corte": ultimo.isoformat(), "ipc_hasta": ipc, **canasta(precios, mes_canasta, mes_ipc)})
+    guardar("canasta_estimada.json", {"fuente": "Estimación del Observatorio (no es cifra oficial): canasta básica de alimentos de Costa urbana del INEI con precios minoristas del SISAP (Midagri) y, para lo no cubierto, el IPC nacional de alimentos (INEI)", "fecha_corte": ultimo.isoformat(), "ipc_hasta": ipc, **canasta(precios, mes_canasta, mes_ipc)})
 
 
 # autocomprobación de la regla de saltos: +50 % mayorista con el minorista quieto es salto; si el minorista sube 15 %, no

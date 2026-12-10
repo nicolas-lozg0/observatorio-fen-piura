@@ -102,7 +102,8 @@ def main():
     anio, url, fecha = archivo_del_anio()
     # El workflow corre dos veces al día: si el MEF no publicó un archivo nuevo, no se vuelve a leer (son ~9 GB)
     previo = DATOS / "gasto_piura.json"
-    if previo.exists() and json.loads(previo.read_text(encoding="utf-8")).get("fecha_corte") == fecha and "--forzar" not in sys.argv:
+    # sin Last-Modified (fecha None) no se puede saber si cambió: se lee siempre
+    if fecha and previo.exists() and json.loads(previo.read_text(encoding="utf-8")).get("fecha_corte") == fecha and "--forzar" not in sys.argv:
         print(f"El archivo del MEF no cambió ({fecha}): gasto_piura.json se queda igual.")
         return
     print(f"Leyendo {url} (modificado {fecha})")

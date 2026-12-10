@@ -53,9 +53,22 @@ def descargar(url, destino):
 
 
 def guardar(nombre, datos):
-    """Guarda un JSON compacto en docs/data con la hora de proceso."""
+    """Guarda un JSON compacto en docs/data con la hora de proceso.
+    Si los datos son iguales a los guardados (sin contar la hora de proceso), no reescribe el archivo: así no hay
+    commits que solo cambian la hora. Escribe en un .tmp y lo renombra, para no dejar un JSON a medias si se corta."""
     DATOS.mkdir(parents=True, exist_ok=True)
-    datos["procesado"] = datetime.now(PERU).isoformat(timespec="minutes")
     ruta = DATOS / nombre
-    ruta.write_text(json.dumps(datos, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    datos.pop("procesado", None)
+    try:
+        previo = json.loads(ruta.read_text(encoding="utf-8"))
+        previo.pop("procesado", None)
+        if previo == json.loads(json.dumps(datos, ensure_ascii=False)):  # ida y vuelta: tuplas pasan a listas
+            print(f"Sin cambios: {ruta.relative_to(RAIZ)} no se reescribe.")
+            return
+    except (OSError, ValueError):
+        pass  # no existe o está dañado: se escribe de nuevo
+    datos["procesado"] = datetime.now(PERU).isoformat(timespec="minutes")
+    tmp = ruta.with_suffix(".tmp")
+    tmp.write_text(json.dumps(datos, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(ruta)
     print(f"Guardado {ruta.relative_to(RAIZ)} ({ruta.stat().st_size / 1024:.0f} KB)")

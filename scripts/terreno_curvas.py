@@ -16,7 +16,7 @@ Pasos:
   4. Por sector (hexágono H3 de resolución 9, el mismo de censo_inei.py: centroide de la manzana, sin las extensas): promedio
      ponderado por población, solo si las manzanas con dato reúnen al menos el 80 % de la población del sector.
 Salidas: docs/data/terreno_sectores.json (liviana) y data/procesado/terreno_manzana.csv (no se publica).
-Uso: /opt/anaconda3/bin/python3 scripts/terreno_curvas.py
+Uso: python3 scripts/terreno_curvas.py (entorno con requirements-local.txt; ver README)
 """
 import json
 import time

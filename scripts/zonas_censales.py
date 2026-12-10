@@ -15,7 +15,7 @@ Qué hace:
   4. Lluvia: promedio de sus manzanas ponderado por población (las 9999 no tienen ubicación). Terreno: igual, si las manzanas con
      dato reúnen al menos el 80 % de la población con ubicación.
 Salidas: docs/data/zonas_censales.json y privado/zonas_nombres.csv (para revisar los nombres a mano).
-Uso: /opt/anaconda3/bin/python3 scripts/zonas_censales.py
+Uso: python3 scripts/zonas_censales.py (entorno con requirements-local.txt; ver README)
 """
 import json
 import re

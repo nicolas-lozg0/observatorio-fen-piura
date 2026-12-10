@@ -135,6 +135,7 @@ def main():
 
     nuevos = [i for i in informes if i[2] not in leidos]
     print(f"{len(informes)} informes en la lista; {len(nuevos)} por leer")
+    fallidos = set()
     with tempfile.TemporaryDirectory() as tmp:
         for fecha_pub, titulo, url in nuevos:
             archivo = Path(tmp) / "informe.pdf"
@@ -143,11 +144,13 @@ def main():
                     f.write(r.read())
             except OSError as e:
                 print("  No se pudo descargar", url, e)
+                fallidos.add(url)
                 continue
             verificar_espacio()
             r = leer_pdf(archivo)
             if not r:
                 print(f"  Sin cuadro de ciudades: {titulo}")
+                fallidos.add(url)
                 continue
             mes, piura, nac = r
             serie[mes] = {"mes": mes, "mensual": piura[0], "acumulada": piura[1], "doce_meses": piura[2],
@@ -169,11 +172,12 @@ def main():
         "avisos": avisos,
         "serie": lista,
     }
-    # Sin cambios en los datos no se reescribe el archivo: evita commits que solo cambian la hora de proceso
-    if {k: v for k, v in previo.items() if k != "procesado"} == datos:
-        print("Sin informes nuevos: ipc_piura.json no cambia.")
-        return
-    guardar("ipc_piura.json", datos)
+    guardar("ipc_piura.json", datos)  # guardar() no reescribe si nada cambió
+    # si el informe más reciente no se pudo leer, el paso falla para que el workflow avise (los antiguos sin cuadro no)
+    if informes:
+        ultimo = max(informes, key=lambda i: tuple(reversed(i[0].split("/"))))
+        if ultimo[2] in fallidos:
+            raise SystemExit(f"No se pudo leer el informe más reciente del INEI: {ultimo[1]} ({ultimo[2]})")
 
 
 if __name__ == "__main__":

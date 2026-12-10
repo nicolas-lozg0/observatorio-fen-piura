@@ -9,3 +9,10 @@ h3>=4,<5
 # lluvia_manzanas.py: lectura de los GeoTIFF de CHIRPS sin GDAL y mapa de control
 tifffile>=2023
 matplotlib>=3.8
+# numpy fijo: las versiones de arriba se probaron con numpy 1.26
+numpy==1.26.4
+# terreno_curvas.py y zonas_censales.py: interpolación del terreno y procesamiento de imágenes
+scipy>=1.13,<1.14
+scikit-image>=0.24,<0.25
+# test_pagina.py: prueba de la página en un navegador sin ventana (después: python3 -m playwright install chromium)
+playwright>=1.64,<2

@@ -5,10 +5,10 @@ Pregunta: ¿cuánto del agro de Piura está expuesto a El Niño y qué tan grand
 Entrada (no versionada): data/raw/agro/piura_agro_2018_2026may_v2.csv, con el valor de la producción (producción × precio en chacra,
 en miles de soles) y en_vbp (si el cultivo entra en el valor bruto de producción). El cálculo usa un esquema fijo (ESQUEMA); la
 base del MIDAGRI, en otro formato, solo necesitará otro adaptador como leer_bcrp().
-Limpieza (docs/avance_tarea24.md): dos filas del mismo mes, distrito y cultivo son dos productos y se SUMAN; se descartan las copias
+Limpieza (mantenimiento/avance_tarea24.md): dos filas del mismo mes, distrito y cultivo son dos productos y se SUMAN; se descartan las copias
 exactas; vacíos → 0; negativos → 0.
 Salidas: docs/data/agro_campanas.json y docs/data/agro_distritos.json.
-Uso: /opt/anaconda3/bin/python3 scripts/agro_midagri.py
+Uso: python3 scripts/agro_midagri.py (entorno con requirements-local.txt; ver README)
 """
 import pandas as pd
 

@@ -10,16 +10,15 @@ Bellavista (Sullana) viene sin polígono.
 """
 import json
 import math
-import urllib.request
 
-from comun import guardar
+from comun import abrir, guardar
 
 URL = "https://raw.githubusercontent.com/juaneladio/peru-geojson/master/peru_distrital_simple.geojson"
 ANCHO = 600
 
 
 def main():
-    g = json.load(urllib.request.urlopen(URL, timeout=120))
+    g = json.load(abrir(URL, timeout=120))
     # Bellavista (Sullana, 200602) viene sin geometría en la fuente: queda fuera del mapa
     feats = [f for f in g["features"] if f["properties"]["IDDPTO"] == "20" and f["geometry"]]
     anillos = lambda geo: geo["coordinates"] if geo["type"] == "Polygon" else [r for p in geo["coordinates"] for r in p]

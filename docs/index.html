@@ -9,8 +9,12 @@
 <link rel="icon" href="data:,">  <!-- sin ícono: evita que el navegador pida favicon.ico y registre un 404 -->
 <title>Observatorio FEN Piura</title>
 <meta name="theme-color" content="#002856">
+<!-- Política de contenido: solo scripts y estilos propios y de los CDN de Leaflet; imágenes de los mapas (Esri) y del radar
+     de la UDEP. 'unsafe-inline' sigue porque el código va dentro de esta página. frame-ancestors no funciona en <meta>. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https://server.arcgisonline.com https://ecrmm.udep.edu.pe https://cdnjs.cloudflare.com; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-<link rel="preconnect" href="https://tile.openstreetmap.org">
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 <link rel="preload" href="fuentes/montserrat-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fuentes/nunito-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -111,6 +115,9 @@
   .saltar:focus { top: var(--e2); }
   body { margin: 0; background: var(--fondo); color: var(--texto); font: var(--t-base)/1.55 var(--f-texto);
     font-variant-numeric: tabular-nums; }  /* cifras alineadas en tablas, tarjetas y ejes */
+  /* mientras carga la fuente propia, la de respaldo toma su misma altura de x: el texto no salta al cambiar. En cada
+     elemento (no heredado) para que Montserrat y Nunito Sans calculen cada una su proporción */
+  *, ::before, ::after { font-size-adjust: from-font; }
   main { max-width: 1120px; margin: 0 auto; padding: var(--e5) var(--e4) var(--e7); }
   h1, h2, h3, .cifra { font-family: var(--f-titulo); text-wrap: balance; }
   h1 { font-size: var(--t-lg); margin: 0 0 var(--e1); }
@@ -338,6 +345,7 @@
   @media (max-width: 600px) { .mapa-l { height: 340px; } }
   .mapa-l .leaflet-popup-content { font: var(--t-sm)/1.4 var(--f-texto); color: var(--texto); }
   .punto-mapa { border-radius: 50%; background: var(--marino); box-shadow: 0 0 0 2px var(--superficie); }
+  .punto-mapa::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }  /* área táctil de 24 px sin agrandar el punto */
   /* Dato de SUSALUD que no cuadra: punto gris (calidad del dato, no alerta de salud) */
   .punto-mapa.dato-raro { background: var(--texto-3); }
   .punto-mapa.sin-coord.dato-raro { background: var(--superficie); box-shadow: inset 0 0 0 2px var(--texto-3); outline-color: var(--texto-3); }
@@ -865,8 +873,9 @@
 <header class="cabecera"><div>
   <p class="proto">Prototipo, no oficial</p>
   <h1>Observatorio FEN Piura</h1>
-  <p class="sub">Dengue, gasto público, obras, salud y precios en Piura frente al Fenómeno El Niño. Los datos se recogen
-    solos de fuentes públicas; cada cifra indica su fuente y su fecha.</p>
+  <p class="sub">Clima, dengue, gasto público, obras, salud, precios, vulnerabilidad y agro en Piura frente al Fenómeno El
+    Niño. Los datos vienen de fuentes públicas: la mayoría se actualiza sola y algunas a mano (ver Fuentes y método). Cada
+    cifra indica su fuente y su fecha.</p>
 </div></header>
 
 <div class="fija">
@@ -950,7 +959,7 @@
             <option value="CP">Confirmados y probables</option><option value="C">Solo confirmados</option>
           </select></label>
         </div>
-        <h3>Notas de método</h3>
+        <h3>Cómo se calcula</h3>
         <ul class="metodo nota">
           <li id="nota-semanas"></li>
           <li id="nota-mapa"></li>
@@ -998,7 +1007,7 @@
         <p class="nota" id="explica-vistas"></p>
         <h3 id="emergencia-fen">Gasto de emergencia por El Niño, por entidad</h3>
         <div id="fen"></div>
-        <h3>Notas de método</h3>
+        <h3>Cómo se calcula</h3>
         <ul class="metodo nota" id="gasto-notas"></ul>
       </div>
     </details>
@@ -1019,7 +1028,7 @@
           <tbody id="paralizadas"></tbody>
         </table></div>
         <button type="button" class="mas" id="paralizadas-mas" hidden></button>
-        <h3 id="obras-departamentos">Obras paralizadas por región</h3>
+        <h3 id="obras-departamentos">Obras paralizadas por departamento</h3>
         <div class="tabla"><table class="ancha">
           <thead><tr><th class="n">Puesto</th><th>Departamento</th><th class="n">Activas</th><th class="n">Paralizadas</th>
             <th class="n">% paralizadas</th><th class="n">Costo activas (S/ millones)</th><th class="n">Costo paralizadas (S/ millones)</th>
@@ -1049,7 +1058,7 @@
         <button type="button" class="mas" id="obras-cuerpo-mas" hidden></button>
         <h3>Proyectos con más pagado que construido</h3>
         <div id="brecha"></div>
-        <h3>Notas de método</h3>
+        <h3>Cómo se calcula</h3>
         <ul class="metodo nota">
           <li id="obras-aparte"></li>
           <li id="obras-otras"></li>
@@ -1076,7 +1085,7 @@
             <label><span class="rot">Ver</span><select id="f-vista-vul" disabled><option value="pct">Porcentaje</option><option value="num">Número por hectárea</option></select></label>
           </div>
         </div>
-        <p class="nota vul-ayuda"><span id="vul-ayuda"></span> <a href="#vul-indicadores-def" onclick="document.getElementById('vul-indicadores-det').open = true">¿Cómo se calcula cada indicador?</a></p>
+        <p class="nota vul-ayuda"><span id="vul-ayuda"></span> <a href="#vul-indicadores-def" id="ir-indicadores">¿Cómo se calcula cada indicador?</a></p>
         <!-- PC: izquierda (1/3) resumen, reparto y sectores; derecha (2/3) solo el mapa, tan alto como la izquierda.
              Celular: resumen, mapa, reparto y sectores (la columna izquierda se disuelve y cada bloque toma su orden) -->
         <div class="vul-cuerpo">
@@ -1225,7 +1234,7 @@
         </table></div>
         <button type="button" class="mas" id="camas-mas" hidden></button>
         <h3>Establecimientos que reportaron cada mes</h3>
-        <p class="nota antes-grafico">Número de establecimientos de Piura que enviaron su producción de hospitalización a SUSALUD. El grupo
+        <p class="nota antes-grafico">Número de establecimientos de Piura que enviaron sus datos de hospitalización (camas, ingresos y egresos) a SUSALUD. El grupo
           cambia de un mes a otro, así que parte de los cambios en la ocupación puede deberse a quiénes reportan.</p>
         <div class="grafico" id="g-reportaron"></div>
         <h3 id="dengue-hospitalizados">Hospitalizados por dengue según establecimiento (<span class="anio-d">2026</span>)</h3>
@@ -1233,12 +1242,12 @@
           <thead><tr><th>Establecimiento</th><th class="n">Hospitalizados en el año</th></tr></thead>
           <tbody id="hosp"></tbody>
         </table></div>
-        <h3>Notas de método</h3>
+        <h3>Cómo se calcula</h3>
         <ul class="metodo nota">
           <li id="fuente-camas"></li>
           <li id="fuente-hosp"></li>
           <li>No existe un dato público de camas libres en tiempo real. SUSALUD publica cada mes, con uno o dos meses de
-            retraso, las camas y la producción de hospitalización de cada establecimiento.</li>
+            retraso, las camas, ingresos y egresos de hospitalización de cada establecimiento.</li>
         </ul>
       </div>
     </details>
@@ -1247,7 +1256,7 @@
   <!-- ===================== PRECIOS ===================== -->
   <section class="pestana" id="precios" aria-labelledby="t-precios" hidden>
     <h2 id="t-precios">¿Cómo están los precios?</h2>
-    <p class="intro">Los precios de <span id="n-alim">varios</span> alimentos en los mercados de Piura (Midagri), mes a mes, y cuánto habría subido con ellos
+    <p class="intro">Los precios de <span id="n-alim">varios</span> alimentos en los mercados de Piura (MIDAGRI), mes a mes, y cuánto habría subido con ellos
       la canasta básica de alimentos; después, la <span data-g="ipc">inflación</span> de la ciudad (INEI) y el costo oficial de la canasta básica.</p>
     <div class="paneles" id="precios-paneles"></div>
     <details class="detalle">
@@ -1266,7 +1275,7 @@
             <th class="n">En 12 meses</th><th class="n">Nacional, en 12 meses</th><th>Informe</th></tr></thead>
           <tbody id="ipc-cuerpo"></tbody>
         </table></div>
-        <h3>Líneas de pobreza por dominio (soles por persona al mes)</h3>
+        <h3>Líneas de pobreza por ámbito del INEI (soles por persona al mes)</h3>
         <div class="tabla"><table class="ancha min-640" id="tabla-pobreza"></table></div>
         <h3 id="como-precios">Cómo se calcula</h3>
         <h4 class="vul-sub" id="como-canasta">Canasta básica de alimentos estimada</h4>
@@ -1306,6 +1315,7 @@
     <h2 id="t-fuentes">Fuentes y método</h2>
     <p class="intro">De dónde sale cada cifra, cada cuánto se actualiza y a qué fecha corresponde.</p>
     <div class="panel">
+      <h3>Dengue, gasto, obras, salud, precios y agro</h3>
       <div class="tabla"><table class="ancha min-640">
         <thead><tr><th>Indicador</th><th class="nombre">Fuente</th><th>Frecuencia</th><th>Datos al</th></tr></thead>
         <tbody id="fuentes-cuerpo"></tbody>
@@ -1328,7 +1338,7 @@
           <tbody id="vul-indicadores"></tbody>
         </table></div>
       </details>
-      <h4 class="vul-sub">Notas de método de la pestaña Vulnerabilidad</h4>
+      <h4 class="vul-sub">Cómo se calcula de la pestaña Vulnerabilidad</h4>
       <ul class="metodo nota" id="vul-notas"></ul>
     </div>
     <details class="detalle">
@@ -1356,16 +1366,19 @@
           <li><strong>Ocupación de camas.</strong> Pacientes-día del mes / días-cama disponibles del mes (SUSALUD). Es un
             promedio mensual, no la ocupación de hoy.</li>
           <li><strong>Datos no actualizados.</strong> Si una fuente pasa más días de lo esperado sin actualizarse, junto a
-            sus cifras aparece «Dato no actualizado desde [fecha]». Plazos: MEF (gasto, emergencia FEN, avance de
-            proyectos), 3 días; dengue, 14; Infobras, 35; camas, 45; IPC, 45. Se cuenta desde la fecha de los datos.</li>
+            sus cifras aparece «Dato no actualizado desde [fecha]». El plazo de cada fuente está en la tabla de fuentes de esta
+            pestaña. Se cuenta desde la fecha de los datos; en Infobras, desde el último mes con avances registrados.</li>
           <li><strong>IPC de Piura.</strong> Variaciones del Cuadro 2 del informe técnico mensual del INEI. Se validó con
             febrero de 2026 (0,48 % mensual y 2,28 % en 12 meses).</li>
           <li><strong>Vulnerabilidad (Censo 2025 por manzana).</strong> Tabulados y cartografía de manzanas que el INEI entregó el
             13/11/2026, para Piura, Castilla y Veintiséis de Octubre. Cada indicador es un porcentaje por manzana: numerador entre
             denominador, ambos conteos del censo (el detalle de cada uno está en «Cómo se calcula» y en el detalle de la pestaña).
             Los de agua y desagüe se expresan como falta del servicio (sin agua, sin desagüe), para que en todo el mapa un color
-            más oscuro signifique más vulnerabilidad. El mapa muestra sectores: hexágonos de unos 350 m (H3, resolución 9) que suman las manzanas cuyo centro
-            cae en ellos; no se dibujan los de menos de 30 viviendas (o 30 personas) en la base del indicador. Con zoom 16 o más se ven
+            más oscuro signifique más vulnerabilidad. El mapa agrupa las manzanas en sectores de unos 350 m y, al acercarse, muestra
+            cada manzana.
+            <details class="detalle-tecnico"><summary>Detalle técnico</summary>
+            El mapa muestra sectores: hexágonos de unos 350 m (del sistema de hexágonos H3, resolución 9) que suman las manzanas cuyo punto central
+            cae en ellos; no se dibujan los de menos de 30 viviendas (o 30 personas) en la base del indicador. Al acercar el mapa (zoom 16 o más) se ven
             las manzanas: las de denominador 0 no se dibujan, las de menos de 10 viviendas (o 30 personas) van en gris («Pocos
             casos») y las muy extensas (más de 0,05 km² y menos de 1000 viviendas por km², como el campus de la UDEP o el aeropuerto)
             van solo con su contorno. Cinco clases fijas, de crema a rojo oscuro, con las calles del mapa encima: para los seis
@@ -1375,10 +1388,9 @@
             mapa»). Con zoom 15, hexágonos de unos 130 m (mínimo de 20 viviendas), solo en la Ciudad de Piura. La vista de número
             colorea por afectados por hectárea de manzana (densidad neta: el área de las manzanas del sector, sin calles ni terreno
             vacío, para que la medida no cambie de un nivel a otro), con cinco clases fijas por grupo de indicadores. «Paredes de
-            material precario» no incluye el adobe ni la tapia: desde el 22/11/2026 van en su propio indicador, «Paredes de adobe o
+            material precario» no incluye el adobe ni la tapia: van en su propio indicador, «Paredes de adobe o
             tapia», porque en la Ciudad de Piura son poco comunes (1,6 % de las viviendas), pero en la sierra y el Alto Piura son
-            frecuentes (Las Lomas 52 %, Huancabamba 50 %, Morropón 41 %) y muy frágiles ante lluvias fuertes. Por ese cambio,
-            «precario» baja como mucho 1,1 puntos (Tambogrande, de 23,8 % a 22,7 %); en la Ciudad de Piura queda igual. El selector de localidad
+            frecuentes (Las Lomas 52 %, Huancabamba 50 %, Morropón 41 %) y muy frágiles ante lluvias fuertes. El selector de localidad
             agrega los centros poblados urbanos de 2000 viviendas o más (contando sus manzanas dispersas) de los otros distritos del
             departamento, cada uno por separado (también los vecinos de Sullana); solo zonas
             urbanas con manzanas censales, sin la población rural dispersa.
@@ -1394,32 +1406,32 @@
             numeradores y denominadores, con las manzanas dispersas (menos de 30 habitantes, sin polígono); no promedia
             porcentajes. «Sin EsSalud ni seguro privado» es el mínimo posible, porque una persona puede tener dos seguros; es una
             aproximación y no mide informalidad laboral. Las columnas se ubican por el texto de su encabezado, se comprueba que
-            cada bloque sume su total y que cada manzana con datos tenga su polígono (scripts/censo_inei.py).</li>
-          <li><strong>Superficie agrícola (pestaña Agro, 02/12/2026).</strong> MIDAGRI-SIEA, base procesada por el BCRP Sucursal Piura:
+            cada bloque sume su total y que cada manzana con datos tenga su polígono.</details></li>
+          <li><strong>Superficie agrícola (pestaña Agro).</strong> MIDAGRI-SIEA, base procesada por el BCRP Sucursal Piura:
             siembras, cosechas, pérdidas, superficie verde y producción por campaña, mes, distrito y cultivo, de enero de 2018 a mayo de 2026
-            (se procesa a mano con <code>scripts/agro_midagri.py</code>; la base del MIDAGRI solo necesitará un adaptador). La campaña va de agosto a
-            julio y las campañas se comparan en los mismos meses que tiene la en curso. Dos filas del mismo mes, distrito y cultivo son dos productos
+            (se procesa a mano). La campaña va de agosto a
+            julio y las campañas se comparan en los mismos meses que tiene la campaña en curso. Dos filas del mismo mes, distrito y cultivo son dos productos
             (limón sutil y Tahití, plátano y banano orgánico, algodón y algodón pima) y se suman; con eso cuadran los totales de control. <em>Sin
             comparaciones con 1998 ni 2017 ni proyecciones de impacto:</em> la serie empieza en 2018, así que el único Niño que cubre es el costero de 2023
             (campaña 2022-23), y una sola campaña no alcanza para estimar cuánto cae la superficie por un Niño.</li>
-          <li><strong>Zonas censales en el gráfico de puntos y su mapa (03/12/2026).</strong> Por defecto, un punto por zona censal del INEI
+          <li><strong>Zonas censales en el gráfico de puntos y su mapa.</strong> Por defecto, un punto por zona censal del INEI
             (ubigeo + zona) de la Ciudad de Piura: 136 zonas en Piura, Castilla y Veintiséis de Octubre, de 9 a 15.349 habitantes (mediana 3.925).
             Una zona agrupa unas decenas de manzanas. <em>Indicadores:</em> suma de numeradores entre suma de denominadores de todas sus manzanas,
-            <strong>incluidas las dispersas (código 9999)</strong>, que antes quedaban fuera (39.567 personas); la suma de las zonas da exactamente la
+            <strong>incluidas las dispersas (código 9999)</strong>; la suma de las zonas da exactamente la
             población de los tres distritos en los tabulados del INEI (542.373). <em>Polígono:</em> unión de las manzanas de la cartografía 2025 de la zona
             con un cierre de 10 m para tapar las calles (sin las manzanas extensas, como el aeropuerto o un campus), simplificada a 5 m; las 8 zonas que
-            solo tienen manzanas dispersas no tienen polígono ni lluvia. <em>Nombre (03/12/2026):</em> solo lugares de OpenStreetMap (urbanización, asentamiento humano, barrio) de la
+            solo tienen manzanas dispersas no tienen polígono ni lluvia. <em>Nombre:</em> solo lugares de OpenStreetMap (urbanización, asentamiento humano, barrio) de la
             misma zona y del mismo distrito: los polígonos de barrio que la cubren y los puntos de barrio cuya zona más cercana es esa (a 250 m o menos;
             cada punto nombra una sola zona). Cada manzana va al polígono que la contiene o al punto más cercano de su zona. Primero el lugar con más
             área (los polígonos antes que los puntos) y, si es otro, el de más población: «[1.º] y [2.º]»; con un solo lugar, «[lugar] y alrededores».
             Una urbanización conocida que caiga en la zona (Quinta Ana María, Los Cocos del Chipe, Santa Isabel, Miraflores) siempre entra en el nombre.
             Si dos zonas quedan iguales, se distinguen con otro lugar, con el distrito o con norte, sur, este u oeste, nunca con códigos. Encima va una
-            tabla de correcciones revisadas a mano (<code>data/nombres_zonas_override.csv</code>), que siempre gana: zonas sin barrio con nombre cerca,
+            tabla de correcciones revisadas a mano, que siempre gana: zonas sin barrio con nombre cerca,
             erratas y repetidos. El buscador encuentra también los barrios de cada zona aunque no le den el nombre.
             <em>Lluvia:</em> promedio de sus manzanas ponderado por población (las dispersas no tienen ubicación); como una celda de CHIRPS mide 5,5 km,
             zonas vecinas tienen casi el mismo valor. <em>Terreno:</em> solo si las manzanas con dato reúnen al menos el 80 % de la población con ubicación
             (21 zonas). El hexágono de 350 m sigue disponible como detalle en «Personalizar».</li>
-          <li><strong>Gráfico de puntos por sector (detalle, 02/12/2026).</strong> En «Personalizar», un punto por sector de unos 350 m
+          <li><strong>Gráfico de puntos por sector (detalle).</strong> En «Personalizar», un punto por sector de unos 350 m
             (hexágono H3 de resolución 9, el mismo del mapa, con su nombre de OpenStreetMap: «Sector cerca de …»); también se
             puede ver un punto por localidad. Indicador del sector: suma de los numeradores entre suma de los denominadores de sus
             manzanas (no un promedio de porcentajes); se omiten los sectores con menos de 30 viviendas (o personas) en la base del
@@ -1430,7 +1442,7 @@
             de 2017; los distintos son sectores del borde entre dos celdas). Para que no se tapen, cada punto se corre a los lados
             hasta un 1 % del ancho del eje, siempre igual para cada sector; es solo visual: el valor real está en el globo. Tamaño
             del punto: población. El buscador resalta los sectores cuyo nombre contiene el texto escrito.</li>
-          <li><strong>Terreno: altura relativa y pendiente (piloto, 02/12/2026).</strong> Curvas de nivel del núcleo Piura–Castilla
+          <li><strong>Terreno: altura relativa y pendiente (piloto).</strong> Curvas de nivel del núcleo Piura–Castilla
             (una por metro, entregadas por la UDEP; UTM 17 S). Solo cubren el norte de la ciudad (de 5,097° a 5,186° S y de 80,665° a
             80,610° O): el centro de Piura y casi todo Castilla quedan sin dato de terreno, y no se extrapola. <em>Curvas excluidas:</em>
             44 elementos repetidos con altitud distinta (la misma línea de 8,7 km rotulada de 1 a 26 m, y un fragmento de 5,5 m
@@ -1449,7 +1461,7 @@
           <li><strong>Lluvia en Vulnerabilidad (CHIRPS v3).</strong> Lluvia mensual estimada por satélite y calibrada con
             estaciones (Climate Hazards Center, Universidad de California en Santa Bárbara), en celdas de 0,05° (unos 5,5 km);
             base entregada por la UDEP el 18/11/2026. Se usa el acumulado de enero a abril de 1983, 1998, 2017 y 2023. Va en su
-            propio mapa, «Lluvia en los Niños anteriores», separado del mapa de vivienda, porque viven en escalas distintas (celdas
+            propio mapa, «Lluvia en los Niños anteriores», separado del mapa de vivienda, porque usan escalas distintas (celdas
             de 5,5 km en todo el departamento frente a sectores de 350 m en la ciudad). <em>Franjas:</em> zonas entre curvas de igual
             lluvia, en cinco clases fijas e iguales para los cuatro años (menos de 500, 500 a 1000, 1000 a 1500, 1500 a 2000 y 2000
             mm o más), en azules suaves al 40 % de opacidad. Se trazan interpolando entre los centros de las celdas, con un
@@ -1465,15 +1477,16 @@
             porcentaje (escala de 0 a 100 %). Se resaltan las localidades que están a la vez en el tercio superior de las dos
             variables: entre el tercio de localidades con más lluvia y el tercio con mayor porcentaje (⌈n/3⌉: con 26 localidades, 9; los empates
             entran). El titular nombra siempre las 3 localidades con más lluvia. Puntos del mapa,
-            barras, tabla y gráfico detallado salen de la misma función de datos, y una prueba automática (scripts/test_pagina.py)
+            barras, tabla y gráfico detallado salen de la misma función de datos, y una prueba automática
             comprueba que coincidan. <em>Límites:</em> lluvia no es inundación (en 2017 el daño en la ciudad dependió del desborde
             del río y del drenaje, que la celda no capta); enero a abril no recoge las lluvias de mayo y junio de 1983; y en 1983
             CHIRPS subestima mucho la lluvia de la Ciudad de Piura (en la celda de la estación Miraflores, 403 mm de enero a abril
             frente a 1692 mm medidos), así que ese año no se compara bien con los otros. La comparación es un cruce descriptivo
-            entre localidades, no una relación de causa (scripts/lluvia_manzanas.py).</li>
+            entre localidades, no una relación de causa.</li>
         </ul>
         <h3>Cómo se generan las frases</h3>
-        <p class="nota">Cada frase se arma con reglas fijas a partir de los datos del momento; no hay conclusiones escritas a mano.</p>
+        <p class="nota">Cada frase se arma con reglas fijas a partir de los datos del momento. La única excepción son los puntos del
+          comunicado del ENFEN, que se copian a mano con palabras del comunicado y lo dicen junto a ellos.</p>
         <ul class="metodo">
           <li><strong>Dengue, tendencia.</strong> Las <span class="n-prelim"></span> últimas semanas son preliminares: la DIRESA
             las corrige en salas posteriores, casi siempre hacia arriba. Por eso no entran en la comparación: se suman las últimas
@@ -1494,10 +1507,10 @@
             de 2026. Un archivo entregado por la Contraloría (último avance de 2026 de 439 obras de Piura) muestra obras que
             cambiaron de estado, pero su columna de estado copia la cabecera de la ficha, que puede contradecir la línea de tiempo
             (la banda ancha regional dice «en ejecución» en la cabecera y «paralizada» en cada periodo). Por eso se revisan a mano
-            las fichas de las obras que cambian (docs/data/obras_revisadas.json). Esas revisiones se informan en la lista de las 5
+            las fichas de las obras que cambian. Esas revisiones se informan en la lista de las 5
             de mayor costo, pero no cambian las cifras: Piura y el resto del país siguen con el mismo archivo abierto.</li>
           <li><strong>Obras frente al país.</strong> Con el archivo nacional de Infobras se calcula, por departamento, el porcentaje
-            de las obras activas que está paralizado y el de su costo (docs/data/infobras_departamentos.json, solo totales). El
+            de las obras activas que está paralizado y el de su costo (solo totales). El
             promedio nacional es el total del país (todas las paralizadas entre todas las activas), no el promedio de los
             departamentos. Piura y el resto del país salen del mismo archivo; Piura sin la obra de Petroperú. Títulos: por número
             de obras, «más» si Piura supera al país por más de 1 punto porcentual (y la cifra va en rojo), «menos» si está más de
@@ -1509,7 +1522,7 @@
             campo «días paralizado», que no cuadra con esa fecha (muchas obras paralizadas hace años dicen 30 o 31 días).
             El tiempo se escribe en años y meses completos. Los nombres de obra de las listas se acortan con una regla (sin
             «Mejoramiento de», «Construcción de» y otros prefijos, ni la ubicación al final) o, para las de mayor costo, con un
-            nombre corregido a mano (docs/data/nombres_cortos_obras.json); el nombre completo está al pasar el cursor y en el
+            nombre corregido a mano; el nombre completo está al pasar el cursor y en el
             detalle. Las causas se ordenan por monto; «Otras» reúne «Otras causales» y las causas con una sola obra. Si una
             sola obra explica más de la mitad del monto de la causa principal, el título la nombra.</li>
           <li><strong>Salud.</strong> Ocupación promedio del último mes publicado y número de establecimientos que reportaron.</li>
@@ -1517,10 +1530,11 @@
             en las últimas 4 semanas completas (tendencia, arriba), y en el año, por encima o por debajo de 2017, 2023 y 2024 a la
             misma semana; gasto, el ritmo frente al calendario (regla del gasto); obras, la proporción de obras activas paralizadas;
             precios, la variación en 12 meses de Piura frente a la nacional («mayor» o «menor» si difiere en 0,1 puntos o más).
-            salud, «sube», «baja» o «se mantiene» (diferencia menor de 1 punto) la ocupación de camas del último mes frente al
+            Salud: «sube», «baja» o «se mantiene» (diferencia menor de 1 punto) la ocupación de camas del último mes frente al
             mismo mes del año anterior; si falta ese mes, el título es la pregunta.</li>
-          <li><strong>Actualizado al (barra superior).</strong> La fecha más reciente entre las fuentes; cada cifra conserva la
-            suya y su aviso si quedó desactualizada.</li>
+          <li><strong>Fuentes al día (barra superior).</strong> Cuántas fuentes están dentro de su plazo (las mismas reglas del
+            aviso «Dato no actualizado») y la fecha de la que se actualizó más recientemente. No es la fecha de toda la página:
+            cada cifra conserva la suya y su aviso si quedó desactualizada.</li>
           <li><strong>Clima.</strong> Temperatura del mar: «más caliente» o «más frío» que lo normal si la anomalía frente al
             promedio 1991-2020 pasa de 0,5 °C; si no, «cerca de lo normal». Lluvia: nombra la estación con más lluvia en el último
             día con datos; si ninguna registró lluvia, lo dice. El estado de alerta se copia del comunicado del ENFEN.</li>
@@ -1532,6 +1546,9 @@
         </ul>
         <h3>Cómo se valida cada dato</h3>
         <ul class="metodo">
+          <li><strong>Clima, precios del SISAP, inversiones, agro y censo.</strong> Cada uno tiene una prueba automática con datos
+            de ejemplo. Las de clima, SISAP e inversiones corren antes de cada actualización; si fallan, no se actualiza. Las de
+            agro y censo corren cuando esos datos se procesan a mano.</li>
           <li><strong>Gasto (MEF).</strong> Se suman los montos tal como vienen en el archivo oficial. El filtro de Piura y las
             sumas se prueban con datos de ejemplo en cada actualización.</li>
           <li><strong>Dengue del año en curso (DIRESA).</strong> Cada tabla del PDF se compara con los totales del propio PDF; si no cuadra,
@@ -1550,6 +1567,14 @@
           <li><strong>IPC (INEI).</strong> En cada actualización se comprueba que la variación en 12 meses y la acumulada
             coincidan con las variaciones mensuales compuestas, y que febrero de 2026 coincida con el dato de control.</li>
         </ul>
+        <h3>Cambios de método</h3>
+        <ul class="metodo">
+          <li><strong>22/11/2026.</strong> «Paredes de adobe o tapia» pasa a ser un indicador propio y sale de «Paredes de material
+            precario»: «precario» baja como mucho 1,1 puntos (Tambogrande, de 23,8 % a 22,7 %); en la Ciudad de Piura queda igual.</li>
+          <li><strong>02/12/2026.</strong> Se agregan la pestaña Agro, el gráfico de puntos por sector y el piloto de terreno.</li>
+          <li><strong>03/12/2026.</strong> Zonas censales en el gráfico de puntos y su mapa, con nombre de lugar; las manzanas
+            dispersas (código 9999), que antes quedaban fuera (39.567 personas), entran en el total de su zona.</li>
+        </ul>
         <h3>Glosario</h3>
         <dl id="glosario" class="metodo"></dl>
       </div>
@@ -1557,7 +1582,8 @@
   </section>
 
   <p class="nota pie-pagina">Observatorio FEN Piura, Facultad de Ciencias Económicas y Empresariales,
-    Universidad de Piura. Prototipo, no oficial. No se generan datos: solo se recogen de fuentes públicas.</p>
+    Universidad de Piura. Prototipo, no oficial. Los datos se recogen de fuentes públicas; la única estimación propia, la canasta de
+    alimentos de la pestaña Precios, se señala como tal.</p>
 </main>
 <div id="definicion" role="tooltip" hidden></div>
 <div id="avisito" role="status" aria-live="polite" hidden></div>
@@ -1697,12 +1723,20 @@ const distintivo = (tipo, texto, clase = "") => `<span class="distintivo d-${tip
   stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${ICONO_ESTADO[tipo]}</svg>${texto}</span>`;
 
 // Aviso si alguna de las fuentes (clave o lista de claves) pasó su plazo sin actualizarse
+// Fecha que mide la vigencia del dato. Infobras cambia la fecha del archivo cada día aunque no traiga avances nuevos:
+// para obras cuenta el último mes con avance registrado (fin de ese mes).
+const vigencia = (k, d) => k === "obras" && d.ultimo_avance
+  ? `${d.ultimo_avance.anio}-${String(d.ultimo_avance.mes).padStart(2, "0")}-${new Date(d.ultimo_avance.anio, d.ultimo_avance.mes, 0).getDate()}`
+  : d.fecha_corte;
 function aviso(claves) {
   return [].concat(claves || []).map(k => {
-    const d = DATOS()[k], f = d && aFecha(d.fecha_corte);
+    const d = DATOS()[k];
+    if (!d) return "";
+    const v = vigencia(k, d), f = v && aFecha(v);
+    if (!f) return distintivo("desactualizado", "Dato sin fecha de actualización", "vencido");  // sin fecha no se puede asegurar que esté al día
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);  // días de calendario: el dato del 1 visto el 4 tiene 3 días
-    return f && Math.round((hoy - f) / 864e5) > PLAZOS[k]
-      ? distintivo("desactualizado", `Dato no actualizado desde ${fecha(d.fecha_corte)}`, "vencido") : "";
+    return Math.round((hoy - f) / 864e5) > PLAZOS[k]
+      ? distintivo("desactualizado", `Dato no actualizado desde ${fecha(v)}`, "vencido") : "";
   }).filter((x, i, xs) => xs.indexOf(x) === i).join("");
 }
 const mesTxt = am => { const [a, m] = am.split("-"); return `${MESES[+m - 1]} de ${a}`; };
@@ -1903,7 +1937,7 @@ function pintarGastoPaneles() {
       return `<tr><td>${nombre}</td>${celda(v1)}${igual ? `<td colspan="3" class="nota">Igual en ambas vistas</td>` : celda(v2)}</tr>`; }).join("")}</tbody>`;
   const sedeFuera = gastoDe(r => r.ambito === 2 && r.nivel === "E", 2).pim;
   $("explica-vistas").innerHTML = `La diferencia principal es el gobierno nacional con sede fuera de Piura (tarjeta de arriba).${sedeFuera > 0
-    ? ` En sentido contrario, entidades del gobierno nacional con sede en Piura tienen ${millones(sedeFuera)} de PIM para gastar fuera de la región: eso solo entra en la segunda vista.` : ""}`;
+    ? ` En sentido contrario, entidades del gobierno nacional con sede en Piura tienen ${millones(sedeFuera)} de PIM para gastar fuera del departamento: eso solo entra en la segunda vista.` : ""}`;
 }
 
 function opciones(id, pares, todos) {
@@ -2142,7 +2176,7 @@ function graficoSemanas() {
     <rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" id="zona"/></svg>
     <div class="globo" id="globo-sem"></div>`;
   el.innerHTML = svg;
-  $("leyenda-semanas").innerHTML = series.map(s => `<span style="--c:${s.color}">${s.nombre}</span>`).join("") +
+  $("leyenda-semanas").innerHTML = series.map(s => `<span style="--c:${s.color}">${esc(s.nombre)}</span>`).join("") +
     (D.d26?.serie ? `<span style="--c:repeating-linear-gradient(90deg, var(--acento) 0 3px, transparent 3px 6px)">${anioD()}, últimas
       ${PRELIMINAR} semanas: preliminar</span>` : "");
   // Anotación: mes del pico de cada año de brote frente al del año en curso (se calcula con los datos)
@@ -2162,7 +2196,7 @@ function graficoSemanas() {
     guia.setAttribute("x1", x(sem)); guia.setAttribute("x2", x(sem)); guia.setAttribute("visibility", "visible");
     globo.innerHTML = `<strong>Semana ${sem}</strong><br>` + series.map(s => {
       const ult = Math.max(...Object.keys(s.v).map(Number));
-      return `<span style="color:${s.color}">■</span> ${s.nombre}: ${sem <= ult ? num(s.v[sem] || 0) : "—"}`;
+      return `<span style="color:${s.color}">■</span> ${esc(s.nombre)}: ${sem <= ult ? num(s.v[sem] || 0) : "—"}`;
     }).join("<br>");
     globo.style.display = "block";
     const px = x(sem) / k;
@@ -2550,14 +2584,15 @@ function paresPais(c) {
     ${par(`Obras paralizadas: ${num(c.piura.paralizadas)} de ${num(c.piura.activas)} activas\u00a0(%\u00a0del\u00a0total)`, c.pP, c.pN)}
     ${par("Costo paralizado (%\u00a0del costo de las activas)", c.cP, c.cN)}</div>`;
 }
-const piePais = () => D.deps.fecha_corte === D.obras.fecha_corte ? `Infobras, archivo del ${fecha(D.obras.fecha_corte)}`
-  : `Infobras: Piura, archivo del ${fecha(D.obras.fecha_corte)}; resto del país, archivo del ${fecha(D.deps.fecha_corte)}`;
+const piePais = () => (D.deps.fecha_corte === D.obras.fecha_corte ? `Infobras, archivo del ${fecha(D.obras.fecha_corte)}`
+  : `Infobras: Piura, archivo del ${fecha(D.obras.fecha_corte)}; resto del país, archivo del ${fecha(D.deps.fecha_corte)}`)
+  + (D.obras.ultimo_avance ? `; sin registros nuevos desde ${MESES[D.obras.ultimo_avance.mes - 1]} de ${D.obras.ultimo_avance.anio}` : "");
 // Gráfico de puntos por región, ordenado por k ("p": % de obras; "pc": % del costo), con Piura resaltado y la línea del país
 function graficoPais(c, k) {
   const nac = k === "p" ? c.pN : c.cN, vP = k === "p" ? c.pP : c.cP, que = k === "p" ? "de las obras activas" : "del costo de las obras activas";
   const filas = [...c.deps].sort((a, b) => b[k] - a[k]);
   const max = Math.ceil(Math.max(...filas.map(r => r[k]), nac) / 2) * 2, x = v => `${100 * v / max}%`;
-  return `<div class="puntos" role="img" aria-label="Porcentaje ${que} que está paralizado, por región, de mayor a menor. Piura: ${
+  return `<div class="puntos" role="img" aria-label="Porcentaje ${que} que está paralizado, por departamento, de mayor a menor. Piura: ${
     pctTxt(vP)}, puesto ${k === "p" ? c.puesto : c.puestoC} de ${c.M}. Total del país: ${pctTxt(nac)}. La tabla está en el detalle.">
     <div class="fila-p cab-p" aria-hidden="true"><span></span><span style="position:relative"><span style="position:absolute;left:${x(nac)};
       transform:translateX(-50%);white-space:nowrap">País ${pctTxt(nac)}</span>&nbsp;</span><span class="v">%</span></div>
@@ -2607,9 +2642,9 @@ function cargarLeaflet() {
     for (const [h, i] of [["leaflet/1.9.4/leaflet.min.css", "sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw=="],
       ["leaflet.markercluster/1.5.3/MarkerCluster.min.css", "sha512-ENrTWqddXrLJsQS2A86QmvA17PkJ0GVm1bqj5aTgpeMAfDKN2+SIOLpKG8R/6KkimnhTb+VW5qqUHB/r1zaRgg=="],
       ["https://cdn.jsdelivr.net/npm/leaflet-gesture-handling@1.2.2/dist/leaflet-gesture-handling.min.css", "sha512-vX0FO9CCqFIE79wbaX/s/iU6YDGRtHrlVukRf4541PpIAMuQctMIkCljit1QKm3iqUnqxZ6SGC7mQ9TFM2BYJw=="]])
-      document.head.insertAdjacentHTML("beforeend", `<link rel="stylesheet" href="${h.startsWith("http") ? "" : CDN}${h}" integrity="${i}" crossorigin="anonymous">`);
+      document.head.insertAdjacentHTML("beforeend", `<link rel="stylesheet" href="${h.startsWith("http") ? "" : CDN}${h}" integrity="${i}" crossorigin="anonymous" referrerpolicy="no-referrer">`);
     const js = (h, i) => new Promise((a, b) => document.head.append(Object.assign(document.createElement("script"),
-      { src: (h.startsWith("http") ? "" : CDN) + h, integrity: i, crossOrigin: "anonymous", onload: a, onerror: b })));
+      { src: (h.startsWith("http") ? "" : CDN) + h, integrity: i, crossOrigin: "anonymous", referrerPolicy: "no-referrer", onload: a, onerror: b })));
     js("leaflet/1.9.4/leaflet.min.js", "sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==")
       .then(() => js("leaflet.markercluster/1.5.3/leaflet.markercluster.min.js", "sha512-TiMWaqipFi2Vqt4ugRzsF8oRoGFlFFuqIi30FFxEPNw58Ov9mOy6LgC05ysfkxwLE0xVeZtmr92wVg9siAFRWA=="))
       // Gestos: con un dedo (o la rueda sin Ctrl) se desplaza la página, no el mapa; no está en cdnjs, va desde jsDelivr
@@ -4111,7 +4146,7 @@ function pintarObras() {
     <td class="n">${num(r.paralizadas)}</td><td class="n">${pctTxt(r.p)}</td><td class="n">${num(r.costo_activas / 1e6, 1)}</td>
     <td class="n">${num(r.costo_paralizadas / 1e6, 1)}</td><td class="n">${pctTxt(r.pc)}</td><td class="n">${num(cp.deps.filter(x => x.pc > r.pc).length + 1)}</td></tr>`).join("") +
     `<tr class="total"><td></td><td>Total del país</td><td class="n" colspan="2"></td><td class="n">${pctTxt(cp.pN)}</td><td class="n" colspan="2"></td>
-    <td class="n">${pctTxt(cp.cN)}</td><td></td></tr>` : `<tr><td colspan="9">Sin datos por región.</td></tr>`;
+    <td class="n">${pctTxt(cp.cN)}</td><td></td></tr>` : `<tr><td colspan="9">Sin datos por departamento.</td></tr>`;
   $("causas-tabla").innerHTML = cs.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="n">${num(n)}</td>
     <td class="n">${num(costoDe(deCausa(k)) / 1e6, 1)}</td></tr>`).join("");
   pintarListaObras();
@@ -4397,7 +4432,7 @@ function panelCanastaEstimada() {
       se ven en el gráfico de abajo. ` : ""}${notaAzucar(e)} <strong>Estimación del Observatorio, no es una cifra oficial del INEI.</strong> Los precios de los mercados de Piura
       (SISAP) cubren el ${num(e.cob, 1)} % del valor de la canasta; el resto se estima con el IPC nacional de alimentos y de restaurantes.
       <a href="#como-canasta" class="ir-como">Cómo se calcula</a>.</p>`,
-    pie: `Midagri (SISAP), mercados minoristas de Piura; INEI (canasta de Costa urbana e IPC nacional, ${mesTxt(e.c.ipc_hasta)})` });
+    pie: `MIDAGRI (SISAP), mercados minoristas de Piura; INEI (canasta de Costa urbana e IPC nacional, ${mesTxt(e.c.ipc_hasta)})` });
 }
 
 // ---------- Un producto a la vez (Parte C) ----------
@@ -4420,7 +4455,7 @@ function frenteAnios(p) {
 }
 function panelProducto() {
   const M = D.mensual;
-  if (!M?.productos?.length) return sinDatos("Precios de alimentos en los mercados de Piura", "precios del SISAP (Midagri)");
+  if (!M?.productos?.length) return sinDatos("Precios de alimentos en los mercados de Piura", "precios del SISAP (MIDAGRI)");
   return panel({ id: "panel-producto", clase: "ancho", titulo: `<span id="prod-tit"></span>`,
     extra: `<div class="prod-grid">
       <div class="prod-graficos">
@@ -4439,7 +4474,7 @@ function panelProducto() {
       <aside class="prod-lista"><h4 class="vul-sub">Todos los productos: diferencia acumulada frente a lo habitual (puntos)</h4>
         <ol id="prod-lista"></ol><p class="nota" id="prod-sin"></p></aside>
     </div>`,
-    pie: `Fuente: Midagri, SISAP, mercados mayoristas de Piura, datos al ${fecha(M.fecha_corte)}; Osinergmin (diésel); ENFEN.
+    pie: `Fuente: MIDAGRI, SISAP, mercados mayoristas de Piura, datos al ${fecha(M.fecha_corte)}; Osinergmin (diésel); ENFEN.
       <a href="#como-precios" class="ir-como">Cómo se calcula</a>` });
 }
 // Serie en revisión: un salto del precio mayorista de más de 30 % entre dos fechas que el minorista no acompaña (ajustes finales, 30/11/2026)
@@ -4606,7 +4641,7 @@ function notasPrecios() {
     <li>Limitaciones: los pesos son de un año base fijo (2010) y no siguen cambios de consumo; el SISAP cubre solo una parte de la canasta
       (sin pan, fideos, carnes de res, pescado, frutas como manzana o naranja, ni comidas fuera del hogar); los precios son de los mercados de
       Piura y no de todas las tiendas; con precios mayoristas en lugar de minoristas el resultado es ${signo(c.mayorista.anios[e.a].b)} (tabla del detalle).</li>`; }
-  if (M) $("alim-notas").innerHTML = `<li>Precios: ${enlace({ url: "http://sistemas.midagri.gob.pe/sisap/portal2/ciudades/", fuente: "Midagri, SISAP «Precios en ciudades»" })},
+  if (M) $("alim-notas").innerHTML = `<li>Precios: ${enlace({ url: "http://sistemas.midagri.gob.pe/sisap/portal2/ciudades/", fuente: "MIDAGRI, SISAP «Precios en ciudades»" })},
       mercados mayoristas de Piura (por los precios, coinciden con el Mercado Modelo de Piura). El SISAP no tiene descarga automática: la tabla se exporta a mano cada semana.</li>
     <li>Precio mensual: promedio de los días con precio del mes, en soles por kg (los precios por saco, malla o ciento se dividen por los kilos que indica el SISAP).
       Un mes con menos de ${M.minimo_fechas} fechas con precio queda vacío. Noviembre de ${M.anios.at(-1)} es parcial (hasta el ${M.dia_fin}); se compara con los mismos días de cada año.</li>
@@ -4729,7 +4764,7 @@ function pintarResumen() {
   const activas = D.obras ? D.obras.obras.filter(x => !APARTE[x.codigo_infobras]) : [], par = activas.filter(x => x.estado === "Paralizada");
   const t = D.gasto && gastoDe(() => true, 1);
   const gasto = D.gasto && { p: pct(t.dev, t.pim), trans: esperadoGasto() };
-  $("hoy").innerHTML = `<h2 class="pregunta">¿Cómo está Piura frente a El&nbsp;Niño?</h2>${tarjetaNino()}`;
+  $("hoy").innerHTML = `<h3 class="pregunta">¿Cómo está Piura frente a El&nbsp;Niño?</h3>${tarjetaNino()}`;
   // Cada panel: título con el hallazgo (reglas en "Fuentes y método"), cifra, mini-gráfica, una frase, enlace y fuente con su fecha
   if (d?.totales) {
     // la sala de la SE 46-2026 no trajo la tabla semanal y salió sin serie: el Resumen se rompía (30/11/2026)
@@ -4755,7 +4790,12 @@ function pintarResumen() {
     const { p, trans } = gasto, r = ritmo(p, trans), sm = semaforo(p, trans);
     ps.gasto = (panel({ titulo: `El gasto va ${r === "menor" ? "más lento que el" : r === "mayor" ? "más rápido que el" : "al ritmo del"} calendario`,
       clase: "compacto", cifra: pctTxt(p), ud: `del presupuesto del año, gastado en Piura`, vence: "gasto",
-      mini: leyendaEsperado(trans) + medidor(p, trans, sm) + ritmoTxt(sm), ver: ["#gasto", "Ver gasto"], calc: ["avance", "semaforo"], pie: `MEF, datos al ${fecha(D.gasto.fecha_corte)}` }));
+      mini: leyendaEsperado(trans) + medidor(p, trans, sm) + ritmoTxt(sm), ver: ["#gasto", "Ver gasto"], calc: ["avance", "semaforo"],
+      // lo ligado a El Niño (prevención, 0068) y, en el último trimestre, la advertencia de la referencia lineal
+      frase: (() => { const p68 = gastoDe(r => r.programa === "0068", 1), mes = aFecha(D.gasto.fecha_corte)?.getMonth() ?? 0;
+        return (p68.pim ? `Prevención de desastres (programa 0068): ${pctTxt(pct(p68.dev, p68.pim))} gastado.` : "") +
+          (mes >= 9 ? ` El calendario es una referencia lineal y el gasto público suele concentrarse en diciembre.` : ""); })(),
+      pie: `MEF, datos al ${fecha(D.gasto.fecha_corte)}` }));
   }
   if (D.obras) {
     const sh = pct(par.length, activas.length), cp = obrasPais(activas, par);
@@ -4782,7 +4822,7 @@ function pintarResumen() {
     ps.ipc = (panel({ titulo: `La canasta básica de alimentos ${ce.v >= 0.05 ? "subió" : ce.v <= -0.05 ? "bajó" : "no varió"} en ${ce.a} (estimación)`, clase: "compacto", vence: "sisap",
       cifra: signo(ce.v), ud: `de enero a ${ce.mes}; lo habitual: ${signo(ce.h)}. ${Math.abs(ce.soles) < 0.5 ? "Casi lo mismo" : `Unos S/ ${num(Math.abs(ce.soles), 0)} ${ce.soles > 0 ? "más" : "menos"}`} por persona al mes`,
       frase: `${fraseMercado(ce)}. Estimación del Observatorio con los precios de los mercados de Piura (SISAP) y el IPC del INEI; no es una cifra oficial.`, extra: lineaIPC,
-      ver: ["#precios", "Ver precios"], pie: `Midagri (SISAP) e INEI, al ${fecha(ce.c.fecha_corte)}` }));
+      ver: ["#precios", "Ver precios"], pie: `MIDAGRI (SISAP) e INEI, al ${fecha(ce.c.fecha_corte)}` }));
   } else if (ipcU) {
     const s = D.ipc.serie.slice(-24), u = ipcU, dif = u.doce_meses - u.nacional_doce_meses;
     ps.ipc = (panel({ titulo: `La inflación en Piura es ${dif >= 0.1 ? "mayor que" : dif <= -0.1 ? "menor que" : "similar a"} la nacional`,
@@ -5042,8 +5082,8 @@ function queAviso(av, x) {
 function fraseRio(x) {
   const e = D.rios?.estaciones[x.cod], av = avisoReciente(x.cuenca, 3), td = tendenciaRio(e?.serie), grave = av && av.nivel !== "AMARILLO";
   const avTxt = av ? `<span class="aviso ${NIVELES_AVISO[av.nivel]}">Aviso ${NIVELES_AVISO[av.nivel]}</span> del Senamhi: ${queAviso(av, x)}.`
-    : `<span class="aviso sin">Sin aviso</span> del Senamhi en los últimos 3 días.`;
-  const tdTxt = td ? ` En ${x.estacion}, el nivel ${td.txt}.` : e?.serie.length ? ` En ${x.estacion}, aún no hay 6 horas de serie para ver si sube o baja.` : "";
+    : `<span class="aviso sin">Sin aviso</span> del Senamhi en los últimos 3 días: no hay alerta oficial por este río.`;
+  const tdTxt = td ? ` En ${esc(x.estacion)}, el nivel ${td.txt}.` : e?.serie.length ? ` En ${esc(x.estacion)}, aún no hay 6 horas de serie para ver si sube o baja.` : "";
   return { html: `<p class="frase-rio${grave ? " grave" : ""}">${avTxt}${tdTxt}</p>`, av, td, grave,
     corto: `el ${x.cuenca} ${av ? `con aviso ${NIVELES_AVISO[av.nivel]}${av.rio !== x.rio ? ` por el río ${esc(lugar(av.rio))}` : ""}` : "sin aviso"}${td ? `, con el nivel ${
       td.dir === "pico" ? "bajando tras subir" : td.dir === "sube" ? "subiendo" : td.dir === "baja" ? "bajando" : "estable"}` : ""}` };
@@ -5055,7 +5095,7 @@ function tarjetaRios() {
     desde el ${fecha(r.desde)}. Si una actualización falla, esas horas se pierden.`];
   const cols = RIOS.map(x => {
     const e = r.estaciones[x.cod], u = e?.serie.at(-1);
-    return `<div class="rio"><h4>${x.titulo}</h4>${fraseRio(x).html}
+    return `<div class="rio"><h4>${esc(x.titulo)}</h4>${fraseRio(x).html}
       ${u ? `<p class="cifra-rio">${g("nivel_regla", "Nivel")}: <b>${num(u[1], 2)} m</b> · ${horaRio(u[0])}</p>` : `<p class="sin-datos">Sin dato reciente de nivel.</p>`}
       <div class="grafico" id="g-rio-${x.cod}"></div></div>`; }).join("");
   return panel({ titulo: "Nivel de los ríos Piura y Chira", clase: "clima-rios",
@@ -5068,6 +5108,9 @@ function tarjetaRios() {
 // con <img>, si falla, la tarjeta lo dice y deja el botón (nunca queda vacía).
 const RADAR = "https://ecrmm.udep.edu.pe/Radar/lluvia.html";
 const RADAR_IMG = "https://ecrmm.udep.edu.pe/Radar/src/live/radar.png", RADAR_GIF = "https://ecrmm.udep.edu.pe/Radar/src/lluvia_3h/3h.gif";
+// error de la imagen del radar: los eventos error no suben, por eso se escuchan en captura (sin onerror en línea)
+$("ir-indicadores")?.addEventListener("click", () => $("vul-indicadores-det").open = true);
+document.addEventListener("error", ev => ev.target.matches?.(".radar-img") && radarFallo(ev.target), true);
 function radarFallo(img) {
   img.closest("figure").hidden = true;
   img.closest(".panel").querySelector(".radar-fallo").hidden = false;
@@ -5102,8 +5145,10 @@ function pintarClima() {
   let h = e ? `<div class="panel clima-enfen"><div class="enfen-texto"><h3>Estado de alerta del ${g("enfen", "ENFEN")}</h3>${aviso("enfen")}
       <p class="etiqueta-estado${/^alerta/i.test(e.estado) ? " alerta" : ""}">${esc(e.estado)}</p>
       <p class="frase">Magnitud prevista: <strong>${esc(minuscula(e.magnitud))}</strong>. ${esc(e.horizonte)}.</p>
+      <p class="nota">Escala del ENFEN para El Niño costero, de menor a mayor: débil, moderada, fuerte y extraordinaria.</p>
       <details class="enfen-mas"${esCelular() ? "" : " open"}><summary><span class="ver">Ver más</span><span class="ocultar">Ver menos</span></summary>
-        <p class="nota">Comunicado oficial N.° ${esc(e.numero)}, del ${fecha(e.fecha_corte)}.</p>
+        <p class="nota">Comunicado oficial N.° ${esc(e.numero)}, del ${fecha(e.fecha_corte)}. Puntos para Piura con palabras
+          del comunicado, seleccionados a mano${e.actualizado_a_mano ? ` el ${fecha(e.actualizado_a_mano)}` : ""}:</p>
         <ul class="lista-corta">${e.puntos.map(p => `<li>${esc(p)}</li>`).join("")}</ul>
         ${e.proximo ? `<p class="nota">Próximo comunicado: ${fecha(e.proximo)}.</p>` : ""}
         <div class="solo-celular">${grafNino("g-nino12-m")}</div></details>
@@ -5123,7 +5168,7 @@ function pintarClima() {
   // Temperatura del aire y ríos: tarjetas de ancho completo, después del mar y antes del radar (también en el celular)
   h += tarjetaTemperatura() + tarjetaRios();
   h += panel({ titulo: "Lluvia ahora: radar de la UDEP", clase: "clima-radar", frase: "Imagen más reciente del radar (tasa en mm por hora).",
-    extra: `<figure class="radar-fig"><img class="radar-img" src="${RADAR_IMG}" loading="lazy" onerror="radarFallo(this)"
+    extra: `<figure class="radar-fig"><img class="radar-img" src="${RADAR_IMG}" loading="lazy" width="3000" height="2400"
         alt="Imagen más reciente del radar de lluvias de la UDEP: tasa de precipitación sobre Piura; la hora está en el título de la imagen">
         <figcaption class="nota">La hora de la imagen (UTC y hora local) está en su título. <a href="${RADAR_GIF}" target="_blank"
         rel="noopener">Animación de las últimas 3 horas</a>.</figcaption></figure>
@@ -5277,20 +5322,20 @@ function pintarFuentes() {
     ["Gasto público, prevención (0068), salud (0017) y ANIN", D.gasto, "Diaria", "gasto"],
     ["Gasto de emergencia FEN", D.fen, "Diaria", "fen"],
     ["Avance físico y financiero acumulado de proyectos", D.invMeta, "Diaria", "inv"],
-    ["Obras en ejecución y paralizadas", D.obras, "Mensual, a mano (archivo sin avances desde marzo de 2026)", "obras"],
-    ["Obras activas por departamento (todo el país)", D.deps, "Mensual, a mano (con el de Piura)"],
+    ["Obras en ejecución y paralizadas", D.obras, "Mensual, desde una computadora (archivo sin avances desde marzo de 2026)", "obras"],
+    ["Obras activas por departamento (todo el país)", D.deps, "Mensual, desde una computadora (con el de Piura)"],
     [`Dengue ${anioD()}: casos, graves, fallecidos, hospitalizados`, D.d26 && { ...D.d26, fecha_corte: `${fecha(D.d26.fecha_corte)} (semana ${D.d26.se})` }, "Semanal (se revisa a diario)", "d26"],
     ["Dengue 2000–2025 por distrito y semana", D.dh, "Archivo fijo; se actualiza a mano"],
-    ["Capacidad hospitalaria", D.camas && { ...D.camas, fecha_corte: `${fecha(D.camas.fecha_corte)} (${D.camas.periodo})` }, "Mensual, a mano", "camas"],
-    ["Ocupación de camas, últimos 24 meses", D.camasSerie && { ...D.camasSerie, fecha_corte: `${fecha(D.camasSerie.fecha_corte)} (${mesTxt(D.camasSerie.serie.at(-1).mes)})` }, "Mensual, a mano (recalcula los 24 meses)"],
-    ["Ubicación de los establecimientos de salud", D.ipress, "Mensual, a mano"],
+    ["Capacidad hospitalaria", D.camas && { ...D.camas, fecha_corte: `${fecha(D.camas.fecha_corte)} (${D.camas.periodo})` }, "Mensual, desde una computadora", "camas"],
+    ["Ocupación de camas, últimos 24 meses", D.camasSerie && { ...D.camasSerie, fecha_corte: `${fecha(D.camasSerie.fecha_corte)} (${mesTxt(D.camasSerie.serie.at(-1).mes)})` }, "Mensual, desde una computadora (recalcula los 24 meses)"],
+    ["Ubicación de los establecimientos de salud", D.ipress, "Mensual, desde una computadora"],
     ["Líneas de pobreza (canasta básica)", D.pobreza && { ...D.pobreza, fecha_corte: `${fecha(D.pobreza.fecha_corte)} (año ${D.pobreza.lineas.total.anios.at(-1)})` }, "Anual (mayo), a mano"],
     ["IPC de Piura", D.ipc && { ...D.ipc, fecha_corte: `${fecha(D.ipc.fecha_corte)} (${mesTxt(D.ipc.ultimo_mes)})` }, "Mensual (día 1)", "ipc"],
     [`Precios de ${D.sisap?.productos.length ?? ""} alimentos en los mercados de Piura (mayorista y minorista)`, D.sisap, "Semanal, a mano (se exporta el Excel del SISAP)", "sisap"],
-    ["Precio del diésel en Piura", D.mensual?.diesel && { ...D.mensual.diesel, fecha_corte: mesTxt(D.mensual.diesel.fecha_corte) }, "Mensual, con el script diesel_osinergmin.py"],
+    ["Precio del diésel en Piura", D.mensual?.diesel && { ...D.mensual.diesel, fecha_corte: mesTxt(D.mensual.diesel.fecha_corte) }, "Mensual (se revisa a diario)"],
     ["Canasta básica de alimentos de Costa urbana (pesos, año base 2010)", D.canasta && { fuente: D.canasta.fuente_pesos.documento, url: D.canasta.fuente_pesos.url, fecha_corte: "año base 2010" }, "Fijo"],
     ["Superficie agrícola: siembras, pérdidas y superficie verde por distrito y cultivo (pestaña Agro)", D.agro && { ...D.agro, url: "https://siea.midagri.gob.pe/", fecha_corte: mesTxt(D.agro.fecha_corte) },
-      "Mensual; se procesa a mano con scripts/agro_midagri.py"],
+      "Mensual; se procesa a mano"],
     ["Límites distritales del mapa", D.mapa && { ...D.mapa, fecha_corte: "límites de 2007" }, "Fijo"],
     ["Vulnerabilidad por manzana (Censo 2025, Ciudad de Piura y localidades)", CENSO, "Fijo: se procesa a mano una sola vez"],
   ];
@@ -5304,19 +5349,18 @@ function pintarFuentes() {
     ["Anomalía semanal del mar, región Niño 1+2", D.nino12, "Semanal (NOAA CPC)", "nino12"],
     ["Temperatura del mar frente a Paita (satélite)", D.tsm, "Diaria, con 1 o 2 días de retraso", "tsm"],
     ["Temperatura máxima del aire en la ciudad de Piura (Open-Meteo: ERA5-Land y pronóstico corregido)", D.temp, "Diaria, hasta ayer", "temp"],
-    ["Nivel de los ríos Piura y Chira y avisos hidrológicos (Senamhi)", D.rios, "Diaria (se acumula: el Senamhi publica 24 h)", "rios"],
+    ["Nivel de los ríos Piura y Chira y avisos hidrológicos (Senamhi)", D.rios, "Diaria, desde una computadora (el Senamhi no responde a GitHub; publica solo 24 h y aquí se acumula)", "rios"],
     ["Temperatura del mar en la estación costera de Paita", D.enfen?.paita_costera && { ...D.enfen.paita_costera, fecha_corte: D.enfen.fecha_corte },
       "Con cada Informe Técnico del ENFEN; a mano"],
-    ["Lluvia diaria por estación (último día con datos)", D.lluvia, "Diaria", "lluvia"],
+    ["Lluvia diaria por estación (último día con datos)", D.lluvia, "Diaria, desde una computadora (el Senamhi no responde a GitHub)", "lluvia"],
     ["Lluvia estimada por satélite (NASA IMERG Early)", D.imerg, "Diaria, 12:30 de Lima", "imerg"],
     ["Radar de lluvias", { fuente: "Universidad de Piura", url: RADAR, fecha_corte: "en vivo" }, "En vivo (incrustado)"],
     ["Lluvia de enero a abril de 1983, 1998, 2017 y 2023 en Vulnerabilidad (mapa de lluvia, sectores y localidades; celdas de ~5,5 km)", LLUVIA_CELDAS,
       "Fijo: se procesa a mano (se agregan años cuando llegue la serie completa)"],
   ].map(filaF).join("");
   $("fuentes-cuerpo").innerHTML = filasF.map(filaF).join("") +
-    `<tr><td>Pendientes: vacunación contra el dengue y precios de productos</td><td>Vacunación: pedido en trámite a la DIRESA Piura (no hay
-       archivo abierto del Minsa). Precios: <a href="http://sistemas.midagri.gob.pe/sisap/portal2/ciudades/" target="_blank" rel="noopener">SISAP,
-       MIDAGRI</a>, en preparación</td><td>—</td><td>—</td></tr>`;
+    `<tr><td>Pendiente: vacunación contra el dengue</td><td>Pedido en trámite a la DIRESA Piura (no hay archivo abierto del
+       Minsa)</td><td>—</td><td>—</td></tr>`;
   const raras = (D.camas?.establecimientos || []).filter(x => datoCamaRaro(x, D.camas.periodo));
   $("m-camas-raras").textContent = D.camas ? `: en ${D.camas.periodo}, ${num(raras.length)} de ${
     num(D.camas.establecimientos.filter(x => x.reporto).length)} (${raras.map(x => x.razon_soc).join("; ")})` : "";
@@ -5396,6 +5440,22 @@ window.addEventListener("resize", () => {
   espera = setTimeout(() => redibujar(document.querySelector(".pestana:not([hidden])")?.id), 200);
 });
 
+/* ---------- Tablas accesibles ---------- */
+// Toda tabla, también las que arma el código, con título (caption, oculto a la vista: lo toma del título de su bloque) y
+// encabezados con scope, para que un lector de pantalla diga de qué es la tabla y a qué columna va cada cifra.
+function tablasAccesibles() {
+  document.querySelectorAll("table").forEach(t => {
+    t.querySelectorAll("thead th:not([scope])").forEach(th => th.scope = "col");
+    t.querySelectorAll("tbody th:not([scope])").forEach(th => th.scope = "row");
+    if (t.caption) return;
+    const txt = t.closest(".panel, details, section")?.querySelector("h3, h4, h2")?.textContent.trim();
+    if (txt) Object.assign(t.createCaption(), { className: "visualmente-oculto", textContent: txt });
+  });
+}
+let tablasPend = false;
+new MutationObserver(() => tablasPend ||= !!requestAnimationFrame(() => { tablasPend = false; tablasAccesibles(); }))
+  .observe(document.querySelector("main"), { childList: true, subtree: true });
+
 /* ---------- Arranque ---------- */
 let listo;
 const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los datos de la carga inicial
@@ -5405,19 +5465,22 @@ const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los d
     "inversiones_piura.json", "fen_piura.json", "infobras_piura.json", "dengue_historico.json", "dengue_2026.json", "camas_piura.json",
     "piura_distritos.json", "ipc_piura.json", "camas_serie.json", "ipress_piura.json", "lineas_pobreza.json", "nombres_cortos_obras.json", "nombres_entidades.json", "infobras_departamentos.json", "obras_revisadas.json",
     "lluvia_piura.json", "tsm_paita.json", "enfen_comunicado.json", "nino12.json", "imerg_piura.json", "temperatura_piura.json", "rios_piura.json", "censo_resumen.json", "precios_sisap.json", "precios_mensual.json", "canasta_estimada.json", "agro_campanas.json", "agro_distritos.json"].map(cargar));
-  if (!gasto) {
-    listo();  // la pestaña Vulnerabilidad no depende del gasto: que no se quede esperando
-    $("resumen-paneles").innerHTML = `<p>No se pudieron cargar los datos. Si abriste el archivo directamente, sírvelo con
-      <code>python3 -m http.server -d docs</code> y entra a http://localhost:8000.</p>`;
+  // Sin ningún archivo (por ejemplo, la página abierta como archivo local, sin servidor) no hay nada que mostrar
+  if (!gasto && !obras && !d26 && !camas) {
+    listo();  // la pestaña Vulnerabilidad no depende de estos datos: que no se quede esperando
+    $("resumen-paneles").innerHTML = `<p>No se pudieron cargar los datos. Vuelve a intentarlo en unos minutos; si el problema
+      sigue, avísanos.</p>`;
+    console.info("Para ver la página en local: python3 -m http.server -d docs y abrir http://localhost:8000");
     return;
   }
-  D.gasto = { ...gasto, rows: filas(gasto) };
+  // Sin el gasto, el resto de la página sigue: el Resumen omite su tarjeta y la pestaña Gasto lo dice
+  if (gasto) D.gasto = { ...gasto, rows: filas(gasto) };
   if (inv) { D.invMeta = inv; D.inv = Object.fromEntries(filas(inv).map(r => [r.cui, r])); }
   if (fen) D.fen = { ...fen, rows: filas(fen) };
   Object.assign(D, { obras, dh, d26, camas, mapa, ipc, camasSerie, ipress, pobreza, cortos, nombres, deps, revisadas, lluvia, tsm, enfen, nino12, imerg, temp, rios, censoRes, sisap, mensual, canasta, agro, agroDist });
   listo();
   // Nombres legibles de entidades: diccionario o, si falta, la regla sobre el nombre original
-  for (const k in gasto.nombres.entidad) gasto.nombres.entidad[k] = nombres?.mef?.[k] || legible(gasto.nombres.entidad[k]);
+  if (gasto) for (const k in gasto.nombres.entidad) gasto.nombres.entidad[k] = nombres?.mef?.[k] || legible(gasto.nombres.entidad[k]);
   obras?.obras.forEach(x => x.entidad = entidadObra(x.entidad));
 
   document.querySelectorAll(".anio-d").forEach(e => e.textContent = anioD());
@@ -5426,10 +5489,12 @@ const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los d
     const [href, nombre] = nombresTab[i + 1] || ["#resumen", null];
     t.insertAdjacentHTML("beforeend", `<p class="siguiente"><a href="${href}">${nombre ? `Siguiente: ${esc(nombre)} →` : "Volver al resumen"}</a></p>`);
   });
-  // "Actualizado al": la fecha más reciente entre las fuentes (cada cifra conserva la suya)
-  const fechas = Object.values(DATOS()).map(d => d && aFecha(d.fecha_corte)).filter(Boolean);
-  if (fechas.length) $("actualizado").textContent = "Actualizado al " +
-    new Date(Math.max(...fechas)).toLocaleDateString("es-PE", { day: "numeric", month: "long", year: "numeric" });
+  // Barra superior: cuántas fuentes están al día (mismos plazos que los avisos) y la fecha de la más reciente.
+  // No se muestra una sola fecha para toda la página: cada cifra conserva la suya.
+  const fuentes = Object.entries(DATOS()).filter(([, d]) => d), fechas = fuentes.map(([, d]) => aFecha(d.fecha_corte)).filter(Boolean);
+  const alDia = fuentes.filter(([k]) => !aviso(k)).length;
+  if (fechas.length) $("actualizado").textContent = `${alDia} de ${fuentes.length} fuentes al día · última: ` +
+    new Date(Math.max(...fechas)).toLocaleDateString("es-PE", { day: "numeric", month: "short", year: "numeric" });
   pintarResumen();
   pintarClima();
   pintarDenguePaneles();
@@ -5440,13 +5505,15 @@ const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los d
   if ($("f-anio").options.length) pintarDistritos();
   $("f-dx").onchange = graficoSemanas;
 
-  pintarGastoPaneles(); pintarFen(); pintarGastoNotas();
-  $("f-vista").onchange = () => { ambito = +$("f-vista").value; pintarFiltros(); pintarTabla(); };
-  ["f-tipo", "f-nivel", "f-entidad", "f-programa"].forEach(id => $(id).onchange = pintarTabla);
-  $("f-texto").oninput = pintarTabla;
-  pintarFiltros(); pintarTabla();
+  if (D.gasto) {
+    pintarGastoPaneles(); pintarFen(); pintarGastoNotas();
+    $("f-vista").onchange = () => { ambito = +$("f-vista").value; pintarFiltros(); pintarTabla(); };
+    ["f-tipo", "f-nivel", "f-entidad", "f-programa"].forEach(id => $(id).onchange = pintarTabla);
+    $("f-texto").oninput = pintarTabla;
+    pintarFiltros(); pintarTabla();
+  } else $("t-gasto").insertAdjacentHTML("afterend", `<p class="revisar">No se pudieron cargar los datos del gasto público. Vuelve a intentarlo en unos minutos.</p>`);
 
-  pintarObras(); pintarBrecha();
+  pintarObras(); if (D.gasto) pintarBrecha();
   $("f-estado").onchange = pintarListaObras;
   $("f-obra").oninput = pintarListaObras;
 

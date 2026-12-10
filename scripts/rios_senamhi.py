@@ -15,9 +15,9 @@ Resultado: docs/data/rios_piura.json (se agrega a lo que ya había; se guardan l
 import json
 import re
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
-from comun import DATOS, abrir, guardar
+from comun import DATOS, PERU, abrir, guardar
 
 ESTACION = ("https://www.senamhi.gob.pe/mapas/mapa-estaciones-2/map_red_graf.php?cod={cod}&estado=AUTOMATICA&tipo_esta=H"
             "&cate=EHA&cod_old=")
@@ -31,7 +31,6 @@ CUENCAS = {"PIURA": "Piura", "CHARANAL": "Piura", "BIGOTE": "Piura", "CORRAL DEL
 # Río Chira: La Ardilla.
 ESTACIONES = {"47E0415A": ("Puente Ñácara", "Piura"), "47E09732": ("La Ardilla", "Chira")}
 DIAS = 60
-PERU = timezone(timedelta(hours=-5))
 
 
 def leer(url):
@@ -89,8 +88,8 @@ def main():
     try:
         alerta = alertas(leer(MONITOREO))
     except (OSError, ValueError) as e:
-        print("  Aviso: no se leyó el estado de alerta de PHISIS:", e)
-        alerta = {}
+        print("  Aviso: no se leyó el estado de alerta de PHISIS; se conserva el anterior:", e)
+        alerta = None
     try:
         nuevos_av = avisos(leer(AVISOS))
     except (OSError, ValueError) as e:
@@ -114,16 +113,19 @@ def main():
         serie = dict(map(tuple, e["serie"]))
         serie.update(map(tuple, nuevos))
         e["serie"] = [[f, v] for f, v in sorted(serie.items()) if f >= corte]
-        e["alerta"] = alerta.get(cod)
+        if alerta is not None:  # si PHISIS no respondió, queda la alerta anterior
+            e["alerta"] = alerta.get(cod)
+        e["ultimo"] = e["serie"][-1][0] if e["serie"] else None  # cada estación con su propia fecha
         leidas += 1
         print(f"{nombre} (río {rio}): {len(nuevos)} horas nuevas; {len(e['serie'])} en total; último nivel "
-              f"{e['serie'][-1] if e['serie'] else 'sin dato'}; alerta PHISIS {e['alerta']}")
+              f"{e['serie'][-1] if e['serie'] else 'sin dato'}; alerta PHISIS {e.get('alerta')}")
     if not leidas:
         sys.exit("No se leyó ninguna estación: no se guarda nada")
     guardar("rios_piura.json", {
         "fuente": "Senamhi, estaciones hidrológicas automáticas (nivel) y avisos hidrológicos",
         "url": PAGINA,
-        "fecha_corte": ahora.date().isoformat(),
+        # la fecha del dato es la de la lectura más reciente, no la de hoy: si las estaciones dejan de enviar, se nota
+        "fecha_corte": max((e["ultimo"] for e in datos["estaciones"].values() if e.get("ultimo")), default=ahora.isoformat())[:10],
         "nota": "Nivel en metros (no caudal), un valor por hora; acumulado por el observatorio porque el Senamhi publica solo 24 h",
         "desde": datos.get("desde") or ahora.date().isoformat(),
         "avisos": datos.get("avisos", []),

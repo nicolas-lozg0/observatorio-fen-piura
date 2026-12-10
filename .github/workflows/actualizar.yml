@@ -7,13 +7,17 @@ on:
   schedule:
     # Dos corridas, en minutos que no son en punto: a la hora en punto GitHub se atrasa 4 a 9 horas (noviembre de 2026).
     # El MEF publica el archivo diario hacia las 8:30; si a la 2.ª corrida no cambió, gasto_mef.py no lo vuelve a leer.
-    # Los ríos también ganan: dos lecturas al día de una ventana de 24 h dejan menos huecos.
     - cron: "17 14 * * *"  # 9:17 hora de Perú
     - cron: "7 18 * * *"   # 13:07 hora de Perú
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# Los tres workflows de datos escriben en main: el mismo grupo hace que corran de a uno (no se cancelan, esperan)
+concurrency:
+  group: datos-main
+  cancel-in-progress: false
 
 jobs:
   actualizar:
@@ -25,17 +29,18 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python scripts/test_gasto_mef.py
-      # Censo 2025 por manzana: archivo fijo (censo_inei.py se corre a mano); se revisa que siga sano
-      - run: python scripts/test_censo_inei.py
-      - run: python scripts/test_clima.py
-      - run: python scripts/gasto_mef.py
-      # Infobras y SUSALUD no responden a los servidores de GitHub (tiempo agotado en todas las ejecuciones desde el
-      # 30/10/2026): se actualizan desde una computadora con scripts/actualizar_local.sh (ver docs/actualizacion_local.md).
+      # Cada fuente es un paso opcional: si falla, se conservan sus datos anteriores (con su propia fecha) y el resto
+      # sigue. Cada prueba va delante solo de su script: una prueba rota no detiene fuentes que no tienen que ver.
+      # El paso «Revisar pasos opcionales» informa cuáles fallaron y hace fallar la ejecución para que GitHub avise.
+      - id: gasto
+        run: python scripts/test_gasto_mef.py && python scripts/gasto_mef.py
+        continue-on-error: true
+      # Infobras, SUSALUD, SISAP y Senamhi (lluvia y ríos) no responden a GitHub o se exportan a mano: se actualizan
+      # desde una computadora (scripts/actualizar_local.sh y scripts/actualizar_senamhi.sh; ver mantenimiento/).
       # inversiones_mef.py usa los CUI de docs/data/infobras_piura.json tal como está en el repositorio.
-      - run: python scripts/inversiones_mef.py
-      # Pasos opcionales: si una fuente falla, se conservan sus datos anteriores (con su propia fecha) y el resto
-      # sigue. El último paso informa cuáles fallaron y hace fallar la ejecución para que GitHub avise por correo.
+      - id: inversiones
+        run: python scripts/test_inversiones.py && python scripts/inversiones_mef.py
+        continue-on-error: true
       - id: fen
         run: python scripts/fen_mef.py
         continue-on-error: true
@@ -46,81 +51,70 @@ jobs:
       - id: diesel
         run: python scripts/diesel_osinergmin.py && python scripts/precios_mensual.py
         continue-on-error: true
-      # Clima: lluvia (Senamhi), temperatura del mar (NOAA) y estado del ENFEN. Desde el 17/11/2026 Senamhi no acepta
-      # conexiones desde GitHub (error 110 en todos los intentos; desde Perú responde): lluvia y ríos se actualizan con
-      # scripts/actualizar_local.sh. Los pasos siguen aquí para volver solos si Senamhi deja de bloquear, pero su falla
-      # no marca la ejecución como fallida (ver «Revisar pasos opcionales»).
-      - id: lluvia
-        run: python scripts/lluvia_senamhi.py
-        continue-on-error: true
+      # Clima: temperatura del mar (NOAA), Niño 1+2 y temperatura del aire (ERA5-Land vía Open-Meteo, sin clave)
       - id: tsm
-        run: python scripts/tsm_paita.py
+        run: python scripts/test_clima.py && python scripts/tsm_paita.py
         continue-on-error: true
       - id: nino12
         run: python scripts/nino12_cpc.py
         continue-on-error: true
-      # Temperatura del aire (ERA5-Land vía Open-Meteo, sin clave) y nivel de los ríos (Senamhi: solo 24 h, se acumula)
       - id: temperatura
         run: python scripts/temperatura_piura.py
         continue-on-error: true
-      - id: rios
-        run: python scripts/rios_senamhi.py
-        continue-on-error: true
-      # No escribe datos: falla si el ENFEN publicó un comunicado más reciente que docs/data/enfen_comunicado.json
+      # No escribe datos: avisa si el ENFEN publicó un comunicado más reciente que docs/data/enfen_comunicado.json.
+      # Es un recordatorio, no una falla: sale en el resumen como «por actualizar» sin poner la ejecución en rojo.
       - id: enfen
         run: python scripts/enfen.py
         continue-on-error: true
       - name: Guardar datos nuevos
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data
-          git diff --cached --quiet || git commit -m "Actualiza datos $(date -u +%F)"
-          # GitHub a veces rechaza el push con un error interno pasajero: hasta 3 intentos
-          for i in 1 2 3; do
-            git pull --rebase && git push && break
-            [ "$i" = 3 ] && exit 1
-            echo "Push falló (intento $i de 3); nuevo intento en $((15 * i)) s"; sleep $((15 * i))
-          done
+        if: always()
+        run: scripts/guardar_y_subir.sh "Actualiza datos $(date -u +%F)" docs/data
+      # Contrato con la página: cada JSON que carga existe, se lee y trae fuente, url y fecha
+      - name: Revisar archivos de datos
+        if: always()
+        run: python scripts/test_contrato.py
+      # Vigencia: falla si alguna fuente (también las que se actualizan a mano) pasó el plazo que usa la página
+      - name: Revisar plazos
+        if: always()
+        run: python scripts/revisar_plazos.py --resumen "$GITHUB_STEP_SUMMARY"
       - name: Revisar pasos opcionales
         if: always()
         env:
+          GASTO: ${{ steps.gasto.outcome }}
+          INVERSIONES: ${{ steps.inversiones.outcome }}
           FEN: ${{ steps.fen.outcome }}
           IPC: ${{ steps.ipc.outcome }}
           DIESEL: ${{ steps.diesel.outcome }}
-          LLUVIA: ${{ steps.lluvia.outcome }}
           TSM: ${{ steps.tsm.outcome }}
           NINO12: ${{ steps.nino12.outcome }}
           ENFEN: ${{ steps.enfen.outcome }}
           TEMPERATURA: ${{ steps.temperatura.outcome }}
-          RIOS: ${{ steps.rios.outcome }}
         run: |
           fallidos=0
           {
-            echo "## Fuentes opcionales"
+            echo "## Fuentes"
             echo ""
             echo "| Fuente | Script | Resultado |"
             echo "| --- | --- | --- |"
-            for f in "Emergencia FEN (MEF)|fen_mef.py|$FEN" "IPC (INEI)|ipc_inei.py|$IPC" \
-                     "Diésel (Osinergmin) y canasta estimada|diesel_osinergmin.py y precios_mensual.py|$DIESEL" "Lluvia (Senamhi)|lluvia_senamhi.py|$LLUVIA" \
+            for f in "Gasto público (MEF)|gasto_mef.py|$GASTO" "Avance de inversiones (MEF)|inversiones_mef.py|$INVERSIONES" \
+                     "Emergencia FEN (MEF)|fen_mef.py|$FEN" "IPC (INEI)|ipc_inei.py|$IPC" \
+                     "Diésel (Osinergmin) y canasta estimada|diesel_osinergmin.py y precios_mensual.py|$DIESEL" \
                      "Temperatura del mar (NOAA)|tsm_paita.py|$TSM" "Niño 1+2 semanal (NOAA CPC)|nino12_cpc.py|$NINO12" \
                      "Temperatura del aire (ERA5-Land, Open-Meteo)|temperatura_piura.py|$TEMPERATURA" \
-                     "Nivel de los ríos (Senamhi, se acumula)|rios_senamhi.py|$RIOS" \
-                     "Aviso de comunicado nuevo del ENFEN (falla = hay que actualizar el JSON a mano)|enfen.py|$ENFEN"; do
+                     "Comunicado del ENFEN|enfen.py|$ENFEN"; do
               IFS="|" read -r nombre script resultado <<< "$f"
               case "$resultado:$script" in
                 success:*) txt="correcto" ;;
-                failure:lluvia_senamhi.py|failure:rios_senamhi.py)
-                  txt="falló (Senamhi no responde a GitHub): se actualiza con \`scripts/actualizar_local.sh\`" ;;
+                failure:enfen.py) txt="**por actualizar**: hay un comunicado nuevo; actualizar el JSON a mano (no cuenta como falla)" ;;
                 failure:*) txt="**falló**: se conservan los datos anteriores"; fallidos=$((fallidos + 1)) ;;
                 *) txt="no se ejecutó ($resultado)" ;;
               esac
               echo "| $nombre | \`$script\` | $txt |"
             done
             echo ""
-            echo "Infobras, SUSALUD (camas), SISAP y, mientras Senamhi bloquee a GitHub, lluvia y ríos se actualizan desde una computadora con \`scripts/actualizar_local.sh\`."
+            echo "Infobras, SUSALUD (camas), SISAP, lluvia y ríos se actualizan desde una computadora (ver \`mantenimiento/actualizacion_local.md\`)."
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$fallidos" -gt 0 ]; then
-            echo "::error::$fallidos fuente(s) opcional(es) fallaron; ver el resumen de la ejecución."
+            echo "::error::$fallidos fuente(s) fallaron; ver el resumen de la ejecución."
             exit 1
           fi

@@ -18,9 +18,9 @@ Resultado: docs/data/temperatura_piura.json. Uso: python3 scripts/temperatura_pi
 import json
 import statistics
 import sys
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
-from comun import abrir, guardar
+from comun import PERU, abrir, guardar
 
 LAT, LON = -5.19, -80.63  # ciudad de Piura
 ARCHIVO = ("https://archive-api.open-meteo.com/v1/archive?latitude={lat}&longitude={lon}&start_date={ini}&end_date={fin}"
@@ -34,7 +34,6 @@ SEMANA = 7  # días del promedio móvil
 AMPLIO = 7  # ±días alrededor de la fecha que se juntan para la franja normal
 COMUNES = 30  # días comunes con los que se mide la diferencia entre el pronóstico y ERA5-Land
 REFERENCIAS = [1997, 2016]  # Niño 1997-98; antes del Niño costero 2017
-PERU = timezone(timedelta(hours=-5))
 
 
 def md(f):
