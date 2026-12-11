@@ -127,8 +127,14 @@ def main():
                         return { t: t.textContent, x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y + b.height }; });
                     const choques = c.flatMap((a, i) => c.slice(i + 1).filter(b => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1)
                         .map(b => a.t + ' / ' + b.t));
-                    return { n: c.length, choques, fuera: c.filter(a => a.x0 < 0 || a.x1 > w || a.y0 < 0).map(a => a.t) };
+                    // ronda 13 (A2): el año en curso está en el gráfico y en la leyenda; la cifra grande es la última semana completa
+                    const ley = document.querySelector('#g-semanas').closest('.panel, section').textContent;
+                    const actual = !D.d26?.serie || (c.some(a => a.t.startsWith(anioD())) && ley.includes(anioD()));
+                    const grande = document.querySelector('#dengue-paneles h3')?.textContent.trim();
+                    const completa = !D.d26?.serie || grande === `Casos de la semana ${D.d26.se - PRELIMINAR}`;
+                    return { n: c.length, choques, actual, completa, grande, fuera: c.filter(a => a.x0 < 0 || a.x1 > w || a.y0 < 0).map(a => a.t) };
                 }""")
+                revisar(r["actual"] and r["completa"], f"{ancho}px dengue: línea del año en curso {r['actual']}, cifra grande «{r['grande']}»")
                 revisar(r["n"] >= 2 and not r["choques"] and not r["fuera"],
                         f"{ancho}px gráfico de dengue: {r['n']} rótulos, se enciman {r['choques']}, fuera {r['fuera']}")
                 # Precios (25/11/2026): canasta estimada, un producto a la vez (con su lista), inflación y canasta oficial; la tarjeta del
@@ -269,7 +275,10 @@ def main():
                 const prelim = { ...d, serie: d.serie.map(([s, c]) => [s, s > d.se - PRELIMINAR ? 0 : c]) };
                 const sube = { ...d, serie: d.serie.map(([s, c]) => [s, s <= d.se - PRELIMINAR && s > d.se - PRELIMINAR - 4 ? c * 3 : c]) };
                 const baja = { ...d, serie: d.serie.map(([s, c]) => [s, s <= d.se - PRELIMINAR && s > d.se - PRELIMINAR - 4 ? 0 : c]) };
-                return { titulo, esperado: t0 ? `El dengue ${t0.dir} en las últimas 4 semanas completas` : "¿Cómo está el dengue?", igual: tendenciaDengue(prelim).dir === t.dir,
+                // ronda 13 (A7): la cifra grande de la portada nunca es una semana preliminar
+                const ud = document.querySelector('#resumen-paneles .destacado').textContent;
+                const sinPrelimGrande = !/casos en la semana \\d+, preliminar/.test(ud);
+                return { titulo, sinPrelimGrande, esperado: t0 ? `El dengue ${t0.dir} en las últimas 4 semanas completas` : "¿Cómo está el dengue?", igual: tendenciaDengue(prelim).dir === t.dir,
                   sube: tendenciaDengue(sube).dir, baja: tendenciaDengue(baja).dir,
                   semaforo: [semaforo(80, 85)[1], semaforo(79.9, 85)[1], semaforo(70, 85)[1], semaforo(69.9, 85)[1]],
                   nombres: [nombreCorto("  "), nombreCorto("A".repeat(90)).length, nombreCorto("MEJORAMIENTO DE LA I E SAN JOSE EN LA LOCALIDAD DE CASTILLA DISTRITO DE CASTILLA"),
@@ -279,7 +288,7 @@ def main():
                   entidades: [legible("MUNICIPALIDAD DISTRITAL DE LA UNION"), legible("MUNICIPALIDAD DISTRITAL DE SAN MIGUEL DE EL FAIQUE"),
                     legible("MANCOMUNIDAD MUNICIPAL SIMON RODRIGUEZ - MMSR")] };
             }""")
-            revisar(r2["titulo"] == r2["esperado"] and r2["igual"] and r2["sube"] == "sube" and r2["baja"] == "baja",
+            revisar(r2["titulo"] == r2["esperado"] and r2["sinPrelimGrande"] and r2["igual"] and r2["sube"] == "sube" and r2["baja"] == "baja",
                     f"regla del dengue: {r2}")
             revisar(r2["semaforo"] == ["ok", "lento", "lento", "muy-lento"], f"semáforo: {r2['semaforo']}")
             revisar(r2["nombres"] == ["Obra sin nombre", 90, "I.E. san jose", "Agua potable en las localidades de Sullana y Marcavelica", "Salitral (Morropón)", "menos de 1 mes", "8 meses", "4 años", "1 año y 9 meses"],
@@ -565,6 +574,30 @@ def main():
                 $('pts-personalizar').open = false;
                 $('f-pregunta').value = 'a'; $('f-pregunta').dispatchEvent(new Event('change')); await espera(300);
                 r.vuelve = $('pts-grafico')._pintado.X.lluvia && /CHIRPS/.test($('vul-comp-nota').textContent);
+                // ronda 13 (A1): cada Pregunta escribe en los menús de «Personalizar» (abiertos), y los rótulos y escalas coinciden
+                $('pts-personalizar').open = true; await espera(100);
+                const ticksY = () => [...document.querySelectorAll('#pts-grafico text.tick[text-anchor="end"]')].map(t => +t.textContent.replace(/\\./g, '').replace(',', '.'));
+                const malas = [];
+                for (const [k] of PREGUNTAS) {
+                  $('f-pregunta').value = k; $('f-pregunta').dispatchEvent(new Event('change')); await espera(300);
+                  const P = $('pts-grafico')._pintado, ty = ticksY();
+                  const ok = $('f-pts-x').value === `ll:${anioLluvia()}` && $('f-pts-y').value === `c:${k}` && $('f-pregunta').value === k
+                    && P.X.anio === +anioLluvia() && P.Y.i.k === k && $('pts-grafico').querySelector('.eje-y').textContent === ptsRotulo(P.Y)
+                    && Math.max(...ty) >= Math.max(...P.pts.map(q => q.y)) && Math.max(...ty) <= 100;
+                  if (!ok) malas.push(k);
+                }
+                // el Niño cambia el menú de lluvia; un menú cambiado a mano deja la Pregunta en «Personalizada»
+                const nino = $('f-lluvia-vul'), ninoIni = nino.value, otroAnio = [...nino.options].map(o => o.value).find(v => v !== nino.value);
+                nino.value = otroAnio; nino.dispatchEvent(new Event('change')); await espera(400);
+                const sigueNino = $('f-pts-x').value === `ll:${otroAnio}` && $('pts-grafico')._pintado.X.anio === +otroAnio;
+                $('f-pts-y').value = 'c:b'; $('f-pts-y').dispatchEvent(new Event('change')); await espera(300);
+                const pers = $('f-pregunta').value === '' && $('f-pregunta').selectedOptions[0].textContent === 'Personalizada' && $('pts-grafico')._pintado.Y.i.k === 'b';
+                $('f-pts-x').value = 'll:1998'; $('f-pts-x').dispatchEvent(new Event('change')); await espera(400);
+                const ninoSigue = nino.value === '1998';
+                r.sincMenus = !malas.length && sigueNino && pers && ninoSigue || JSON.stringify({ malas, sigueNino, pers, ninoSigue });
+                $('pts-personalizar').open = false;
+                $('f-pregunta').value = 'a'; $('f-pregunta').dispatchEvent(new Event('change')); await espera(300);
+                nino.value = ninoIni; nino.dispatchEvent(new Event('change')); await espera(400);
                 // correlación: recta creciente = 1, decreciente = −1; el peso cambia el resultado
                 const c = (xs, w) => corrPond(xs.map(([x, y, peso]) => ({ x, y, peso })), w);
                 r.corr = [c([[1, 2, 1], [2, 4, 1], [3, 6, 5]]), c([[1, 3, 1], [2, 2, 1], [3, 1, 1]])].map(v => v.toFixed(3)).join()
@@ -612,7 +645,11 @@ def main():
                 r.mapaSectores &&= ptsSel === null && $('f-pts-busca').value === '';
                 // filtro de distrito: solo zonas de Castilla en el gráfico y en el mapa
                 $('f-pts-dist').value = '200104'; $('f-pts-dist').dispatchEvent(new Event('change')); await espera(500);
-                r.distrito = $('pts-grafico')._pintado.pts.every(q => q.u === '200104') && mapaSectPts.size === $('pts-grafico')._pintado.pts.length;
+                // el eje X se ajusta a las zonas visibles: ningún tick queda a más de un paso de los datos
+                const tX = [...document.querySelectorAll('#pts-grafico text.tick[text-anchor="middle"]')].map(t => +t.textContent.replace(/\\./g, '').replace(',', '.'));
+                const xsD = $('pts-grafico')._pintado.pts.map(q => q.x), pasoX = tX[1] - tX[0];
+                r.distrito = $('pts-grafico')._pintado.pts.every(q => q.u === '200104') && mapaSectPts.size === $('pts-grafico')._pintado.pts.length
+                  && tX[0] > Math.min(...xsD) - pasoX && tX.at(-1) < Math.max(...xsD) + pasoX * 1.2;
                 $('f-pts-dist').value = ''; $('f-pts-dist').dispatchEvent(new Event('change')); await espera(300);
                 // selección directa en el mapa: tarjeta fija, toque a ≤ 22 px de una zona, la × y «Usar mi ubicación» (dentro y fuera)
                 const mS = await mapaSectP, capas = []; mapaSectCapa.eachLayer(l => mapaSectPts.has(l._id) && capas.push(l));
@@ -645,13 +682,13 @@ def main():
                   && document.querySelectorAll('#pts-grafico circle').length === ST.pts.length
                   && /Terreno disponible solo para el norte de Piura/.test($('vul-comp-nota').textContent) && /zonas de 136/.test($('vul-comp-nota').textContent)
                   && !!mapaLl._terreno && /más bajas que su entorno|no hay una relación clara/.test($('vul-comp-titular').textContent);
-                $('f-pregunta').dispatchEvent(new Event('change')); await espera(400);  // la pregunta guiada vuelve a la lluvia
+                $('f-pregunta').value = vulInd().k; $('f-pregunta').dispatchEvent(new Event('change')); await espera(400);  // elegir una pregunta vuelve a la lluvia
                 r.terreno &&= $('pts-grafico')._pintado.X.lluvia && !mapaLl._terreno;
                 document.querySelector('.vista-comp [data-vista=barras]').click(); await espera(200);
                 r.barras = !$('vista-barras').hidden && $('vista-puntos').hidden;
                 return r; }""")
             revisar(rx == {"vista": True, "puntos": True, "cuadrante": True, "etiquetas": True, "ejes": True, "sinCoef": True, "chirps": True,
-                           "pregunta": True, "otra": True, "custom": True, "ejeY": True, "vuelve": True, "corr": "1.000,-1.000|0.866,0.739", "debil": True, "concordancia": True, "bordes": True, "barras": True,
+                           "pregunta": True, "otra": True, "custom": True, "ejeY": True, "vuelve": True, "sincMenus": True, "corr": "1.000,-1.000|0.866,0.739", "debil": True, "concordancia": True, "bordes": True, "barras": True,
                            "sectoresDefecto": True, "sectores": True, "mapaSectores": True, "distrito": True, "mapaDirecto": True, "terreno": True},
                     f"vulnerabilidad, gráfico de puntos: {rx}")
             # Íconos con un indicador bajo (no sabe leer ni escribir, 2 %): cuadrícula de 100 con su frase y texto alternativo,

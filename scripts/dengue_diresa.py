@@ -54,11 +54,14 @@ def cuadra(nombre, a, b):
 def ultima_sala():
     """(número de SE, página de la publicación, enlace al PDF) de la sala más reciente del año."""
     leer = lambda u: abrir(u).read().decode("utf-8", "replace")
-    salas = re.findall(r'href="(/institucion/regionpiura-diresa/informes-publicaciones/\d+-sala-situacional-s-e-n-0*'
+    # Solo las salas semanales: las «salas diarias» (desde la SE 48-2026) son avances que se corrigen en la semanal.
+    salas = re.findall(r'href="(/institucion/regionpiura-diresa/informes-publicaciones/(\d+)-sala-situacional-s-e-n-0*'
                        r'(\d+)-(\d{4})-epidemiologia)"', leer(LISTADO))
     if not salas:
         raise SystemExit("No se encontró ninguna sala situacional en " + LISTADO)
-    ruta, se, anio = max(salas, key=lambda s: (int(s[2]), int(s[1])))
+    # La más reciente es la de número de publicación más alto, no la de año más alto en el título: la sala de la
+    # SE 47-2026 salió titulada «S.E N° 047-2025» y quedó ignorada una semana (02-10/12/2026). El año real sale del PDF.
+    ruta, _, se, anio = max(salas, key=lambda s: int(s[1]))
     pagina = "https://www.gob.pe" + ruta
     pdf = re.search(r'https://cdn\.www\.gob\.pe/uploads/document/file/[^"]+\.pdf', leer(pagina))
     if not pdf:
@@ -179,7 +182,13 @@ def distritos(pdf):
     Devuelve (filas, total, avisos): las filas que no cuadran consigo mismas se excluyen y se anotan en avisos."""
     i_pag = pdf.pagina("Según Distrito y Tasa")
     palabras = [((w["x0"] + w["x1"]) / 2, w["top"], w["text"]) for w in pdf.plumber.pages[i_pag].extract_words()]
-    X_NOMBRE = 170  # a la izquierda: provincia y distrito; a la derecha: números
+    # A la izquierda, provincia y distrito; a la derecha, números. El borde se mide en cada PDF (la tabla se corrió a la
+    # izquierda en la SE 47-2026): justo antes del primer número de las filas con muchos números.
+    por_fila = defaultdict(list)
+    for x, y, t in palabras:
+        if NUM.match(t):
+            por_fila[round(y)].append(x)
+    X_NOMBRE = min(min(xs) for xs in por_fila.values() if len(xs) >= 10) - 8
     # Agrupa en filas las palabras numéricas cuya altura difiere en menos de 4 puntos
     filas = []
     for x, y, t in sorted((p for p in palabras if p[0] > X_NOMBRE), key=lambda p: p[1]):
@@ -209,6 +218,10 @@ def distritos(pdf):
     if not completa:
         raise NoCuadra("no hay ninguna fila completa en la tabla por distrito")
     xs_fijas = [x for x, _ in completa[:4]]
+    # Columna del distrito: el borde izquierdo de la primera palabra que no empieza en la columna de la provincia
+    izq = [w["x0"] for w in pdf.plumber.pages[i_pag].extract_words()
+           if (w["x0"] + w["x1"]) / 2 < X_NOMBRE and filas[i_cab][0] < w["top"] < y_total]
+    X_DIST = min(x for x in izq if x > min(izq) + 40) - 2
     # Cada palabra del nombre va a la fila de datos más cercana en altura (los nombres largos ocupan 2 líneas)
     texto = defaultdict(list)
     for x, y, t in nombres:
@@ -218,8 +231,8 @@ def distritos(pdf):
     salida = []
     for k, (y, f) in enumerate(datos):
         ws = sorted(texto[k])
-        prov = " ".join(t for _, x, t in ws if x < 85)
-        dist = " ".join(t for _, x, t in ws if x >= 85)
+        prov = " ".join(t for _, x, t in ws if x < X_DIST)
+        dist = " ".join(t for _, x, t in ws if x >= X_DIST)
         fila = {"provincia": prov, "distrito": dist or prov, "semanas": {}}
         for x, t in f:
             if t.endswith("%") or x > xs_sem[-1] + paso / 2:
@@ -243,12 +256,16 @@ def distritos(pdf):
         raise NoCuadra("no se pudo leer la fila TOTAL de la tabla por distrito")
     total = {"total": tot[0], "semestre_1": tot[2], "semestre_2": tot[3],
              "semanas": dict(zip([s for _, s in semanas], tot[4:4 + len(semanas)]))}
-    # Validaciones duras: cada semana y los semestres deben sumar el TOTAL del PDF
-    for s in total["semanas"]:
-        cuadra(f"distritos, semana {s}", sum(f["semanas"].get(s, 0) for f in salida), total["semanas"][s])
+    # Validación dura: los semestres deben sumar el TOTAL del PDF
     cuadra("distritos, total = semestres", total["semestre_1"] + total["semestre_2"], total["total"])
-    # Validación por fila: si una fila no cuadra consigo misma, no se publica
+    # Cada semana debería sumar el TOTAL. Si no, se avisa (la serie usa el TOTAL; la fila que no cuadra se excluye abajo):
+    # en la SE 47-2026 la fila «OTROS DISTRITOS» trae 87 casos menos en la semana 47 que su propio II semestre.
     buenas, avisos = [], []
+    for s in total["semanas"]:
+        suma = sum(f["semanas"].get(s, 0) for f in salida)
+        if suma != total["semanas"][s]:
+            avisos.append(f"Semana {s}: las filas por distrito suman {suma} y el TOTAL del PDF dice {total['semanas'][s]}")
+    # Validación por fila: si una fila no cuadra consigo misma, no se publica
     s1 = sum(f.get("semestre_1", 0) for f in salida)
     if s1 != total["semestre_1"]:
         avisos.append(f"La columna del I semestre suma {s1} y el TOTAL dice {total['semestre_1']}")
@@ -271,11 +288,18 @@ def hospitalizados(pdf):
     for l in ls[ls.index(" ".join(semanas)) + 1:]:
         toks = l.split()
         cola = 0
-        while cola < len(toks) and NUM.match(toks[-1 - cola]):
+        # «##»: valor cortado en el PDF (celda angosta de Excel)
+        while cola < len(toks) and (NUM.match(toks[-1 - cola]) or re.fullmatch(r"#+", toks[-1 - cola])):
             cola += 1
         if cola >= k:
             nombre.append(" ".join(toks[:-k]))
-            filas.append((" ".join(x for x in nombre if x), [n(t) for t in toks[-k:]]))
+            v = [None if t.startswith("#") else n(t) for t in toks[-k:]]
+            # un solo valor cortado se despeja del total de la fila (SE 47-2026: la semana 48 del «Total general»)
+            if v.count(None) == 1 and v[-1] is not None:
+                v[v.index(None)] = v[-1] - sum(x for x in v[:-1] if x is not None)
+            if None in v:
+                raise NoCuadra(f"hospitalizados, {' '.join(nombre)}: más de un valor cortado")
+            filas.append((" ".join(x for x in nombre if x), v))
             nombre = []
         else:
             nombre.append(l)
@@ -320,6 +344,12 @@ def extraer(ruta):
     # Serie semanal de la región: las semanas de la tabla por distrito salen de su fila TOTAL; las demás, de
     # la suma de las tres formas clínicas. Se valida contra el acumulado del año.
     def serie():
+        # Desde la SE 46-2026 el cuadro por formas clínicas es solo un gráfico (sin números): la serie queda con las
+        # semanas de la fila TOTAL de la tabla por distrito (el II semestre), ya validadas contra esa misma tabla.
+        if total and res["distritos"] and not res["formas_semana"]:
+            tot_d = res["distritos"][1]
+            cuadra("serie semanal = II semestre", sum(tot_d["semanas"].values()), tot_d["semestre_2"])
+            return [[s, c, None] for s, c in sorted(tot_d["semanas"].items())]
         if not (total and res["distritos"] and res["formas_semana"]):
             raise NoCuadra("faltan tablas para armar la serie")
         fs, tot_d = res["formas_semana"], res["distritos"][1]["semanas"]
@@ -347,8 +377,8 @@ def main():
     else:
         se_pub, anio, pagina, enlace = ultima_sala()
         previo = json.loads(SALIDA.read_text()) if SALIDA.exists() else {}
-        if previo.get("se") == se_pub and str(previo.get("fecha_corte", ""))[:4] == str(anio):
-            print(f"La sala SE {se_pub}-{anio} ya está procesada.")
+        if previo.get("url") == pagina:
+            print(f"La sala SE {se_pub} ({pagina}) ya está procesada.")
             return
     with tempfile.TemporaryDirectory() as tmp:
         if se_pub is not None:
