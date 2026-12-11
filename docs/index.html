@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- data-theme="light": la página se incrustará en la web de la UDEP, que es clara. Quitarlo activa el modo oscuro automático. -->
-<!-- Cada pestaña tiene su dirección (#resumen, #dengue, #gasto, #obras, #salud, #precios, #fuentes) para enlazarla o incrustarla sola. -->
+<!-- Cada pestaña tiene su dirección (#resumen, #dengue, #gasto, #obras, #precios, #fuentes; #salud lleva a la sección Capacidad de #dengue) para enlazarla o incrustarla sola. -->
 <html lang="es" data-theme="light">
 <head>
 <meta charset="utf-8">
@@ -929,6 +929,8 @@
   #mapa path { stroke: var(--superficie); stroke-width: .8; }
   #mapa path:hover { stroke: var(--texto); stroke-width: 1.5; }
 
+  .sub-pestana { margin: var(--e7, 48px) 0 var(--e2); padding-top: var(--e4); border-top: 2px solid var(--linea); font: 800 var(--t-lg)/1.2 var(--f-titulo); color: var(--titulo); }
+  .filtros-mapa { display: flex; flex-wrap: wrap; align-items: end; gap: var(--e2) var(--e4); }
   .interruptor { display: inline-flex; align-items: center; gap: var(--e2); min-height: 44px; font-size: var(--t-sm); color: var(--texto-2); cursor: pointer; }
   .interruptor input { min-height: 0; width: 18px; height: 18px; accent-color: var(--acento); }
 
@@ -965,11 +967,10 @@
   <ul>
     <li><a href="#resumen">Resumen</a></li>
     <li><a href="#clima">Clima</a></li>
-    <li><a href="#dengue">Dengue</a></li>
+    <li><a href="#dengue">Dengue y salud</a></li>
     <li><a href="#gasto">Gasto</a></li>
     <li><a href="#obras">Obras</a></li>
     <li><a href="#vulnerabilidad">Vulnerabilidad</a></li>
-    <li><a href="#salud">Salud</a></li>
     <li><a href="#precios">Precios</a></li>
     <li><a href="#agro">Agro</a></li>
     <li><a href="#fuentes">Fuentes y método</a></li>
@@ -995,7 +996,10 @@
 
   <!-- ===================== DENGUE ===================== -->
   <section class="pestana" id="dengue" aria-labelledby="t-dengue" hidden>
-    <h2 id="t-dengue">Dengue en Piura, <span class="anio-d">2026</span></h2>
+    <h2 id="t-dengue">Dengue y salud en Piura, <span class="anio-d">2026</span></h2>
+    <p class="intro">Situación del dengue, capacidad de los hospitales y vacunación, en una sola pestaña.</p>
+    <!-- ronda 14, 4: Dengue y Salud en una pestaña; #salud y #vacunacion llevan a su sección -->
+    <h3 class="sub-pestana" id="situacion-dengue">Situación del dengue</h3>
     <p class="intro">Casos <span data-g="cp">confirmados y probables</span> según la sala situacional de la DIRESA Piura, por
       <span data-g="se">semana epidemiológica</span>.</p>
     <div class="paneles" id="dengue-paneles"></div>
@@ -1010,10 +1014,11 @@
       <div class="mapa-y-top">
       <div class="panel" id="dengue-distritos">
         <h3>Casos por distrito</h3>
-        <label class="control control-corto">Año<select id="f-anio"></select></label>
+        <div class="filtros-mapa"><label class="control control-corto">Año<select id="f-anio"></select></label>
+          <label class="interruptor" id="l-capa-est"><input type="checkbox" id="capa-est"> Mostrar establecimientos con camas</label></div>
         <p class="nota" id="titulo-mapa"></p>
-        <div class="grafico" id="mapa"></div>
         <div class="leyenda cajas" id="leyenda-mapa"></div>
+        <div id="mapa-dengue" class="mapa-l" role="region" aria-label="Mapa de casos de dengue por distrito y establecimientos con camas"></div>
         <p class="pie" id="pie-mapa"></p>
       </div>
       <div class="panel" id="dengue-top"></div>
@@ -1045,6 +1050,39 @@
         </ul>
       </div>
     </details>
+    <h3 class="sub-pestana" id="salud">Capacidad de los hospitales</h3>
+    <p class="intro">Camas y su <span data-g="ocupacion">ocupación</span> (SUSALUD) y hospitalizados por dengue (DIRESA Piura).</p>
+    <div class="paneles" id="salud-paneles"></div>
+    <details class="detalle">
+      <summary><span class="ver">Ver detalle</span><span class="ocultar">Ocultar detalle</span></summary>
+      <div class="cuerpo-detalle">
+        <h3 id="capacidad-hospitalaria">Camas por establecimiento</h3>
+        <div class="tabla"><table class="ancha">
+          <thead><tr><th class="nombre">Establecimiento</th><th>Sector</th><th>Distrito</th><th class="n">Camas</th><th class="n">Camas UCI</th>
+            <th class="n">Ocupación del mes</th><th class="n">Ingresos</th><th class="n">Egresos</th></tr></thead>
+          <tbody id="camas"></tbody>
+        </table></div>
+        <button type="button" class="mas" id="camas-mas" hidden></button>
+        <h3>Establecimientos que reportaron cada mes</h3>
+        <p class="nota antes-grafico">Número de establecimientos de Piura que enviaron sus datos de hospitalización (camas, ingresos y egresos) a SUSALUD. El grupo
+          cambia de un mes a otro, así que parte de los cambios en la ocupación puede deberse a quiénes reportan.</p>
+        <div class="grafico" id="g-reportaron"></div>
+        <h3 id="dengue-hospitalizados">Hospitalizados por dengue según establecimiento (<span class="anio-d">2026</span>)</h3>
+        <div class="tabla alta"><table class="tabla-640">
+          <thead><tr><th>Establecimiento</th><th class="n">Hospitalizados en el año</th></tr></thead>
+          <tbody id="hosp"></tbody>
+        </table></div>
+        <h3>Cómo se calcula</h3>
+        <ul class="metodo nota">
+          <li id="fuente-camas"></li>
+          <li id="fuente-hosp"></li>
+          <li>No existe un dato público de camas libres en tiempo real. SUSALUD publica cada mes, con uno o dos meses de
+            retraso, las camas, ingresos y egresos de hospitalización de cada establecimiento.</li>
+        </ul>
+      </div>
+    </details>
+    <h3 class="sub-pestana" id="vacunacion">Vacunación</h3>
+    <div class="paneles" id="vacuna-paneles"></div>
   </section>
 
   <!-- ===================== GASTO ===================== -->
@@ -1305,41 +1343,6 @@
   </section>
 
   <!-- ===================== SALUD ===================== -->
-  <section class="pestana" id="salud" aria-labelledby="t-salud" hidden>
-    <h2 id="t-salud">¿Está preparada la salud?</h2>
-    <p class="intro">Camas y su <span data-g="ocupacion">ocupación</span>, hospitalizados por dengue y vacunación.</p>
-    <div class="paneles" id="salud-paneles"></div>
-    <details class="detalle">
-      <summary><span class="ver">Ver detalle</span><span class="ocultar">Ocultar detalle</span></summary>
-      <div class="cuerpo-detalle">
-        <h3 id="capacidad-hospitalaria">Camas por establecimiento</h3>
-        <div class="tabla"><table class="ancha">
-          <thead><tr><th class="nombre">Establecimiento</th><th>Sector</th><th>Distrito</th><th class="n">Camas</th><th class="n">Camas UCI</th>
-            <th class="n">Ocupación del mes</th><th class="n">Ingresos</th><th class="n">Egresos</th></tr></thead>
-          <tbody id="camas"></tbody>
-        </table></div>
-        <button type="button" class="mas" id="camas-mas" hidden></button>
-        <h3>Establecimientos que reportaron cada mes</h3>
-        <p class="nota antes-grafico">Número de establecimientos de Piura que enviaron sus datos de hospitalización (camas, ingresos y egresos) a SUSALUD. El grupo
-          cambia de un mes a otro, así que parte de los cambios en la ocupación puede deberse a quiénes reportan.</p>
-        <div class="grafico" id="g-reportaron"></div>
-        <h3 id="dengue-hospitalizados">Hospitalizados por dengue según establecimiento (<span class="anio-d">2026</span>)</h3>
-        <div class="tabla alta"><table class="tabla-640">
-          <thead><tr><th>Establecimiento</th><th class="n">Hospitalizados en el año</th></tr></thead>
-          <tbody id="hosp"></tbody>
-        </table></div>
-        <h3>Cómo se calcula</h3>
-        <ul class="metodo nota">
-          <li id="fuente-camas"></li>
-          <li id="fuente-hosp"></li>
-          <li>No existe un dato público de camas libres en tiempo real. SUSALUD publica cada mes, con uno o dos meses de
-            retraso, las camas, ingresos y egresos de hospitalización de cada establecimiento.</li>
-        </ul>
-      </div>
-    </details>
-  </section>
-
-  <!-- ===================== PRECIOS ===================== -->
   <section class="pestana" id="precios" aria-labelledby="t-precios" hidden>
     <h2 id="t-precios">¿Cómo están los precios?</h2>
     <p class="intro">Los precios de <span id="n-alim">varios</span> alimentos en los mercados de Piura (MIDAGRI), mes a mes, y cuánto habría subido con ellos
@@ -1726,7 +1729,7 @@ const APARTE = { "42412": "proyecto de Petroperú, sin relación con El Niño" }
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
 const PRELIMINAR = 2;  // últimas semanas del año en curso: preliminares (punteadas y fuera de la tendencia)
 const NIVELES = [["E", "Gobierno nacional"], ["R", "Gobierno regional"], ["M", "Gobiernos locales"]];
-const PESTANAS = ["resumen", "clima", "dengue", "gasto", "obras", "vulnerabilidad", "salud", "precios", "agro", "fuentes"];
+const PESTANAS = ["resumen", "clima", "dengue", "gasto", "obras", "vulnerabilidad", "precios", "agro", "fuentes"];
 // Días que puede pasar una fuente sin actualizarse antes de avisar "Dato no actualizado desde…"
 const PLAZOS = { obras: 35, camas: 45, gasto: 3, inv: 3, fen: 3, d26: 14, ipc: 45, lluvia: 2, tsm: 4, enfen: 20, imerg: 2, nino12: 14, temp: 12, rios: 2, sisap: 14 };
 
@@ -2407,48 +2410,44 @@ function pintarDistritos() {
   pintarMapa(r, anio);
 }
 
+// Mapa de dengue por distrito (ronda 14, 4: uno solo para Dengue y salud): Leaflet, rangos fijos de casos y el año elegido;
+// los establecimientos con camas (SUSALUD) son una capa que se enciende con su casilla
+let mapaDengueL, dengueVal = {}, dengueAnio = "", dengueSinDato = false, capaEst = null;
+const rellenoDengue = u => { const v = dengueVal[u], k = v == null ? -1 : claseCasos(v);
+  // sin dato (en «otros distritos» de la sala): sin relleno y borde punteado; 0 casos: gris
+  return v == null ? { fillOpacity: 0, dashArray: "3 3" } : { fillColor: token(k >= 0 ? TONOS_Q[k] : "--neutro"), fillOpacity: k >= 0 ? .75 : .4, dashArray: null }; };
 function pintarMapa(r, anio) {
-  const el = $("mapa"), m = D.mapa;
-  if (!m) { el.innerHTML = `<p class="nota">No se pudo cargar el mapa.</p>`; return; }
   const val = {};
-  for (const f of r.filas) if (f.ubigeo) val[f.ubigeo] = (val[f.ubigeo] || 0) + f.casos;
-  // Veintiséis de Octubre (200115) no existe en los límites de 2007: se suma al polígono de Piura (200101)
-  if (val["200115"] != null) val["200101"] = (val["200101"] || 0) + val["200115"];
+  for (const f of r.filas) if (f.ubigeo) { const u = f.ubigeo === "200115" ? "200101" : f.ubigeo; val[u] = (val[u] || 0) + f.casos; }
   // Sin dato solo en el año en curso (distritos agrupados como "otros"); en años anteriores, no figurar = 0 casos
-  if (!r.sinDato) for (const u in m.distritos) val[u] ??= 0;
-  const clase = v => 1 + claseCasos(v);  // 0: sin casos; 1 a 5: rangos fijos (los mismos en todos los años)
-  const tonos = ["var(--neutro)", "var(--q1)", "var(--q2)", "var(--q3)", "var(--q4)", "var(--q5)"];
-  el.innerHTML = `<svg viewBox="${m.viewBox}" role="img" aria-label="Mapa de casos de dengue por distrito, ${anio}">
-    <defs><pattern id="rayado" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <rect width="6" height="6" fill="var(--superficie)"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--texto-3)" stroke-width="1.2"/></pattern></defs>` +
-    Object.entries(m.distritos).map(([u, d]) => {
-      const v = val[u];
-      const nombre = u === "200101" ? "Piura (incluye Veintiséis de Octubre)" : d.nombre;
-      const txt = v == null ? "sin dato (incluido en «otros distritos»)" : `${num(v)} casos`;
-      return `<path d="${d.d}" fill="${v == null ? "url(#rayado)" : tonos[clase(v)]}" data-t="${esc(nombre)} (${esc(d.provincia)}): ${esc(txt)}"/>`;
-    }).join("") + `</svg><div class="globo" id="globo-mapa"></div>`;
-  const globo = el.querySelector("#globo-mapa");
-  el.querySelectorAll("path").forEach(p => {
-    p.addEventListener("pointermove", ev => {
-      const caja = el.getBoundingClientRect();
-      globo.textContent = p.dataset.t; globo.style.display = "block";
-      const px = ev.clientX - caja.left;
-      globo.style.left = (px > caja.width / 2 ? px - globo.offsetWidth - 10 : px + 10) + "px";
-      globo.style.top = (ev.clientY - caja.top + 12) + "px";
-    });
-    p.addEventListener("pointerleave", () => globo.style.display = "none");
-  });
-  const hayCero = Object.entries(val).some(([u, v]) => v === 0 && m.distritos[u]);
-  const hayNulo = Object.keys(m.distritos).some(u => val[u] == null);
-  $("titulo-mapa").innerHTML = `Casos de dengue por distrito, ${anio} (confirmados y probables). El color indica el número de
-    casos, no la tasa; los rangos son los mismos en todos los años.`;
-  $("leyenda-mapa").innerHTML =
-    (hayNulo ? `<span style="--c:repeating-linear-gradient(45deg, var(--texto-3) 0 1px, var(--superficie) 1px 4px)">sin dato</span>` : "") +
-    (hayCero ? `<span style="--c:var(--neutro)">0 casos</span>` : "") +
-    RANGOS_CASOS.map((t, i) => `<span style="--c:${tonos[i + 1]}">${t} casos</span>`).join("");
-  $("nota-mapa").innerHTML = `Mapa. Rangos fijos de casos, iguales para todos los años y para el mapa de Salud, para comparar un año con otro.
-    ${r.sinDato ? "Rayado: distrito sin dato propio en la sala de la DIRESA (va dentro de «otros distritos»); no es 0. " : ""}${r.nota ? r.nota + " " : ""}
-    Límites distritales: ${esc(m.fuente)}. ${esc(m.nota)}`;
+  if (!r.sinDato) for (const u in D.mapa?.distritos || {}) val[u] ??= 0;
+  dengueVal = val; dengueAnio = anio; dengueSinDato = r.sinDato;
+  const hayCero = Object.values(val).some(v => v === 0), hayNulo = Object.keys(D.mapa?.distritos || {}).some(u => val[u] == null);
+  $("titulo-mapa").innerHTML = `Casos de dengue por distrito, ${anio}${r.sinDato && D.d26 ? ` (semanas 1 a ${D.d26.se})` : ""}, confirmados y probables. El color
+    indica el número de casos, no la tasa; los rangos son los mismos en todos los años.`;
+  $("leyenda-mapa").innerHTML = (hayNulo ? `<span class="sin-dato-mapa">Sin dato (en «otros distritos»)</span>` : "")
+    + (hayCero ? `<span style="--c:var(--neutro)">0 casos</span>` : "") + RANGOS_CASOS.map((t, i) => `<span style="--c:var(${TONOS_Q[i]})">${t} casos</span>`).join("");
+  $("nota-mapa").innerHTML = `Mapa. Rangos fijos de casos, iguales para todos los años, para comparar un año con otro. ${r.sinDato
+    ? "Borde punteado sin color: distrito sin dato propio en la sala de la DIRESA (va dentro de «otros distritos»); no es 0. " : ""}${r.nota ? r.nota + " " : ""}
+    Veintiséis de Octubre se suma a Piura (no existe en los límites de 2007). Límites distritales: INEI 2007.`;
+  $("pie-mapa").innerHTML = r.fuente + (D.camas ? ` Establecimientos: SUSALUD, ${esc(D.camas.periodo)}; el tamaño del punto indica las camas; en gris,
+    posible error de registro; los números agrupan establecimientos cercanos.` : "");
+  mapaDengueL?.then(m => m?.eachLayer(l => { if (l._u) l.setStyle(rellenoDengue(l._u)); }));
+}
+async function pintarMapaDengue() {
+  if (!$("mapa-dengue") || !("mapa" in D)) return;  // antes de cargar los datos (la pestaña se abre primero): se dibuja al terminar
+  if (mapaDengueL) return (await mapaDengueL)?.invalidateSize();
+  mapaDengueL = (async () => {
+    const m = await mapaBase($("mapa-dengue"), rellenoDengue, (u, d) => `<strong>${esc(u === "200101" ? "Piura (incluye Veintiséis de Octubre)" : lugar(d.nombre))}</strong>
+      (${esc(lugar(d.provincia))})<br>${dengueVal[u] == null ? "Dengue: sin detalle en la sala de la DIRESA (en «otros distritos»)"
+        : `Dengue en ${esc(dengueAnio)}: ${num(dengueVal[u])} casos${dengueSinDato && D.d26 ? ` hasta la semana ${D.d26.se}` : ""}`}`);
+    if (!m) return null;
+    capaEst = D.camas ? establecimientosConCamas() : null;
+    $("l-capa-est").hidden = !capaEst;
+    $("capa-est").onchange = () => capaEst && m[$("capa-est").checked ? "addLayer" : "removeLayer"](capaEst);
+    if ($("capa-est").checked && capaEst) m.addLayer(capaEst);
+    return m;
+  })();
 }
 
 /* ---------- Salud ---------- */
@@ -2511,7 +2510,6 @@ function graficoOcupacion() {
     establecimientos (el 85 % de la mediana, ${num(pocos.med)}). Cuántos reportaron cada mes está en el detalle.`;
 }
 
-// Mapa de salud (Leaflet): distritos coloreados por casos de dengue del año (quintiles) y establecimientos con camas, agrupados
 const TONOS_Q = ["--q1", "--q2", "--q3", "--q4", "--q5"];
 // Rangos fijos de casos por distrito (ronda 13, C13), los mismos para todos los años y en Dengue y Salud: con quintiles de cada año,
 // el mismo color era 300 casos en 2025 y 5.000 en 2023. Cortes elegidos sobre los distritos-año 2000-2025 (mediana con casos: 15;
@@ -2519,34 +2517,15 @@ const TONOS_Q = ["--q1", "--q2", "--q3", "--q4", "--q5"];
 const CORTES_CASOS = [10, 100, 500, 2000];
 const claseCasos = v => v > 0 ? CORTES_CASOS.filter(c => v >= c).length : -1;
 const RANGOS_CASOS = ["1 a 9", "10 a 99", "100 a 499", "500 a 1.999", "2.000 o más"];
-function dengueDistritos() {
-  const val = {};
-  for (const f of datosDistritos(anioD()).filas) if (f.ubigeo) { const u = f.ubigeo === "200115" ? "200101" : f.ubigeo; val[u] = (val[u] || 0) + f.casos; }
-  return { val, clase: claseCasos };
-}
-let mapaSaludL, capaDengue;
-async function pintarMapaSalud() {
-  if (!$("mapa-salud") || !D.camas) return;
-  if (mapaSaludL) return (await mapaSaludL)?.invalidateSize();
-  mapaSaludL = crearMapaSalud();
-}
-async function crearMapaSalud() {
-  const el = $("mapa-salud"), c = D.camas, dg = D.d26 ? dengueDistritos() : null;
-  const relleno = u => { const on = dg && $("capa-dengue").checked, k = on ? dg.clase(dg.val[u] ?? 0) : -1;
-    // sin dato (en «otros distritos» de la sala): sin relleno y borde punteado; 0 casos: gris
-    return on && dg.val[u] == null ? { fillOpacity: 0, dashArray: "3 3" } : { fillColor: token(k >= 0 ? TONOS_Q[k] : "--neutro"), fillOpacity: k >= 0 ? .7 : .35, dashArray: null }; };
-  const m = await mapaBase(el, relleno, (u, d) => `<strong>${esc(u === "200101" ? "Piura (incluye Veintiséis de Octubre)" : lugar(d.nombre))}</strong>
-    (${esc(lugar(d.provincia))})<br>${!dg ? "Sin datos de dengue" : dg.val[u] == null ? "Dengue: sin detalle en la sala de la DIRESA (en «otros distritos»)"
-      : `Dengue en ${anioD()}: ${num(dg.val[u])} casos hasta la semana ${D.d26.se}`}`);
-  if (!m) return null;
-  capaDengue = relleno;
-  const ub = Object.fromEntries((D.ipress?.establecimientos || []).map(x => [x.co_ipress, x]));
+// Establecimientos con camas que reportaron a SUSALUD, agrupados (capa del mapa de dengue)
+function establecimientosConCamas() {
+  const c = D.camas, ub = Object.fromEntries((D.ipress?.establecimientos || []).map(x => [x.co_ipress, x]));
   const est = c.establecimientos.filter(x => x.reporto && x.camas > 0), max = Math.max(...est.map(x => x.camas));
-  const grupo = grupoPuntos(), sinCoord = [];
+  const grupo = grupoPuntos();
   for (const x of est) {
     const g_ = ub[x.co_ipress], oc = ocupacion(x), raro = datoCamaRaro(x, c.periodo);
     let ll = g_?.lat != null ? [g_.lat, g_.lon] : null;
-    if (!ll && g_) { ll = centroDistrito(g_.ubigeo); if (ll) sinCoord.push(x.razon_soc); }
+    if (!ll && g_) ll = centroDistrito(g_.ubigeo);
     if (!ll) continue;
     const t = Math.round(10 + 16 * Math.sqrt(x.camas / max));
     grupo.addLayer(L.marker(ll, { keyboard: true, title: x.razon_soc, icon: L.divIcon({ className: `punto-mapa${g_?.lat == null ? " sin-coord" : ""}${raro ? " dato-raro" : ""}`,
@@ -2554,23 +2533,8 @@ async function crearMapaSalud() {
       esc(periodoCorto(c.periodo))}): ${pctTxt(oc)}${raro ? `<span class="a-revisar">${esc(datoCamaCorto(x, c.periodo))}</span>` : ""}${g_?.lat == null
         ? `<span class="a-revisar">Sin coordenadas: va en el centro de su distrito.</span>` : ""}`));
   }
-  m.addLayer(grupo);
-  $("leyenda-salud").innerHTML = dg ? `<span class="sin-dato-mapa">Sin dato (en «otros distritos»)</span><span style="--c:var(--neutro)">0 casos</span>` + TONOS_Q.map((t, k) =>
-    `<span style="--c:var(${t})">${RANGOS_CASOS[k]}</span>`).join("") : "";
-  $("nota-mapa-salud").innerHTML = `Distritos: casos de dengue en ${anioD()} (confirmados y probables), con los mismos rangos fijos que el mapa de
-    la pestaña Dengue. Puntos: establecimientos con camas que reportaron en ${esc(c.periodo)}; el tamaño indica las camas; en gris, posible error de
-    registro en SUSALUD (siguen en el total), y los números agrupan establecimientos cercanos; toca uno
-    para ver su dato.${sinCoord.length
-    ? ` Sin coordenadas en RENIPRESS, en el centro de su distrito (borde punteado): ${sinCoord.map(esc).join("; ")}.` : ""}
-    ${D.ipress ? `Ubicación: ${enlace(D.ipress)}, datos al ${fecha(D.ipress.fecha_corte)}.` : ""} Camas: SUSALUD, ${esc(c.periodo)}.${D.d26
-    ? ` Dengue: DIRESA Piura, semana ${D.d26.se}.` : ""} Límites: INEI 2007.`;
-  return m;
+  return grupo;
 }
-function cambiarCapaDengue() {
-  mapaSaludL?.then(m => m?.eachLayer(l => { if (l._u) l.setStyle(capaDengue(l._u)); }));
-  $("leyenda-salud").hidden = !$("capa-dengue").checked;
-}
-
 function pintarSalud() {
   const c = D.camas, d = D.d26, h = d?.hospitalizados;
   let html = "";
@@ -2600,19 +2564,15 @@ function pintarSalud() {
         de la semana ${extra.join(", ")}, en curso al cierre de la sala.` : ""}`,
       pie: `DIRESA Piura, semana ${d.se}, datos al ${fecha(d.fecha_corte)}` });
   }
-  // C23: va al final de la fila, a lo ancho (sola en su fila quedaba como tarjeta huérfana)
-  html += panel({ titulo: "Vacunación contra el dengue", clase: "pendiente ancho", extra: distintivo("tramite", "Sin respuesta de la DIRESA Piura (plazo vencido el 18/11/2026)"),
-    frase: "El Minsa no publica las dosis aplicadas en un archivo abierto; se pidieron a la DIRESA Piura por transparencia." });
+
   if (D.camasSerie) html += panel({ titulo: "Ocupación de camas, mes a mes", clase: "ancho",
     extra: `<div class="grafico" id="g-ocupacion"></div><p class="nota" id="nota-pocos"></p>`,
     pie: `SUSALUD, Consulta D1, ${mesTxt(D.camasSerie.serie[0].mes)} a ${mesTxt(D.camasSerie.serie.at(-1).mes)}. Ocupación = pacientes-día / días-cama disponibles de los que reportaron.` });
   else html += sinDatos("Ocupación de camas, mes a mes", "la serie mensual de SUSALUD");
-  html += panel({ titulo: `Establecimientos con camas y dengue por distrito${c ? `, ${esc(c.periodo)}` : ""}`, clase: "ancho",
-    extra: `<label class="interruptor"><input type="checkbox" id="capa-dengue" checked> Colorear los distritos por casos de dengue</label>
-      <div class="leyenda cajas" id="leyenda-salud"></div><div id="mapa-salud" class="mapa-l" role="region"
-      aria-label="Mapa de establecimientos de salud con camas y casos de dengue por distrito"></div><p class="pie" id="nota-mapa-salud"></p>` });
   $("salud-paneles").innerHTML = html;
-  $("capa-dengue").onchange = cambiarCapaDengue;
+  $("vacuna-paneles").innerHTML = panel({ titulo: "Vacunación contra el dengue", clase: "pendiente ancho",
+    extra: distintivo("tramite", "Sin respuesta de la DIRESA Piura (plazo vencido el 18/11/2026)"),
+    frase: "El Minsa no publica las dosis aplicadas en un archivo abierto; se pidieron a la DIRESA Piura por transparencia." });
   graficoOcupacion();
   if (c) {
     const e = c.establecimientos, rep = e.filter(x => x.reporto), conPd = rep.every(x => x.pacientes_dia != null);
@@ -5717,9 +5677,8 @@ document.addEventListener("click", async ev => {
 /* ---------- Pestañas: cada una con su dirección (#dengue, #gasto…) ---------- */
 function redibujar(tab) {
   if (tab === "clima") graficosClima();
-  if (tab === "dengue" && D.d26) graficoSemanas();
+  if (tab === "dengue") { if (D.d26) graficoSemanas(); graficoOcupacion(); pintarMapaDengue(); }
   if (tab === "precios") { graficosIPC(); pintarProducto(); }
-  if (tab === "salud") { graficoOcupacion(); pintarMapaSalud(); }
   if (tab === "obras") pintarMapaObras();
   if (tab === "agro") { graficosAgro(); pintarMapaAgro(); }
   // vulInd() es nulo mientras la pestaña arma su selector (el censo puede venir antes, cargado por Fuentes y método)
@@ -5824,8 +5783,8 @@ const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los d
   if (D.d26 || D.dh) graficoSemanas();
   const anios = [...new Set((dh?.filas || []).map(f => f[0]))].sort((a, b) => b - a);
   opciones("f-anio", [...(d26?.distritos ? [[anioD(), `${anioD()} (DIRESA)`]] : []), ...anios.map(a => [String(a), String(a)])]);
-  // por defecto, el último año completo (ronda 13, C12): la sala del año en curso solo detalla los distritos con más casos
-  if (anios.length) $("f-anio").value = String(anios[0]);
+  // por defecto, el año en curso hasta la semana de la sala (ronda 14, 4: es la «situación»); si no hay sala, el último año completo
+  if (!d26?.distritos && anios.length) $("f-anio").value = String(anios[0]);
   $("f-anio").onchange = pintarDistritos;
   if ($("f-anio").options.length) pintarDistritos();
   $("f-dx").onchange = graficoSemanas;

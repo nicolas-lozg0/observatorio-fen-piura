@@ -35,7 +35,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
-PESTANAS = ["resumen", "clima", "dengue", "gasto", "obras", "vulnerabilidad", "salud", "precios", "agro", "fuentes"]
+PESTANAS = ["resumen", "clima", "dengue", "gasto", "obras", "vulnerabilidad", "precios", "agro", "fuentes"]
 NAVEGADORES = [os.environ.get("NAVEGADOR"), "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
                "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
 fallos = []
@@ -118,8 +118,11 @@ def main():
                 anio = pg.evaluate("() => [document.querySelector('#t-dengue .anio-d').textContent,"
                                    " String(D.d26?.fecha_corte ?? '').slice(0, 4)]")
                 revisar(anio[0] == anio[1] and anio[0].isdigit(), f"{ancho}px: año de Dengue {anio[0]} y de la sala {anio[1]}")
-                # mapa por distrito (ronda 13, C12-C13): por defecto el último año completo; rangos fijos de casos, iguales en Dengue y Salud
-                rm = pg.evaluate("""() => ({ defecto: $('f-anio').value === String(Math.max(...D.dh.filas.map(f => f[0]))),
+                # mapa por distrito (ronda 14, 4): por defecto el año en curso (si hay sala por distrito); rangos fijos de casos;
+                # #salud abre la misma pestaña en la sección Capacidad; la capa de establecimientos empieza apagada
+                rm = pg.evaluate("""() => ({ defecto: $('f-anio').value === (D.d26?.distritos ? String(anioD()) : String(Math.max(...D.dh.filas.map(f => f[0])))),
+                  salud: !PESTANAS.includes('salud') && $('salud')?.closest('.pestana')?.id === 'dengue',
+                  capaApagada: !$('capa-est').checked && !document.querySelector('#mapa-dengue .punto-mapa'),
                   clases: [0, 1, 9, 10, 99, 100, 499, 500, 1999, 2000, 19626].map(claseCasos).join(),
                   leyenda: [...document.querySelectorAll('#leyenda-mapa span')].map(x => x.textContent).filter(t => / a \\d|o más/.test(t)).length === 5 })""")
                 # tabla de gasto (ronda 13, C15-C16): avance financiero acumulado junto al físico; clic en la cabecera ordena
@@ -132,7 +135,8 @@ def main():
                   ordenGasto = { k: 'pim', dir: -1 }; pintarTabla(); location.hash = '#dengue'; return r; }""")
                 revisar(rg == {"boton": True, "orden": True, "aria": "descending", "tramos": "Menos de 1 año|De 1 a 2 años|De 2 a 3 años|De 3 a 5 años|Más de 5 años"},
                         f"{ancho}px: tabla de gasto ordenable {rg}")
-                revisar(rm == {"defecto": True, "clases": "-1,0,0,1,1,2,2,3,3,4,4", "leyenda": True}, f"{ancho}px: mapa de dengue por distrito {rm}")
+                pg.evaluate("location.hash = '#salud'"); pg.wait_for_function("!$('dengue').hidden", timeout=5000)
+                revisar(rm == {"defecto": True, "clases": "-1,0,0,1,1,2,2,3,3,4,4", "leyenda": True, "salud": True, "capaApagada": True}, f"{ancho}px: mapa de dengue por distrito {rm}")
                 # Rótulos del gráfico semanal: cajas reales, sin choques entre ellas ni fuera del gráfico
                 pg.evaluate("location.hash = '#dengue'")
                 pg.wait_for_timeout(500)
@@ -346,7 +350,7 @@ def main():
             revisar(r2["entidades"] == ["Municipalidad Distrital de La Unión", "Municipalidad Distrital de San Miguel de El Faique",
                                         "Mancomunidad Municipal Simón Rodríguez (MMSR)"], f"nombres de entidades: {r2['entidades']}")
             # Mapas con Leaflet: dibujados, o con su mensaje si el CDN no respondió
-            for tab, mapa in (("obras", "mapa-obras"), ("salud", "mapa-salud")):
+            for tab, mapa in (("obras", "mapa-obras"), ("dengue", "mapa-dengue")):
                 pg.evaluate(f"location.hash = '#{tab}'")
                 pg.wait_for_function(f"document.querySelector('#{mapa} .leaflet-interactive, #{mapa} .sin-datos')", timeout=20000)
                 n = pg.evaluate(f"document.querySelectorAll('#{mapa} path.leaflet-interactive').length")
