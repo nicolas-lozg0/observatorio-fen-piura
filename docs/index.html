@@ -153,10 +153,30 @@
   @media (max-width: 560px) {  /* en celular, la barra fija ocupa una sola línea: fecha y botón */
     .barra .marca, .compartir .largo { display: none; }
     .barra > div { flex-wrap: nowrap; }
-    .barra .actualizado { font-size: var(--t-xs); } }
+    .barra .actualizado { font-size: var(--t-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    /* ronda 13, D1: barra fija más baja y cabecera más corta (la fecha completa sigue en el título de la barra) */
+    .barra > div { padding-block: 2px; }
+    .compartir { min-height: 40px; padding: 0 var(--e3); }
+    .cabecera > div { padding: var(--e3) var(--e4) var(--e3); }
+    .cabecera h1 { font-size: 1.45rem; margin: 2px 0 var(--e1); }
+    .cabecera .sub { font-size: var(--t-sm); line-height: 1.45; } }
   .pestanas { background: var(--marino-2); }
   .pestanas ul { display: flex; max-width: 1120px; margin: 0 auto; padding: 0 var(--e2); list-style: none; overflow-x: auto; scrollbar-width: none; }
   .pestanas ul::-webkit-scrollbar { display: none; }
+  /* ronda 13, D2: fundido en el borde con más pestañas (Modern Web Guidance, «scrollability affordance hints»): la barra de
+     desplazamiento está oculta, así que el fundido es la única pista. Con línea de tiempo de desplazamiento si existe; si no, clases del JS */
+  @property --fade-ini { syntax: "<length>"; inherits: false; initial-value: 0px; }
+  @property --fade-fin { syntax: "<length>"; inherits: false; initial-value: 0px; }
+  .pestanas ul { --fade: 2.5rem; scroll-padding-inline: var(--fade);
+    mask: linear-gradient(#000, #000) no-clip subtract,
+      linear-gradient(to right, #000, transparent) 0 0 / var(--fade-ini) 100% no-repeat no-clip,
+      linear-gradient(to right, transparent, #000) 100% 0 / var(--fade-fin) 100% no-repeat no-clip; }
+  @supports (animation-timeline: scroll()) {
+    .pestanas ul { animation: fade-ini linear both, fade-fin linear both; animation-timeline: scroll(self inline); animation-range: 0 var(--fade), calc(100% - var(--fade)) 100%; } }
+  @keyframes fade-ini { to { --fade-ini: var(--fade); } }
+  @keyframes fade-fin { from { --fade-fin: var(--fade); } }
+  .pestanas ul { transition: --fade-ini .2s, --fade-fin .2s; }
+  .pestanas ul.mas-ini { --fade-ini: var(--fade); } .pestanas ul.mas-fin { --fade-fin: var(--fade); }
   .pestanas a { display: flex; align-items: center; min-height: 44px; padding: 0 var(--e3); white-space: nowrap; color: var(--sobre-marino);
     text-decoration: none; font-size: var(--t-base); font-weight: 700; border-bottom: 3px solid transparent; transition: color var(--rapido), border-color var(--rapido); }
   .pestanas a:hover { color: #fff; }
@@ -253,6 +273,9 @@
   .nino-col + .nino-col { border-left: 1px solid var(--linea); padding-left: var(--e5); }
   .nino-col h4 { margin: 0 0 var(--e1); font-size: var(--t-sm); color: var(--texto-2); font-weight: 600; }
   .nino-col .etiqueta-estado { margin: var(--e1) 0; }
+  /* ronda 13, D3: «Alerta de El Niño costero» en una línea; la letra se ajusta al ancho de su columna */
+  .nino-col { container-type: inline-size; }
+  .nino-col .etiqueta-estado { white-space: nowrap; font-size: clamp(var(--t-sm), 6cqi, var(--t-md)); padding-inline: var(--e3); }
   .nino-col .ud { margin: var(--e1) 0 0; }
   .rios-nino { margin: 0 0 var(--e2); padding-top: var(--e3); border-top: 1px solid var(--linea); }
   .rios-nino.alerta-rios { padding: var(--e2) var(--e3); border: 0; border-left: 6px solid var(--aviso-naranja); background: var(--alerta-suave); border-radius: var(--r-pastilla); }
@@ -5661,7 +5684,8 @@ function mostrar() {
   document.querySelectorAll(".pestana").forEach(s => s.hidden = s.id !== tab);
   document.querySelectorAll(".pestanas a").forEach(a => {
     const activo = a.getAttribute("href") === "#" + tab;
-    if (activo) { a.setAttribute("aria-current", "page"); a.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+    // ronda 13, D2: la pestaña activa, centrada en su barra (sin mover la página)
+    if (activo) { a.setAttribute("aria-current", "page"); const ul = a.closest("ul"); ul.scrollLeft = a.offsetLeft - (ul.clientWidth - a.offsetWidth) / 2; }
     else a.removeAttribute("aria-current");
   });
   cerrarDefinicion();
@@ -5675,6 +5699,13 @@ function mostrar() {
   }
 }
 window.addEventListener("hashchange", mostrar);
+// D2, respaldo sin línea de tiempo de desplazamiento: marca qué bordes tienen más pestañas
+if (!CSS.supports("animation-timeline", "scroll()")) {
+  const ul = document.querySelector(".pestanas ul"), [ini, fin] = [ul.firstElementChild, ul.lastElementChild];
+  const io = new IntersectionObserver(es => { for (const { target, intersectionRatio } of es) ul.classList.toggle(target === ini ? "mas-ini" : "mas-fin", intersectionRatio < 1); },
+    { root: ul, threshold: 1, rootMargin: "1px" });
+  io.observe(ini); io.observe(fin);
+}
 // "Saltar al contenido" lleva el foco a la pestaña abierta sin cambiar la dirección (#pestaña)
 document.querySelector(".saltar").addEventListener("click", ev => { ev.preventDefault(); $("contenido").focus(); });
 let espera;
