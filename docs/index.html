@@ -1699,6 +1699,12 @@
             sumas se prueban con datos de ejemplo en cada actualización.</li>
           <li><strong>Dengue del año en curso (DIRESA).</strong> Cada tabla del PDF se compara con los totales del propio PDF; si no cuadra,
             no se publica y se indica.</li>
+          <li><strong>Dengue por distrito del año en curso (CDC-Minsa, sala diaria).</strong> Se leen las tablas que la página
+            pública trae dentro de su HTML; los distritos deben sumar el total de Piura, si no, no se actualiza. Misma definición que la
+            DIRESA (confirmados y probables), pero sin los casos importados de otras regiones que la DIRESA suma a su total; sin contar
+            esos importados, los totales difieren menos de 1 % (−0,6 % entre la sala de la DIRESA de la semana 47 y el corte del CDC del 01/12/2026). Los fallecidos del CDC no se usan: cuentan «relacionados» y «en
+            investigación», distinto de la DIRESA. Respaldo, sin usarse en las cifras: el PDF semanal del CDC (sale 9 a 13 días después
+            del cierre de la semana) y el registro de casos de la DIRESA en los datos abiertos del Gobierno Regional (corte de julio de 2026).</li>
           <li><strong>Dengue 2000–2025 (CDC-Minsa).</strong> Cada fila del archivo es un caso; se comprueba que la suma del
             resumen sea igual al número de filas de Piura.</li>
           <li><strong>Obras (Infobras).</strong> Solo se usa el estado y la causa de paralización, tal como los registra cada
@@ -1730,6 +1736,9 @@
             mismo Cuadro 2 del INEI.</li>
           <li><strong>10/12/2026.</strong> Vulnerabilidad: el mapa por manzana puede mostrar la pendiente del terreno (piloto; solo el
             norte de la Ciudad de Piura, donde hay curvas de nivel).</li>
+          <li><strong>11/12/2026.</strong> Dengue y salud: el mapa por distrito, los distritos con más casos y los casos del año usan la sala
+            diaria del CDC-Minsa (al día anterior, todos los distritos con casos); la sala de la DIRESA queda para la curva semanal, los
+            fallecidos, los hospitalizados y como respaldo del total.</li>
           <li><strong>11/12/2026.</strong> Lluvia y localidades: el mapa abre con toda la Ciudad de Piura y la zona resaltada; «Acercar a mi zona»
             y «Ver toda la ciudad» cambian el encuadre. Fondo más claro y resto de zonas en gris claro; gráfico y mapa a la mitad del ancho.</li>
           <li><strong>11/12/2026.</strong> Dengue y Salud pasan a ser una sola pestaña, «Dengue y salud» (situación, capacidad de los hospitales
@@ -1771,7 +1780,7 @@ const PRELIMINAR = 2;  // últimas semanas del año en curso: preliminares (punt
 const NIVELES = [["E", "Gobierno nacional"], ["R", "Gobierno regional"], ["M", "Gobiernos locales"]];
 const PESTANAS = ["resumen", "clima", "dengue", "gasto", "obras", "vulnerabilidad", "precios", "agro", "fuentes"];
 // Días que puede pasar una fuente sin actualizarse antes de avisar "Dato no actualizado desde…"
-const PLAZOS = { obras: 35, camas: 45, gasto: 3, inv: 3, fen: 3, d26: 14, ipc: 45, lluvia: 2, tsm: 4, enfen: 20, imerg: 2, nino12: 14, temp: 12, rios: 2, sisap: 14 };
+const PLAZOS = { obras: 35, camas: 45, gasto: 3, inv: 3, fen: 3, d26: 14, cdc: 4, ipc: 45, lluvia: 2, tsm: 4, enfen: 20, imerg: 2, nino12: 14, temp: 12, rios: 2, sisap: 14 };
 
 // Todas las definiciones de la página en un solo objeto: términos (subrayados en el texto) y cálculos ("Cómo se calcula")
 const DEFINICIONES = {
@@ -1881,7 +1890,7 @@ function aFecha(s) {
   const iso = String(s ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/), dmy = String(s ?? "").match(/^(\d{2})\/(\d{2})\/(\d{4})/);
   return iso ? new Date(+iso[1], iso[2] - 1, +iso[3]) : dmy ? new Date(+dmy[3], dmy[2] - 1, +dmy[1]) : null;
 }
-const DATOS = () => ({ obras: D.obras, camas: D.camas, gasto: D.gasto, inv: D.invMeta, fen: D.fen, d26: D.d26, ipc: D.ipc,
+const DATOS = () => ({ obras: D.obras, camas: D.camas, gasto: D.gasto, inv: D.invMeta, fen: D.fen, d26: D.d26, cdc: D.cdc, ipc: D.ipc,
   lluvia: D.lluvia, tsm: D.tsm, enfen: D.enfen, imerg: D.imerg, nino12: D.nino12, temp: D.temp, rios: D.rios, sisap: D.sisap });
 // Distintivo de estado: desactualizado (reloj) o en trámite (reloj de arena); lo pendiente se dice en la frase del panel
 const ICONO_ESTADO = {
@@ -2251,6 +2260,8 @@ function frasesDengue() {
   return { semana, anio };
 }
 
+// casos importados que la DIRESA suma a su total de Piura (el CDC cuenta por distrito de Piura y no los incluye)
+const importados = d => d?.distritos?.find(x => x.provincia === "IMPORTADO")?.total ?? 0;
 function pintarDenguePaneles() {
   const d = D.d26, el = $("dengue-paneles");
   if (!d?.totales) { el.innerHTML = `<p class="nota">No hay datos validados de la sala situacional de la DIRESA.</p>`; return; }
@@ -2263,7 +2274,12 @@ function pintarDenguePaneles() {
       mini: chispa(d.serie.map(s => s[1]), `Casos por semana en ${anioD()}`, { ini: `SE ${d.serie[0][0]}: ${num(d.serie[0][1])}`,
         fin: `SE ${d.serie.at(-1)[0]} (preliminar)`, periodo: `Semanas ${d.serie[0][0]} a ${d.serie.at(-1)[0]} de ${anioD()}`, prelim: PRELIMINAR }),
       frase: fr.semana, pie }) : "") +
-    panel({ titulo: "Casos en el año", cifra: num(t.casos), ud: `hasta la semana ${d.se}`, vence: "d26", frase: fr.anio, pie }) +
+    (D.cdc?.fecha_corte.startsWith(anioD())
+      ? panel({ titulo: "Casos en el año", cifra: num(D.cdc.totales.casos), ud: `${g("cp")}, al ${fecha(D.cdc.fecha_corte)}`, vence: "cdc",
+          frase: `Respaldo: la sala de la DIRESA Piura da ${num(t.casos)} hasta la semana ${d.se}${importados(d) ? `, con ${num(importados(d))} importados de otras regiones` : ""}
+            (no se suman: son dos conteos del mismo dato con distinta fecha de corte). ${fr.anio}`,
+          pie: `CDC-Minsa, sala diaria, datos al ${fecha(D.cdc.fecha_corte)} · ${pie}` })
+      : panel({ titulo: "Casos en el año", cifra: num(t.casos), ud: `hasta la semana ${d.se}`, vence: "d26", frase: fr.anio, pie })) +
     panel({ titulo: "Fallecidos en el año", cifra: df ? num(df.total) : "—", vence: "d26",
       ud: df ? `${num(df.confirmadas)} confirmados y ${num(df.probables)} probables` : "sin dato validado",
       frase: `Casos de ${g("grave", "dengue grave")} en el año: ${num(t.grave)}.`, pie });
@@ -2407,17 +2423,30 @@ const distritoDengue = f => `${esc(lugar(String(f.distrito).replace(/\s*\([A-Z]{
 // Une los nombres de distrito de la DIRESA con los ubigeos del histórico
 function ubigeoPorNombre() {
   const r = {};
+  // nombres del histórico y, para los que no figuran en él (p. ej. Rinconada Llicuar), los de los límites del INEI
+  for (const [u, d] of Object.entries(D.mapa?.distritos || {})) r[sinTilde(d.provincia + "|" + d.nombre)] = u;
   for (const [u, [prov, dist]] of Object.entries(D.dh?.distritos || {})) r[sinTilde(prov + "|" + dist)] = u;
   return (prov, dist) => r[sinTilde(prov + "|" + dist.replace(/\s*\(.*\)$/, ""))];
 }
 
 function datosDistritos(anio) {
+  // ronda 15: la sala diaria del CDC trae todos los distritos con casos, al día anterior (misma definición: confirmados + probables)
+  if (anio === anioD() && D.cdc && D.cdc.fecha_corte.startsWith(anio)) {
+    const c = D.cdc, ub = ubigeoPorNombre();
+    const fs = c.distritos.map(f => ({ ubigeo: ub(f.provincia, f.distrito), provincia: f.provincia, distrito: f.distrito, casos: f.casos,
+      incidencia: f.incidencia, grave: f.grave }));
+    return { filas: fs, sinDato: false, hasta: `al ${fecha(c.fecha_corte)}`, cols: [["casos", `Casos ${anio}`], ["incidencia", "Incidencia x 100 mil hab."], ["grave", "Graves"]],
+      nota: `Sala diaria del CDC-Minsa: casos confirmados y probables acumulados del año; los distritos que no figuran no tienen casos.
+        La incidencia la calcula el CDC. Sus cifras se depuran en cortes posteriores y pueden diferir un poco de la sala de la DIRESA.${
+        c.distritos.some(f => f.marca) ? ` Con «**» en la sala del CDC: ${c.distritos.filter(f => f.marca).map(f => esc(lugar(f.distrito))).join(", ")}.` : ""}`,
+      fuente: fuente(c) };
+  }
   if (anio === anioD()) {
     const d = D.d26, ub = ubigeoPorNombre();
     const fs = (d?.distritos || []).filter(f => f.provincia !== "IMPORTADO").map(f => ({
       ubigeo: ub(f.provincia, f.distrito), provincia: f.provincia, distrito: f.distrito, casos: f.total,
       tia: f.tia, ultima: f.semanas[d.se] ?? 0 }));
-    return { filas: fs, sinDato: true, cols: [["casos", `Casos ${anio}`], ["tia", "Tasa x 10 mil hab."], ["ultima", `Semana ${d?.se}`]],
+    return { filas: fs, sinDato: true, hasta: d ? `semanas 1 a ${d.se}` : "", cols: [["casos", `Casos ${anio}`], ["tia", "Tasa x 10 mil hab."], ["ultima", `Semana ${d?.se}`]],
       nota: d?.distritos ? `La sala de la DIRESA solo detalla los distritos con más casos (${num(suma(fs, "casos"))} de
         ${num(d.totales?.casos ?? 0)} casos); el resto figura como "otros distritos" y en el mapa queda rayado (sin dato).
         La tasa por 10 mil habitantes la calcula la DIRESA Piura; su sala situacional no indica qué población usa.` +
@@ -2452,7 +2481,7 @@ function pintarDistritos() {
 
 // Mapa de dengue por distrito (ronda 14, 4: uno solo para Dengue y salud): Leaflet, rangos fijos de casos y el año elegido;
 // los establecimientos con camas (SUSALUD) son una capa que se enciende con su casilla
-let mapaDengueL, dengueVal = {}, dengueAnio = "", dengueSinDato = false, capaEst = null;
+let mapaDengueL, dengueVal = {}, dengueAnio = "", dengueHasta = "", capaEst = null;
 const rellenoDengue = u => { const v = dengueVal[u], k = v == null ? -1 : claseCasos(v);
   // sin dato (en «otros distritos» de la sala): sin relleno y borde punteado; 0 casos: gris
   return v == null ? { fillOpacity: 0, dashArray: "3 3" } : { fillColor: token(k >= 0 ? TONOS_Q[k] : "--neutro"), fillOpacity: k >= 0 ? .75 : .4, dashArray: null }; };
@@ -2461,9 +2490,9 @@ function pintarMapa(r, anio) {
   for (const f of r.filas) if (f.ubigeo) { const u = f.ubigeo === "200115" ? "200101" : f.ubigeo; val[u] = (val[u] || 0) + f.casos; }
   // Sin dato solo en el año en curso (distritos agrupados como "otros"); en años anteriores, no figurar = 0 casos
   if (!r.sinDato) for (const u in D.mapa?.distritos || {}) val[u] ??= 0;
-  dengueVal = val; dengueAnio = anio; dengueSinDato = r.sinDato;
+  dengueVal = val; dengueAnio = anio; dengueHasta = r.hasta || "";
   const hayCero = Object.values(val).some(v => v === 0), hayNulo = Object.keys(D.mapa?.distritos || {}).some(u => val[u] == null);
-  $("titulo-mapa").innerHTML = `Casos de dengue por distrito, ${anio}${r.sinDato && D.d26 ? ` (semanas 1 a ${D.d26.se})` : ""}, confirmados y probables. El color
+  $("titulo-mapa").innerHTML = `Casos de dengue por distrito, ${anio}${r.hasta ? ` (${r.hasta})` : ""}, confirmados y probables. El color
     indica el número de casos, no la tasa; los rangos son los mismos en todos los años.`;
   $("leyenda-mapa").innerHTML = (hayNulo ? `<span class="sin-dato-mapa">Sin dato (en «otros distritos»)</span>` : "")
     + (hayCero ? `<span style="--c:var(--neutro)">0 casos</span>` : "") + RANGOS_CASOS.map((t, i) => `<span style="--c:var(${TONOS_Q[i]})">${t} casos</span>`).join("");
@@ -2480,7 +2509,7 @@ async function pintarMapaDengue() {
   mapaDengueL = (async () => {
     const m = await mapaBase($("mapa-dengue"), rellenoDengue, (u, d) => `<strong>${esc(u === "200101" ? "Piura (incluye Veintiséis de Octubre)" : lugar(d.nombre))}</strong>
       (${esc(lugar(d.provincia))})<br>${dengueVal[u] == null ? "Dengue: sin detalle en la sala de la DIRESA (en «otros distritos»)"
-        : `Dengue en ${esc(dengueAnio)}: ${num(dengueVal[u])} casos${dengueSinDato && D.d26 ? ` hasta la semana ${D.d26.se}` : ""}`}`);
+        : `Dengue en ${esc(dengueAnio)}: ${num(dengueVal[u])} casos${dengueHasta ? ` (${esc(dengueHasta)})` : ""}`}`);
     if (!m) return null;
     capaEst = D.camas ? establecimientosConCamas() : null;
     $("l-capa-est").hidden = !capaEst;
@@ -5701,7 +5730,8 @@ function pintarFuentes() {
     ["Avance físico y financiero acumulado de proyectos", D.invMeta, "Diaria", "inv"],
     ["Obras en ejecución y paralizadas", D.obras, "Mensual, actualización manual (archivo sin avances desde marzo de 2026)", "obras"],
     ["Obras activas por departamento (todo el país)", D.deps, "Mensual, actualización manual (con el de Piura)"],
-    [`Dengue ${anioD()}: casos, graves, fallecidos, hospitalizados`, D.d26 && { ...D.d26, fecha_corte: `${fecha(D.d26.fecha_corte)} (semana ${D.d26.se})` }, "Semanal (se revisa a diario)", "d26"],
+    [`Dengue ${anioD()} por distrito: casos acumulados, incidencia y graves (mapa, top 5 y casos del año)`, D.cdc, "Diaria, de lunes a viernes (al día anterior)", "cdc"],
+    [`Dengue ${anioD()}: casos por semana, fallecidos y hospitalizados (y respaldo del total del año)`, D.d26 && { ...D.d26, fecha_corte: `${fecha(D.d26.fecha_corte)} (semana ${D.d26.se})` }, "Semanal (se revisa a diario)", "d26"],
     ["Dengue 2000–2025 por distrito y semana", D.dh, "Archivo fijo; se actualiza a mano"],
     ["Capacidad hospitalaria", D.camas && { ...D.camas, fecha_corte: `${fecha(D.camas.fecha_corte)} (${D.camas.periodo})` }, "Mensual, actualización manual", "camas"],
     ["Ocupación de camas, últimos 24 meses", D.camasSerie && { ...D.camasSerie, fecha_corte: `${fecha(D.camasSerie.fecha_corte)} (${mesTxt(D.camasSerie.serie.at(-1).mes)})` }, "Mensual, actualización manual (recalcula los 24 meses)"],
@@ -5845,10 +5875,10 @@ let listo;
 const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los datos de la carga inicial
 (async () => {
   mostrar();
-  const [gasto, inv, fen, obras, dh, d26, camas, mapa, ipc, camasSerie, ipress, pobreza, cortos, nombres, deps, revisadas, lluvia, tsm, enfen, nino12, imerg, temp, rios, censoRes, sisap, mensual, canasta, agro, agroDist] = await Promise.all(["gasto_piura.json",
+  const [gasto, inv, fen, obras, dh, d26, camas, mapa, ipc, camasSerie, ipress, pobreza, cortos, nombres, deps, revisadas, lluvia, tsm, enfen, nino12, imerg, temp, rios, censoRes, sisap, mensual, canasta, agro, agroDist, cdc] = await Promise.all(["gasto_piura.json",
     "inversiones_piura.json", "fen_piura.json", "infobras_piura.json", "dengue_historico.json", "dengue_2026.json", "camas_piura.json",
     "piura_distritos.json", "ipc_piura.json", "camas_serie.json", "ipress_piura.json", "lineas_pobreza.json", "nombres_cortos_obras.json", "nombres_entidades.json", "infobras_departamentos.json", "obras_revisadas.json",
-    "lluvia_piura.json", "tsm_paita.json", "enfen_comunicado.json", "nino12.json", "imerg_piura.json", "temperatura_piura.json", "rios_piura.json", "censo_resumen.json", "precios_sisap.json", "precios_mensual.json", "canasta_estimada.json", "agro_campanas.json", "agro_distritos.json"].map(cargar));
+    "lluvia_piura.json", "tsm_paita.json", "enfen_comunicado.json", "nino12.json", "imerg_piura.json", "temperatura_piura.json", "rios_piura.json", "censo_resumen.json", "precios_sisap.json", "precios_mensual.json", "canasta_estimada.json", "agro_campanas.json", "agro_distritos.json", "dengue_cdc.json"].map(cargar));
   // Sin ningún archivo (por ejemplo, la página abierta como archivo local, sin servidor) no hay nada que mostrar
   if (!gasto && !obras && !d26 && !camas) {
     listo();  // la pestaña Vulnerabilidad no depende de estos datos: que no se quede esperando
@@ -5861,7 +5891,7 @@ const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los d
   if (gasto) D.gasto = { ...gasto, rows: filas(gasto) };
   if (inv) { D.invMeta = inv; D.inv = Object.fromEntries(filas(inv).map(r => [r.cui, r])); }
   if (fen) D.fen = { ...fen, rows: filas(fen) };
-  Object.assign(D, { obras, dh, d26, camas, mapa, ipc, camasSerie, ipress, pobreza, cortos, nombres, deps, revisadas, lluvia, tsm, enfen, nino12, imerg, temp, rios, censoRes, sisap, mensual, canasta, agro, agroDist });
+  Object.assign(D, { obras, dh, d26, camas, mapa, ipc, camasSerie, ipress, pobreza, cortos, nombres, deps, revisadas, lluvia, tsm, enfen, nino12, imerg, temp, rios, censoRes, sisap, mensual, canasta, agro, agroDist, cdc });
   listo();
   // Nombres legibles de entidades: diccionario o, si falta, la regla sobre el nombre original
   if (gasto) for (const k in gasto.nombres.entidad) gasto.nombres.entidad[k] = nombres?.mef?.[k] || legible(gasto.nombres.entidad[k]);
@@ -5884,9 +5914,10 @@ const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los d
   pintarDenguePaneles();
   if (D.d26 || D.dh) graficoSemanas();
   const anios = [...new Set((dh?.filas || []).map(f => f[0]))].sort((a, b) => b - a);
-  opciones("f-anio", [...(d26?.distritos ? [[anioD(), `${anioD()} (DIRESA)`]] : []), ...anios.map(a => [String(a), String(a)])]);
-  // por defecto, el año en curso hasta la semana de la sala (ronda 14, 4: es la «situación»); si no hay sala, el último año completo
-  if (!d26?.distritos && anios.length) $("f-anio").value = String(anios[0]);
+  const hayAnio = D.cdc?.fecha_corte.startsWith(anioD()) || d26?.distritos;
+  opciones("f-anio", [...(hayAnio ? [[anioD(), `${anioD()} (${D.cdc?.fecha_corte.startsWith(anioD()) ? "CDC" : "DIRESA"})`]] : []), ...anios.map(a => [String(a), String(a)])]);
+  // por defecto, el año en curso (ronda 14, 4: es la «situación»); si no hay dato por distrito del año, el último año completo
+  if (!hayAnio && anios.length) $("f-anio").value = String(anios[0]);
   $("f-anio").onchange = pintarDistritos;
   if ($("f-anio").options.length) pintarDistritos();
   $("f-dx").onchange = graficoSemanas;

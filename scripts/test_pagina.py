@@ -123,6 +123,9 @@ def main():
                 rm = pg.evaluate("""() => ({ defecto: $('f-anio').value === (D.d26?.distritos ? String(anioD()) : String(Math.max(...D.dh.filas.map(f => f[0])))),
                   salud: !PESTANAS.includes('salud') && $('salud')?.closest('.pestana')?.id === 'dengue',
                   capaApagada: !$('capa-est').checked && !document.querySelector('#mapa-dengue .punto-mapa'),
+                  // ronda 15: con la sala diaria del CDC, todos sus distritos tienen ubigeo y la tarjeta del año la usa (la DIRESA, de respaldo)
+                  cdc: !D.cdc || (datosDistritos(anioD()).filas.every(f => f.ubigeo) && datosDistritos(anioD()).filas.length === D.cdc.distritos.length
+                    && [...document.querySelectorAll('#dengue-paneles .panel')].some(x => x.textContent.includes(num(D.cdc.totales.casos)) && /Respaldo: la sala de la DIRESA/.test(x.textContent))),
                   clases: [0, 1, 9, 10, 99, 100, 499, 500, 1999, 2000, 19626].map(claseCasos).join(),
                   leyenda: [...document.querySelectorAll('#leyenda-mapa span')].map(x => x.textContent).filter(t => / a \\d|o más/.test(t)).length === 5 })""")
                 # tabla de gasto (ronda 13, C15-C16): avance financiero acumulado junto al físico; clic en la cabecera ordena
@@ -136,7 +139,7 @@ def main():
                 revisar(rg == {"boton": True, "orden": True, "aria": "descending", "tramos": "Menos de 1 año|De 1 a 2 años|De 2 a 3 años|De 3 a 5 años|Más de 5 años"},
                         f"{ancho}px: tabla de gasto ordenable {rg}")
                 pg.evaluate("location.hash = '#salud'"); pg.wait_for_function("!$('dengue').hidden", timeout=5000)
-                revisar(rm == {"defecto": True, "clases": "-1,0,0,1,1,2,2,3,3,4,4", "leyenda": True, "salud": True, "capaApagada": True}, f"{ancho}px: mapa de dengue por distrito {rm}")
+                revisar(rm == {"defecto": True, "clases": "-1,0,0,1,1,2,2,3,3,4,4", "leyenda": True, "salud": True, "capaApagada": True, "cdc": True}, f"{ancho}px: mapa de dengue por distrito {rm}")
                 # Rótulos del gráfico semanal: cajas reales, sin choques entre ellas ni fuera del gráfico
                 pg.evaluate("location.hash = '#dengue'")
                 pg.wait_for_timeout(500)

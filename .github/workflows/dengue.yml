@@ -1,4 +1,5 @@
-# Dengue 2026: lee cada semana la sala situacional de la DIRESA Piura (PDF) y guarda docs/data/dengue_2026.json.
+# Dengue 2026: lee cada semana la sala situacional de la DIRESA Piura (PDF) y guarda docs/data/dengue_2026.json;
+# además, a diario, la sala diaria del CDC (casos por distrito) en docs/data/dengue_cdc.json.
 # La DIRESA publica la sala entre el lunes y el viernes, sin día fijo: se revisa a diario (unos 20 s); si no hay una nueva,
 # el script no cambia nada.
 name: Actualizar dengue
@@ -28,5 +29,13 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python scripts/test_dengue.py
       - run: python scripts/dengue_diresa.py
+      # Sala diaria del CDC (ronda 15): casos por distrito al día anterior. Opcional: si falla, se guardan igual los datos
+      # de la DIRESA y el último paso pone la ejecución en rojo para que GitHub avise
+      - id: cdc
+        run: python scripts/test_dengue_cdc.py && python scripts/dengue_cdc.py
+        continue-on-error: true
       - name: Guardar datos nuevos
         run: scripts/guardar_y_subir.sh "Actualiza dengue $(date -u +%F)" docs/data
+      - name: Revisar sala del CDC
+        if: steps.cdc.outcome == 'failure'
+        run: echo "Falló la lectura de la sala diaria del CDC (scripts/dengue_cdc.py); se conservan sus datos anteriores." && exit 1

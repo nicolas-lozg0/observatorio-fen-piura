@@ -10,7 +10,7 @@ set -u
 
 cd "$(dirname "$0")/.." || exit 1
 PY="${PYTHON:-python3}"
-ARCHIVOS="docs/data/infobras_piura.json docs/data/infobras_departamentos.json docs/data/camas_piura.json docs/data/camas_serie.json docs/data/ipress_piura.json docs/data/precios_sisap.json docs/data/precios_mensual.json docs/data/canasta_estimada.json docs/data/sisap_historial.json data/sisap_piura.json"
+ARCHIVOS="docs/data/dengue_cdc.json docs/data/infobras_piura.json docs/data/infobras_departamentos.json docs/data/camas_piura.json docs/data/camas_serie.json docs/data/ipress_piura.json docs/data/precios_sisap.json docs/data/precios_mensual.json docs/data/canasta_estimada.json docs/data/sisap_historial.json data/sisap_piura.json"
 PUSH=1
 [ "${1:-}" = "--sin-push" ] && PUSH=0
 
@@ -28,6 +28,8 @@ echo "== Trayendo la última versión del repositorio"
 git pull --rebase --autostash --quiet || { echo "No se pudo hacer git pull; revisa la conexión o los conflictos."; exit 1; }
 
 fallos=""
+echo "== CDC, sala diaria de dengue (respaldo de GitHub Actions: casos por distrito; unos 19 MB)"
+"$PY" scripts/test_dengue_cdc.py && "$PY" scripts/dengue_cdc.py || fallos="$fallos dengue_cdc.py"
 echo "== Infobras (descarga un Excel de ~57 MB; tarda unos 5 minutos)"
 "$PY" scripts/infobras.py || fallos="$fallos infobras.py"
 echo "== SUSALUD, camas (último mes publicado)"

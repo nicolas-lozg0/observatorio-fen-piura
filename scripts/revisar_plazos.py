@@ -11,7 +11,7 @@ from datetime import date, datetime
 from comun import DATOS, PERU, RAIZ
 
 # clave de PLAZOS → archivo de docs/data (el mismo que la página asigna a esa clave)
-ARCHIVOS = {"obras": "infobras_piura.json", "camas": "camas_piura.json", "gasto": "gasto_piura.json",
+ARCHIVOS = {"obras": "infobras_piura.json", "camas": "camas_piura.json", "gasto": "gasto_piura.json", "cdc": "dengue_cdc.json",
             "inv": "inversiones_piura.json", "fen": "fen_piura.json", "d26": "dengue_2026.json", "ipc": "ipc_piura.json",
             "lluvia": "lluvia_piura.json", "tsm": "tsm_paita.json", "enfen": "enfen_comunicado.json",
             "imerg": "imerg_piura.json", "nino12": "nino12.json", "temp": "temperatura_piura.json",
