@@ -5088,7 +5088,7 @@ function pintarResumen() {
       cifra: num(n), ud: `viviendas sin ${g("desague", "desagüe por red pública")} (${pctTxt(p)})`,
       mini: iconosVul(p, `${num(n)} viviendas sin desagüe por red pública: ${p < 10 ? decimos100(p)[0] : prop}`),
       frase: ds.length ? `En ${esc(ds[0][0])} llega a ${pctTxt(ds[0][1])}.` : "",
-      ver: ["#vulnerabilidad", "Ver vulnerabilidad"], pie: "INEI, Censos Nacionales 2025", calc: ["desague"] });
+      ver: ["#vulnerabilidad", "Ver vulnerabilidad"], pie: "INEI, Censos Nacionales 2025, datos entregados el 13/11/2026", calc: ["desague"] });
   }
   // Orden (ronda 20): primero lo que pesa en una emergencia (dengue, camas, vivienda); después la respuesta del Estado y la economía
   const ag = agroResumen();
