@@ -1,5 +1,6 @@
 """
-Índice de precios al consumidor (IPC) de Piura: variación mensual, acumulada en el año y en 12 meses.
+Índice de precios al consumidor (IPC) de Piura: variación mensual, acumulada en el año (frente a diciembre del año
+anterior) y en 12 meses (frente al mismo mes del año anterior), con las mismas tres del IPC nacional.
 
 Fuente: INEI, Informe Técnico mensual "Variación de los Indicadores de Precios de la Economía" (PDF), Cuadro 2
 ("Variación porcentual del IPC Nacional y de principales ciudades"). El INEI publica un informe cada mes (el día 1,
@@ -118,6 +119,9 @@ def verificar(serie):
             c = compuesta(por_mes[p]["mensual"] for p in en_anio)
             if abs(c - s["acumulada"]) > 0.06:
                 avisos.append(f"{s['mes']}: acumulada {s['acumulada']} frente a {c:.2f} compuesta")
+            c = compuesta(por_mes[p]["nacional_mensual"] for p in en_anio)
+            if s.get("nacional_acumulada") is not None and abs(c - s["nacional_acumulada"]) > 0.06:
+                avisos.append(f"{s['mes']}: acumulada nacional {s['nacional_acumulada']} frente a {c:.2f} compuesta")
     for mes, (mensual, doce) in CONTROL.items():
         if mes in por_mes and (por_mes[mes]["mensual"], por_mes[mes]["doce_meses"]) != (mensual, doce):
             avisos.append(f"{mes}: no coincide con el dato de control {mensual} y {doce}")
@@ -129,7 +133,8 @@ def main():
     ruta = DATOS / "ipc_piura.json"
     previo = json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else {"serie": []}
     serie = {s["mes"]: s for s in previo["serie"]}
-    leidos = {s["pdf"] for s in previo["serie"]}
+    # los meses guardados antes de que se leyera la acumulada nacional (Tarea 12) se vuelven a leer una vez
+    leidos = {s["pdf"] for s in previo["serie"] if "nacional_acumulada" in s}
 
     informes = [i for pagina in range(1, PAGINAS + 1) for i in listar(pagina)]
 
@@ -154,7 +159,7 @@ def main():
                 continue
             mes, piura, nac = r
             serie[mes] = {"mes": mes, "mensual": piura[0], "acumulada": piura[1], "doce_meses": piura[2],
-                          "nacional_mensual": nac[0], "nacional_doce_meses": nac[2],
+                          "nacional_mensual": nac[0], "nacional_acumulada": nac[1], "nacional_doce_meses": nac[2],
                           "publicado": "-".join(reversed(fecha_pub.split("/"))), "pdf": url}
             print(f"  {mes}: Piura {piura}, Nacional {nac}")
 

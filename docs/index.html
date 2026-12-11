@@ -1271,7 +1271,7 @@
         <div class="tabla"><table class="ancha min-640" id="tabla-canasta-res"></table></div>
         <h3>Inflación (IPC) de Piura, serie mensual</h3>
         <div class="tabla alta"><table class="ancha min-640">
-          <thead><tr><th>Mes</th><th class="n">Variación mensual</th><th class="n">Acumulada en el año</th>
+          <thead><tr><th>Mes</th><th class="n">Variación mensual</th><th class="n">Acumulada en el año (vs. dic. anterior)</th>
             <th class="n">En 12 meses</th><th class="n">Nacional, en 12 meses</th><th>Informe</th></tr></thead>
           <tbody id="ipc-cuerpo"></tbody>
         </table></div>
@@ -1574,6 +1574,9 @@
           <li><strong>02/12/2026.</strong> Se agregan la pestaña Agro, el gráfico de puntos por sector y el piloto de terreno.</li>
           <li><strong>03/12/2026.</strong> Zonas censales en el gráfico de puntos y su mapa, con nombre de lugar; las manzanas
             dispersas (código 9999), que antes quedaban fuera (39.567 personas), entran en el total de su zona.</li>
+          <li><strong>10/12/2026.</strong> Inflación: además de la variación mensual y la anual (12 meses, frente al mismo mes del año
+            anterior), se muestra la acumulada en el año (frente a diciembre del año anterior), para Piura y para el país, leída del
+            mismo Cuadro 2 del INEI.</li>
         </ul>
         <h3>Glosario</h3>
         <dl id="glosario" class="metodo"></dl>
@@ -1629,7 +1632,8 @@ const DEFINICIONES = {
   fisico: ["Avance físico", "Porcentaje de la obra ya construida, según la entidad (Formato 12-B del MEF)."],
   brecha: ["Más pagado que construido", "Proyectos de Piura cuyo avance financiero acumulado supera a su avance físico en más de 30 puntos, según el MEF."],
   ipc: ["IPC", "Índice de precios al consumidor: mide cómo cambia el precio de la canasta que compran los hogares."],
-  doce: ["Variación en 12 meses", "Cuánto cambiaron los precios frente al mismo mes del año anterior."],
+  doce: ["Anual (12 meses)", "Cuánto cambiaron los precios frente al mismo mes del año anterior. Es la cifra que se suele llamar «inflación anual»."],
+  acum: ["Acumulada en el año", "Cuánto cambiaron los precios desde diciembre del año anterior. En enero coincide con la variación mensual y en diciembre, con la anual."],
   mensual: ["Variación mensual", "Cuánto cambiaron los precios frente al mes anterior."],
   enfen: ["ENFEN", "Comisión Multisectorial encargada del Estudio Nacional del Fenómeno El Niño. Declara el estado del sistema de alerta ante El Niño y La Niña costeros (no activo, vigilancia o alerta) en sus comunicados oficiales, por lo general cada quince días. Se muestra el estado del último comunicado, tal como aparece en su encabezado."],
   temp: ["Temperatura del aire", "Temperatura máxima diaria del aire a 2 m en la ciudad de Piura, de Open-Meteo, en una celda de unos 10 km. No es una estación: la estación convencional de la ciudad (San Miguel, Senamhi) publica pocos días y no tiene normales en línea. Dos tramos: el reanálisis ERA5-Land (Copernicus/ECMWF) hasta su último día (llega con unos 7 días de retraso) y, de ahí hasta ayer, el modelo de pronóstico de Open-Meteo, que marca algo menos que el reanálisis: se le suma su diferencia media con ERA5-Land en los últimos 30 días que tienen los dos (unos +0,5 °C). Esos últimos días son una estimación. Toda la tarjeta usa una sola medida: el promedio móvil de las máximas de 7 días. Lo normal es la mediana de ese promedio en 1991-2020, juntando los 30 años y ±7 días alrededor de la fecha (unas 450 semanas); la franja gris va del percentil 10 al 90. Anomalía = promedio de los últimos 7 días − mediana; «cerca de lo normal» si no pasa de 0,5 °C. El sombreado naranja marca cuánto pasa 2026 sobre la mediana (azul si va por debajo). 1997 (Niño extraordinario 1997-98) y 2016 (meses antes del Niño costero 2017), con la misma medida y del mismo reanálisis; en el celular no se dibujan. Verificación (ronda 20): con estaciones, 2026 también está más caliente que 1997 a esta fecha (aeropuerto de Piura en 1997, según NOAA GHCN-Daily; Bernal, Senamhi, en 2026)."],
@@ -4363,12 +4367,13 @@ function panelIPC() {
   const p = D.ipc;
   if (!p?.serie?.length) return sinDatos("Inflación en Piura", "precios del INEI");
   const u = p.serie.at(-1), pie = `INEI, ${mesTxt(u.mes)}, publicado el ${fecha(u.publicado)}`;
-  return panel({ id: "panel-ipc", titulo: tituloIPC(u), clase: "ancho", vence: "ipc", calc: ["mensual", "doce"], pie,
+  return panel({ id: "panel-ipc", titulo: tituloIPC(u), clase: "ancho", vence: "ipc", calc: ["mensual", "acum", "doce"], pie,
     extra: `<div class="cifras-ipc">
-        <div><div class="et">Variación mensual</div><div class="cifra">${pct2(u.mensual)}</div><div class="ud">${mesTxt(u.mes)}; nacional ${pct2(u.nacional_mensual)}</div></div>
-        <div><div class="et">En 12 meses</div><div class="cifra">${pct2(u.doce_meses)}</div><div class="ud">nacional ${pct2(u.nacional_doce_meses)}</div></div></div>
-      <div class="filtros filtros-ipc"><label>Gráfico<select id="f-ipc-graf"><option value="anual">Inflación anual frente al país</option>
-        <option value="mensual">Variación mensual</option></select></label></div>
+        <div><div class="et">${g("mensual")}</div><div class="cifra">${pct2(u.mensual)}</div><div class="ud">${mesTxt(u.mes)} frente al mes anterior; nacional ${pct2(u.nacional_mensual)}</div></div>
+        <div><div class="et">${g("acum", "Acumulada en el año (vs. dic. anterior)")}</div><div class="cifra">${pct2(u.acumulada)}</div><div class="ud">${u.mes.endsWith("-01") ? "solo enero" : `de enero a ${MES_LARGO(+u.mes.slice(5))}`}; nacional ${u.nacional_acumulada == null ? "sin dato" : pct2(u.nacional_acumulada)}</div></div>
+        <div><div class="et">${g("doce")}</div><div class="cifra">${pct2(u.doce_meses)}</div><div class="ud">frente a ${mesTxt(`${+u.mes.slice(0, 4) - 1}${u.mes.slice(4)}`)}; nacional ${pct2(u.nacional_doce_meses)}</div></div></div>
+      <div class="filtros filtros-ipc"><label>Gráfico<select id="f-ipc-graf"><option value="anual">Inflación anual (12 meses) frente al país</option>
+        <option value="acumulada">Acumulada en el año frente al país</option><option value="mensual">Variación mensual</option></select></label></div>
       <div id="ipc-leyenda"></div><div class="grafico" id="g-ipc"></div>` });
 }
 function activarIPC() {
@@ -4718,6 +4723,11 @@ function graficosIPC() {
     $("ipc-leyenda").innerHTML = `<div class="leyenda"><span style="--c:var(--acento)">Piura</span><span style="--c:var(--comp1)">Nacional</span></div>`;
     graficoMeses($("g-ipc"), meses, [{ nombre: "Piura", color: "var(--acento)", principal: true, v: s.map(x => x.doce_meses) },
       { nombre: "Nacional", color: "var(--comp1)", ancho: 1.75, v: s.map(x => x.nacional_doce_meses) }]);
+  } else if (ipcGraf === "acumulada") {
+    $("ipc-leyenda").innerHTML = `<div class="leyenda"><span style="--c:var(--acento)">Piura</span><span style="--c:var(--comp1)">Nacional</span></div>
+      <p class="nota antes-grafico">Variación desde diciembre del año anterior: cada enero vuelve a empezar desde la variación de ese mes.</p>`;
+    graficoMeses($("g-ipc"), meses, [{ nombre: "Piura", color: "var(--acento)", principal: true, v: s.map(x => x.acumulada) },
+      { nombre: "Nacional", color: "var(--comp1)", ancho: 1.75, v: s.map(x => x.nacional_acumulada ?? null) }]);
   } else {
     $("ipc-leyenda").innerHTML = `<p class="nota antes-grafico">Variación de cada mes frente al anterior. Barras hacia abajo: meses en que los precios bajaron.</p>`;
     graficoMeses($("g-ipc"), meses, [{ nombre: "Piura, variación mensual", color: "var(--acento)", v: s.map(x => x.mensual) }], "barras");
