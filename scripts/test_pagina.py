@@ -547,7 +547,18 @@ def main():
                 $('f-pts-x').value = 'c:a'; $('f-pts-x').dispatchEvent(new Event('change'));
                 $('f-pts-prov').checked = true; $('f-pts-prov').dispatchEvent(new Event('change')); await espera(200);
                 r.custom = !/CHIRPS/.test($('vul-comp-nota').textContent) && document.querySelectorAll('#pts-leyenda .circulo').length >= 5;
-                $('f-pts-prov').checked = false; $('pts-personalizar').open = false;
+                $('f-pts-prov').checked = false; $('f-pts-prov').dispatchEvent(new Event('change')); await espera(200);
+                // eje vertical (Tarea 12): con «Personalizar» en uso, cambiar el indicador cambia el rótulo, la unidad y la escala
+                const ejeY = () => ({ rot: $('pts-grafico').querySelector('.eje-y').textContent,
+                  tope: Math.max(...[...document.querySelectorAll('#pts-grafico text.tick[text-anchor="end"]')].map(t => +t.textContent.replace(/\\./g, '').replace(',', '.'))) });
+                $('f-vul').value = 'r'; cambiarVul({ target: $('f-vul') }); await espera(300);
+                const eDias = ejeY();
+                $('f-vul').value = 'i'; cambiarVul({ target: $('f-vul') }); await espera(300);
+                const ePiso = ejeY();
+                r.ejeY = eDias.rot.startsWith('Días sin agua') && eDias.rot.includes('(días, promedio)') && eDias.tope <= 7
+                  && ePiso.rot.startsWith('Viviendas con piso de tierra') && ePiso.rot.includes('% de viviendas') && ePiso.tope > 7
+                  && $('pts-grafico')._pintado.X.i?.k === 'a' || JSON.stringify([eDias, ePiso]);
+                $('pts-personalizar').open = false;
                 $('f-pregunta').value = 'a'; $('f-pregunta').dispatchEvent(new Event('change')); await espera(300);
                 r.vuelve = $('pts-grafico')._pintado.X.lluvia && /CHIRPS/.test($('vul-comp-nota').textContent);
                 // correlación: recta creciente = 1, decreciente = −1; el peso cambia el resultado
@@ -636,7 +647,7 @@ def main():
                 r.barras = !$('vista-barras').hidden && $('vista-puntos').hidden;
                 return r; }""")
             revisar(rx == {"vista": True, "puntos": True, "cuadrante": True, "etiquetas": True, "ejes": True, "sinCoef": True, "chirps": True,
-                           "pregunta": True, "otra": True, "custom": True, "vuelve": True, "corr": "1.000,-1.000|0.866,0.739", "debil": True, "concordancia": True, "bordes": True, "barras": True,
+                           "pregunta": True, "otra": True, "custom": True, "ejeY": True, "vuelve": True, "corr": "1.000,-1.000|0.866,0.739", "debil": True, "concordancia": True, "bordes": True, "barras": True,
                            "sectoresDefecto": True, "sectores": True, "mapaSectores": True, "distrito": True, "mapaDirecto": True, "terreno": True},
                     f"vulnerabilidad, gráfico de puntos: {rx}")
             # Íconos con un indicador bajo (no sabe leer ni escribir, 2 %): cuadrícula de 100 con su frase y texto alternativo,

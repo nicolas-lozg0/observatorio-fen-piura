@@ -2754,6 +2754,7 @@ const GRUPOS_SELECTOR = { agua: "Agua y saneamiento", vivienda: "Vivienda", hoga
 const TOPE_MAG = { dias: 7, horas: 168 };
 const esMag = i => !!TOPE_MAG[i.unidad];
 const valVul = (i, n, d) => esMag(i) ? (d > 0 ? n / d : null) : pct(n, d);
+const unidadTxt = i => i.unidad === "dias" ? "días" : i.unidad;  // el JSON guarda «dias» sin tilde; en pantalla, con tilde
 const fmtVul = (i, v) => v == null ? "sin dato" : i.unidad === "dias" ? `${num(v, 1)} ${Math.abs(v - 1) < 0.05 ? "día" : "días"}`
   : i.unidad === "horas" ? `${num(v, 0)} horas` : pctTxt(v);
 // largo de una barra de 0 a 100: el % o la parte del máximo posible (7 días, 168 horas)
@@ -2871,7 +2872,7 @@ async function crearVul() {
   for (const i of D.censo.indicadores) DEFINICIONES["vul_" + i.k] = [i.rotulo, `Numerador: ${i.numerador}. Denominador: ${i.denominador}.`];
   const s = $("f-vul"), sl = $("f-loc");
   s.innerHTML = Object.entries(GRUPOS_SELECTOR).map(([g_, nombre]) => `<optgroup label="${nombre}">${D.censo.indicadores.filter(i => i.grupo === g_)
-    .map(i => `<option value="${i.k}">${esc(i.rotulo)}${esMag(i) ? ` (${i.unidad})` : ""}</option>`).join("")}</optgroup>`).join("");
+    .map(i => `<option value="${i.k}">${esc(i.rotulo)}${esMag(i) ? ` (${unidadTxt(i)})` : ""}</option>`).join("")}</optgroup>`).join("");
   $("f-orden-loc").value = grupoVul().orden;
   sl.innerHTML = D.censo.localidades.map(x => `<option value="${x.id}">${esc(x.nombre)}</option>`).join("");
   s.disabled = sl.disabled = $("f-vista-vul").disabled = false;
@@ -3157,6 +3158,8 @@ function cambiarVul(ev) {
   sv.querySelector('[value="num"]').disabled = mag;
   if (mag && vulVista === "num") { vulVista = sv.value = "pct"; }
   if (ev?.target?.id === "f-vul") $("f-orden-loc").value = grupoVul().orden;  // orden inicial de las barras según el grupo
+  // con «Personalizar» en uso, el eje vertical sigue al indicador elegido (antes se quedaba en el anterior: Tarea 12); el horizontal se respeta
+  if (ptsCustom && $("f-pts-y")) $("f-pts-y").value = `c:${vulInd().k}`;
   for (const n of ["h9", "h10", "mz"]) vulCapas[n]?.clearLayers().addData(visibles(n));  // cambia qué elementos tienen base suficiente
   vulP?.then(m => { if (m) { m.closePopup(); quitarResalte(m); vulNivel(m); } });
   pintarVulTextos();
@@ -3534,7 +3537,7 @@ const ptsVar = v => { const [t, k] = v.split(":");
   return t === "ll" ? { lluvia: true, anio: +k } : t === "t" ? { terreno: k } : t === "c" ? { i: D.censo.indicadores.find(x => x.k === k) } : { tot: t }; };
 const ptsRotulo = V => V.terreno ? (V.terreno === "rel" ? "Altura relativa (m; negativa = más bajo que su entorno)" : "Pendiente del terreno (%)")
   : V.lluvia ? `Lluvia de enero a abril de ${V.anio} (${lluviaUnidad()})` : V.tot ? (V.tot === "v" ? "Viviendas" : "Población (personas)")
-  : `${tituloVul(V.i)} (${esMag(V.i) ? `${V.i.unidad}, promedio` : `% de ${UNIDAD[V.i.tipo][1]}`})`;
+  : `${tituloVul(V.i)} (${esMag(V.i) ? `${unidadTxt(V.i)}, promedio` : `% de ${UNIDAD[V.i.tipo][1]}`})`;
 const ptsFmt = (V, v) => V.terreno ? (V.terreno === "rel" ? `${v > 0.05 ? "+" : v < -0.05 ? "−" : ""}${num(Math.abs(v), 1)} m` : `${num(v, 1)} %`) : V.lluvia ? lluviaTxt(v) : V.tot ? num(v) : fmtVul(V.i, v);
 // nombre de la variable dentro de una frase: «la lluvia de 2017», «el porcentaje de viviendas sin desagüe por red pública»
 const ptsNombre = V => V.terreno ? (V.terreno === "rel" ? "la altura relativa" : "la pendiente") : V.lluvia ? `la lluvia de enero a abril de ${V.anio}` : V.tot ? (V.tot === "v" ? "el número de viviendas" : "la población")
@@ -3799,7 +3802,7 @@ function iniciarPuntos() {
   if (ptsIniciado || !D.censo || !lluviaSect) return;
   ptsIniciado = true;
   const opts = Object.entries(GRUPOS_SELECTOR).map(([g_, nombre]) => `<optgroup label="${nombre}">${D.censo.indicadores.filter(i => i.grupo === g_)
-    .map(i => `<option value="c:${i.k}">${esc(i.rotulo)}${esMag(i) ? ` (${i.unidad})` : ""}</option>`).join("")}</optgroup>`).join("")
+    .map(i => `<option value="c:${i.k}">${esc(i.rotulo)}${esMag(i) ? ` (${unidadTxt(i)})` : ""}</option>`).join("")}</optgroup>`).join("")
     + `<optgroup label="Lluvia de enero a abril">${lluviaSect.anios.map(a => `<option value="ll:${a}">Lluvia ${a}</option>`).join("")}</optgroup>`
     + `<optgroup label="Terreno (zonas y hexágonos del norte de Piura)"><option value="t:rel">Altura relativa del terreno</option><option value="t:pend">Pendiente del terreno</option></optgroup>`
     + `<optgroup label="Tamaño"><option value="v">Viviendas</option><option value="p">Población</option></optgroup>`;
@@ -4033,7 +4036,7 @@ function pintarVulDetalle() {
   const c = D.censo, k = c.coincidencia, val = c.validaciones, malas = val.filter(v => v.filas_con_diferencia);
   const pm = c.localidades.find(x => x.id === "metro");
   $("vul-indicadores").innerHTML = Object.entries(GRUPOS_SELECTOR).map(([g_, nombre]) => `<tr class="grupo-fila"><th colspan="4">${nombre}</th></tr>` +
-    c.indicadores.filter(i => i.grupo === g_).map(i => `<tr><td>${esc(i.rotulo)}<span class="casos">${esMag(i) ? `${i.unidad} por semana (promedio)`
+    c.indicadores.filter(i => i.grupo === g_).map(i => `<tr><td>${esc(i.rotulo)}<span class="casos">${esMag(i) ? `${unidadTxt(i)} por semana (promedio)`
       : `% de ${UNIDAD[i.tipo][1]}`}</span></td><td>${esc(i.numerador)}${i.nota ? ` <span class="nota">${esc(i.nota)}</span>` : ""}</td><td>${esc(i.denominador)}</td><td class="n">${
       vulPct(i, pm[i.k])}${i.rango ? `<span class="casos">${rangoTxt(i, pm[i.k])}</span>` : ""}</td></tr>`).join("")).join("");
   $("vul-notas").innerHTML = [
