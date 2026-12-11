@@ -441,17 +441,17 @@ def main():
                     return fs.length === ls.length && ps.every((p, j) => !j || ps[j - 1] >= p) && fs.filter(f => f.classList.contains('sel')).length === 1
                       && fs.every(f => f.querySelectorAll('.par-barra').length === 2 && /\\d viviendas/.test(f.querySelector('small').textContent))
                       && $('vul-prom').textContent.includes(pctTxt(prom)) && !$('vul-detallado').open; })(),
-                  borde: hexEstilo(conA([0, 100])).weight > 0 && hexEstilo(conA([0, 100])).fillOpacity === 1,
+                  // transparencia según viviendas del sector de 350 m (ronda 13, B1)
+                  borde: hexEstilo(conA([0, 100])).weight > 0 && hexEstilo(conA([0, 100])).fillOpacity === opacViv(h.properties.v)
+                    && [30, 99, 100, 249, 250, 499, 500, 9000].map(opacViv).join() === '0.35,0.35,0.6,0.6,0.8,0.8,1,1',
                   multiplicar: getComputedStyle(document.querySelector('#mapa-vul .leaflet-tile-pane')).mixBlendMode,
                   hex30: hexVisibles().features.every(x => x.properties[vulInd().k][1] >= 30),
-                  // una fila de casas por distrito, de mayor a menor %, con 10 casas y su texto alternativo; sin la línea del total
-                  frases: (() => { const fs = [...document.querySelectorAll('#vul-frases .fila-casas')], ds = Object.values(D.censo.distritos);
-                    const ps = fs.map(f => +f.querySelector('p').textContent.match(/\\(([\\d,]+) %\\)/)[1].replace(',', '.'));
-                    return fs.length === ds.length && ds.every(x => fs.some(f => f.querySelector('p').textContent.startsWith(lugar(x.nombre) + ':')))
-                      && ps.every((p, j) => !j || ps[j - 1] >= p) && fs.every(f => { const s = f.querySelector('svg');
-                        return s.getAttribute('role') === 'img' && s.getAttribute('aria-label') + '.' === f.querySelector('p').textContent
-                          && s.getAttribute('focusable') === 'false' && s.querySelectorAll('.base path').length === 10; })
-                      && !/En toda/.test($('vul-frases').textContent); })(),
+                  // una línea por distrito, de mayor a menor %, sin íconos (ronda 13, B8); la base del % va en la definición punteada
+                  frases: (() => { const fs = [...document.querySelectorAll('#vul-frases .vul-lineas li')], ds = Object.values(D.censo.distritos);
+                    const ps = fs.map(f => +f.querySelector('b').textContent.replace(/[^\d,]/g, '').replace(',', '.'));
+                    return fs.length === ds.length && ds.every(x => fs.some(f => f.textContent.trim().startsWith(lugar(x.nombre))))
+                      && ps.every((p, j) => !j || ps[j - 1] >= p) && !document.querySelector('#vul-frases svg, #vul-frases .fila-casas')
+                      && /Porcentaje sobre/.test(document.querySelector('#vul-cifra button.termino')?.dataset.tip || ''); })(),
                   decimos: [decimos(31.9), decimos(3), decimos(98.1), decimos(100), decimos(12)].map(x => x.join('|')),
                   // los 5 sectores: más de la mitad afectada, de mayor a menor número, con su barra y su cifra
                   criticos: (() => { const ids = [...document.querySelectorAll('#vul-criticos [data-hex]')].map(b => b.dataset.hex);
@@ -695,15 +695,9 @@ def main():
             # barras por distrito con la misma escala, sectores ordenados por número con al menos 200 personas y sin «Sector sin nombre»
             rb = pg.evaluate("""async () => { const espera = ms => new Promise(r => setTimeout(r, ms)), r = {};
                 $('f-vul').value = 'an'; cambiarVul({ target: $('f-vul') }); await espera(400);
-                const g = document.querySelector('#vul-frases .grilla100 svg'), bs = [...document.querySelectorAll('#vul-frases .fila-barra')];
-                r.grilla = !!g && g.querySelectorAll('.base path').length === 100 && /de cada 100/.test(g.getAttribute('aria-label'))
-                  && g.querySelectorAll('.relleno path').length === (p => Math.floor(p) + (p % 1 >= .25 ? 1 : 0))(pct(...vulTotal('an').slice(0, 2)));
-                // tira de puntos: un punto por distrito, la marca de la ciudad, sin barras; etiquetas sin superponerse
-                const ets = [...document.querySelectorAll('#vul-tira .et')].map(e => e.getBoundingClientRect());
-                r.tira = document.querySelectorAll('#vul-tira circle').length === 3 && !!document.querySelector('#vul-tira .total') && !bs.length
-                  && !document.querySelector('#vul-frases .fila-casas') && /de cada 100/.test(document.querySelector('#vul-tira svg').getAttribute('aria-label'))
-                  && /^Va de .+ a .+\\.$/.test(document.querySelector('.tira-frase').textContent)
-                  && ets.every((p, a) => ets.every((q, b) => a === b || p.right <= q.left + .5 || q.right <= p.left + .5 || p.bottom <= q.top + .5 || q.bottom <= p.top + .5));
+                // con un indicador bajo, las mismas líneas por distrito (ya no cuadrícula de 100 ni tira de puntos)
+                r.lineas = document.querySelectorAll('#vul-frases .vul-lineas li').length === 3 && !document.querySelector('#vul-frases svg')
+                  && $('vul-cifra').textContent.includes(pctTxt(pct(...vulTotal('an').slice(0, 2))));
                 // íconos parciales: recortados (clipPath) en el mismo color, sin opacidad; bajo un cuarto de ícono, nada
                 r.parcial = /clipPath/.test(casasSvg(33)) && !/fill-opacity/.test(casasSvg(33)) && !/clipPath/.test(casasSvg(32)) && casasSvg(32).match(/<path/g).length === 13;
                 const ids = [...document.querySelectorAll('#vul-criticos [data-hex]')].map(b => b.dataset.hex), hs = ids.map(id => D.censo.hexagonos.features.find(x => x.id === id).properties.an);
@@ -713,7 +707,7 @@ def main():
                 r.sinNombre = !document.body.textContent.includes('Sector sin nombre') && D.censo.hexagonos.features.every(h => h.properties.n);
                 $('f-vul').value = 'a'; cambiarVul({ target: $('f-vul') }); await espera(300);
                 return r; }""")
-            revisar(rb == {"grilla": True, "tira": True, "parcial": True, "sectores": True, "decimos100": "2 de cada 100|true;menos de 1 de cada 100|false;1 de cada 100|false",
+            revisar(rb == {"lineas": True, "parcial": True, "sectores": True, "decimos100": "2 de cada 100|true;menos de 1 de cada 100|false;1 de cada 100|false",
                            "tope": "3,10,1,10", "sinNombre": True}, f"vulnerabilidad, íconos con indicador bajo: {rb}")
             # Sincronía: con cada localidad y cada indicador (26 × 23), todos los bloques muestran el mismo indicador y la misma cifra
             # total: título, cifra, frases (con su ícono), leyenda (reparto en servicios; simple en población), mapa (color del
@@ -729,25 +723,20 @@ def main():
                     combinaciones++;
                     // pT: el valor del indicador (% o, en días y horas, el promedio); mag: días u horas (sin íconos ni «de cada 10»)
                     const i = vulInd(), t = vulTotal(i.k), loc = locActual(), metro = vulLoc === 'metro', gr = grupoVul(i), pT = valVul(i, t[0], t[1]), mag = esMag(i);
-                    const filasF = [...document.querySelectorAll('#vul-frases .fila-casas')];
+                    const filasF = [...document.querySelectorAll('#vul-frases .vul-lineas li')];
                     let capa = vulCapas[nivelDe(m)], l; capa?.eachLayer(x => { l ||= x; });
                     const sel = document.querySelector('#vul-localidades .par.sel');
                     const fila = document.querySelector(`#vul-tabla-loc tr[data-loc="${vulLoc}"]`), punto = datosPuntos('c:' + i.k, 'c:' + i.k).find(q => q.id === vulLoc);
-                    const bajo = escala100(i), filasB = [...document.querySelectorAll('#vul-frases .fila-barra')], grilla = document.querySelector('#vul-frases .grilla100');
+                    const bajo = escala100(i);
                     // la línea de detalle (tablas, fuente y «Cómo se calcula», con textos generales) no cuenta
                     const sinPie = (() => { const c = $('vul-lluvia-panel').cloneNode(true); c.querySelectorAll('.vul-pie-linea, #vul-pie, #vul-calculo').forEach(e => e.remove()); return c.textContent; })();
                     const textoPob = ['vul-resumen', 'vul-mapa', 'vul-sectores'].map(id => $(id).textContent).join(' ') + ' ' + sinPie;
                     const ok = {
                       titulo: $('vul-titulo').textContent === tituloVul(i),
                       cifra: $('vul-cifra').textContent.includes(vulPct(i, t)) && $('vul-cifra').textContent.includes(num(mag ? t[1] : t[0])),
-                      frases: mag ? filasF.length === (metro ? 3 : 2) && filasF.every(f => f.querySelectorAll('svg.semana text').length === 7 && / a la semana sin agua$/.test(f.querySelector('p').textContent))
-                          && (metro || filasF[0].textContent.startsWith(loc.nombre + ':') && filasF[0].textContent.includes(cifraMag(i, pT)))
-                        : bajo ? !filasF.length && document.querySelectorAll('#vul-tira circle').length === (metro ? 3 : 1) && grilla?.textContent.includes(pctTxt(pT))
-                          && grilla.querySelector('path').getAttribute('d') === (gr.icono === 'persona' ? PERSONA : CASA)
-                          && (metro || document.querySelector('#vul-tira .et-total').textContent.startsWith(loc.nombre))
-                        : (metro ? filasF.length === 3 : filasF[0]?.querySelector('p').textContent.startsWith(loc.nombre + ':')
-                          && filasF[0].querySelector('p').textContent.includes(pctTxt(pT)))
-                        && filasF.every(f => f.querySelector('path').getAttribute('d') === (gr.icono === 'persona' ? PERSONA : CASA)),
+                      // una línea por distrito en la ciudad; fuera de ella, la Ciudad de Piura como referencia; la localidad en la cifra
+                      frases: (metro ? filasF.length === 3 : filasF.length === 1 && filasF[0].classList.contains('ref') && filasF[0].textContent.includes('Ciudad de Piura'))
+                        && $('vul-cifra').textContent.includes(loc.nombre + ':') && !document.querySelector('#vul-frases svg'),
                       // sobre el mapa, la leyenda compacta; el reparto, en la columna izquierda (solo servicios, vivienda y hogar)
                       leyenda: !!document.querySelector('#vul-leyenda .leyenda-pob') && (gr.reparto ? !!document.querySelector('#vul-reparto .reparto') && $('vul-reparto').textContent.includes(nombreTexto(loc))
                         : !document.querySelector('#vul-reparto .reparto')),
@@ -798,8 +787,8 @@ def main():
                 // Otra localidad: se carga su archivo, la tabla la marca, las frases la nombran y se ve un solo nivel; el resalte se va
                 $('f-loc').value = 'catacaos'; await cambiarLoc(); await espera(300);
                 r.loc = !!vulDatos.catacaos?.h9 && document.querySelector('#vul-localidades .par.sel')?.textContent.includes('Catacaos')
-                  && document.querySelector('#vul-frases .fila-casas p').textContent.startsWith('Catacaos:')
-                  && document.querySelectorAll('#vul-frases .fila-casas').length === 2 && !vulCapas.resalte
+                  && $('vul-cifra').textContent.includes('Catacaos:')
+                  && document.querySelectorAll('#vul-frases .vul-lineas li').length === 1 && !vulCapas.resalte
                   && document.querySelector('#vul-reparto .frase-barra').textContent.includes('de Catacaos')
                   && ['h9', 'h10', 'mz'].filter(n => vulCapas[n] && m.hasLayer(vulCapas[n])).length === 1;
                 m.setZoom(15); await espera(300); await vulNivel(m);
