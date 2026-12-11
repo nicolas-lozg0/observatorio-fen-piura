@@ -887,6 +887,7 @@
   .leyenda span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px;
     background: var(--c); vertical-align: middle; margin-right: var(--e2); }
   .leyenda.cajas span::before { width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--linea); }
+  .leyenda.cajas .sin-dato-mapa::before { background: transparent; box-shadow: none; border: 1px dashed var(--texto-3); }
   .globo { position: absolute; pointer-events: none; background: var(--superficie); border-radius: var(--r-control);
     padding: var(--e2) var(--e3); font-size: var(--t-sm); box-shadow: var(--sombra-flotante); white-space: nowrap; display: none; z-index: 2; }
   #mapa { width: 100%; max-width: 440px; margin: 0 auto; }  /* el mapa de Piura es más alto que ancho: se limita para no alargar la pestaña */
@@ -2292,7 +2293,8 @@ function graficoSemanas() {
   });
   zona.addEventListener("pointerleave", () => { globo.style.display = "none"; guia.setAttribute("visibility", "hidden"); });
   const enGrafico = D.d26?.serie?.find(x => x[0] === D.d26.se)?.[1];  // casos de la semana en curso en el gráfico
-  $("pie-semanas").innerHTML = aviso("d26") + `${anioD()}: DIRESA Piura, SE ${D.d26?.se ?? "—"}, datos al ${fecha(D.d26?.fecha_corte)}.
+  // el aviso va en su propia línea: pegado al texto se leía «25/11/20262026:» (ronda 13, C14)
+  $("pie-semanas").innerHTML = (aviso("d26") ? aviso("d26") + "<br>" : "") + `${anioD()}: DIRESA Piura, SE ${D.d26?.se ?? "—"}, datos al ${fecha(D.d26?.fecha_corte)}.
     ${ANIOS_BROTE.join(", ")}: CDC-Minsa, datos al ${fecha(D.dh?.fecha_corte)}.` +
     // La semana en curso sale de dos tablas de la misma sala que pueden no coincidir: se explica, sin elegir una
     (D.d26?.totales && enGrafico != null && enGrafico !== D.d26.totales.semana ?
@@ -2363,10 +2365,7 @@ function pintarMapa(r, anio) {
   if (val["200115"] != null) val["200101"] = (val["200101"] || 0) + val["200115"];
   // Sin dato solo en el año en curso (distritos agrupados como "otros"); en años anteriores, no figurar = 0 casos
   if (!r.sinDato) for (const u in m.distritos) val[u] ??= 0;
-  const positivos = Object.entries(val).filter(([u, v]) => v > 0 && m.distritos[u]).map(([, v]) => v).sort((a, b) => a - b);
-  // Cinco clases por quintiles de los distritos con casos
-  const cortes = [.2, .4, .6, .8].map(q => positivos[Math.floor(q * (positivos.length - 1))] ?? 0);
-  const clase = v => v > 0 ? 1 + cortes.filter(c => v > c).length : 0;
+  const clase = v => 1 + claseCasos(v);  // 0: sin casos; 1 a 5: rangos fijos (los mismos en todos los años)
   const tonos = ["var(--neutro)", "var(--q1)", "var(--q2)", "var(--q3)", "var(--q4)", "var(--q5)"];
   el.innerHTML = `<svg viewBox="${m.viewBox}" role="img" aria-label="Mapa de casos de dengue por distrito, ${anio}">
     <defs><pattern id="rayado" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -2388,17 +2387,16 @@ function pintarMapa(r, anio) {
     });
     p.addEventListener("pointerleave", () => globo.style.display = "none");
   });
-  const lim = [(positivos[0] ?? 1) - 1, ...cortes, positivos.at(-1) ?? 0];
-  const rangos = [1, 2, 3, 4, 5].map(k => [lim[k - 1] + 1, lim[k]]).filter(([a, b]) => b >= a);
   const hayCero = Object.entries(val).some(([u, v]) => v === 0 && m.distritos[u]);
   const hayNulo = Object.keys(m.distritos).some(u => val[u] == null);
   $("titulo-mapa").innerHTML = `Casos de dengue por distrito, ${anio} (confirmados y probables). El color indica el número de
-    casos, no la tasa.`;
+    casos, no la tasa; los rangos son los mismos en todos los años.`;
   $("leyenda-mapa").innerHTML =
     (hayNulo ? `<span style="--c:repeating-linear-gradient(45deg, var(--texto-3) 0 1px, var(--superficie) 1px 4px)">sin dato</span>` : "") +
     (hayCero ? `<span style="--c:var(--neutro)">0 casos</span>` : "") +
-    rangos.map(([a, b], i) => `<span style="--c:${tonos[i + 1]}">${a === b ? num(a) : `${num(a)} a ${num(b)}`} casos</span>`).join("");
-  $("nota-mapa").innerHTML = `Mapa. Los rangos agrupan en cinco partes iguales a los distritos con casos. ${r.nota ? r.nota + " " : ""}
+    RANGOS_CASOS.map((t, i) => `<span style="--c:${tonos[i + 1]}">${t} casos</span>`).join("");
+  $("nota-mapa").innerHTML = `Mapa. Rangos fijos de casos, iguales para todos los años y para el mapa de Salud, para comparar un año con otro.
+    ${r.sinDato ? "Rayado: distrito sin dato propio en la sala de la DIRESA (va dentro de «otros distritos»); no es 0. " : ""}${r.nota ? r.nota + " " : ""}
     Límites distritales: ${esc(m.fuente)}. ${esc(m.nota)}`;
 }
 
@@ -2464,12 +2462,16 @@ function graficoOcupacion() {
 
 // Mapa de salud (Leaflet): distritos coloreados por casos de dengue del año (quintiles) y establecimientos con camas, agrupados
 const TONOS_Q = ["--q1", "--q2", "--q3", "--q4", "--q5"];
+// Rangos fijos de casos por distrito (ronda 13, C13), los mismos para todos los años y en Dengue y Salud: con quintiles de cada año,
+// el mismo color era 300 casos en 2025 y 5.000 en 2023. Cortes elegidos sobre los distritos-año 2000-2025 (mediana con casos: 15;
+// percentil 90: 682; máximo: 19.626 en 2017). Por población (incidencia) queda pendiente: no hay población de los 65 distritos.
+const CORTES_CASOS = [10, 100, 500, 2000];
+const claseCasos = v => v > 0 ? CORTES_CASOS.filter(c => v >= c).length : -1;
+const RANGOS_CASOS = ["1 a 9", "10 a 99", "100 a 499", "500 a 1.999", "2.000 o más"];
 function dengueDistritos() {
   const val = {};
   for (const f of datosDistritos(anioD()).filas) if (f.ubigeo) { const u = f.ubigeo === "200115" ? "200101" : f.ubigeo; val[u] = (val[u] || 0) + f.casos; }
-  const pos = Object.values(val).filter(v => v > 0).sort((a, b) => a - b);
-  const cortes = [.2, .4, .6, .8].map(q => pos[Math.floor(q * (pos.length - 1))] ?? 0);
-  return { val, cortes, clase: v => v > 0 ? cortes.filter(c => v > c).length : -1 };
+  return { val, clase: claseCasos };
 }
 let mapaSaludL, capaDengue;
 async function pintarMapaSalud() {
@@ -2479,8 +2481,9 @@ async function pintarMapaSalud() {
 }
 async function crearMapaSalud() {
   const el = $("mapa-salud"), c = D.camas, dg = D.d26 ? dengueDistritos() : null;
-  const relleno = u => { const k = dg && $("capa-dengue").checked ? dg.clase(dg.val[u] ?? 0) : -1;
-    return { fillColor: token(k >= 0 ? TONOS_Q[k] : "--neutro"), fillOpacity: k >= 0 ? .7 : .35 }; };
+  const relleno = u => { const on = dg && $("capa-dengue").checked, k = on ? dg.clase(dg.val[u] ?? 0) : -1;
+    // sin dato (en «otros distritos» de la sala): sin relleno y borde punteado; 0 casos: gris
+    return on && dg.val[u] == null ? { fillOpacity: 0, dashArray: "3 3" } : { fillColor: token(k >= 0 ? TONOS_Q[k] : "--neutro"), fillOpacity: k >= 0 ? .7 : .35, dashArray: null }; };
   const m = await mapaBase(el, relleno, (u, d) => `<strong>${esc(u === "200101" ? "Piura (incluye Veintiséis de Octubre)" : lugar(d.nombre))}</strong>
     (${esc(lugar(d.provincia))})<br>${!dg ? "Sin datos de dengue" : dg.val[u] == null ? "Dengue: sin detalle en la sala de la DIRESA (en «otros distritos»)"
       : `Dengue en ${anioD()}: ${num(dg.val[u])} casos hasta la semana ${D.d26.se}`}`);
@@ -2501,10 +2504,10 @@ async function crearMapaSalud() {
         ? `<span class="a-revisar">Sin coordenadas: va en el centro de su distrito.</span>` : ""}`));
   }
   m.addLayer(grupo);
-  $("leyenda-salud").innerHTML = dg ? `<span style="--c:var(--neutro)">Sin casos o sin detalle</span>` + TONOS_Q.map((t, k) =>
-    `<span style="--c:var(${t})">${k === 0 ? `hasta ${num(dg.cortes[0])}` : k === 4 ? `más de ${num(dg.cortes[3])}` : `${num(dg.cortes[k - 1] + 1)} a ${num(dg.cortes[k])}`}</span>`).join("") : "";
-  $("nota-mapa-salud").innerHTML = `Distritos: casos de dengue en ${anioD()} (confirmados y probables), en cinco grupos con el mismo número de
-    distritos. Puntos: establecimientos con camas que reportaron en ${esc(c.periodo)}; el tamaño indica las camas; en gris, posible error de
+  $("leyenda-salud").innerHTML = dg ? `<span class="sin-dato-mapa">Sin dato (en «otros distritos»)</span><span style="--c:var(--neutro)">0 casos</span>` + TONOS_Q.map((t, k) =>
+    `<span style="--c:var(${t})">${RANGOS_CASOS[k]}</span>`).join("") : "";
+  $("nota-mapa-salud").innerHTML = `Distritos: casos de dengue en ${anioD()} (confirmados y probables), con los mismos rangos fijos que el mapa de
+    la pestaña Dengue. Puntos: establecimientos con camas que reportaron en ${esc(c.periodo)}; el tamaño indica las camas; en gris, posible error de
     registro en SUSALUD (siguen en el total), y los números agrupan establecimientos cercanos; toca uno
     para ver su dato.${sinCoord.length
     ? ` Sin coordenadas en RENIPRESS, en el centro de su distrito (borde punteado): ${sinCoord.map(esc).join("; ")}.` : ""}
@@ -2535,16 +2538,20 @@ function pintarSalud() {
       frase: oc == null ? "El archivo de este mes no trae pacientes-día." : os?.prev ? `Hace un año, en ${mesTxt(os.prev.mes)}: ${pctTxt(os.oc(os.prev))}.` : "" });
   } else html += panel({ titulo: "Camas de hospitalización", cifra: "—", frase: "No se pudieron cargar los datos de SUSALUD." });
   if (h) {
-    const sem = Object.keys(h.semanas).map(Number).sort((a, b) => a - b);
+    // la tabla de la sala trae la semana siguiente, en curso al cierre (SE 48 en la sala SE 47): el gráfico termina en la semana
+    // de la sala, como el resto de la pestaña; esa semana sigue en el total (ronda 13, C20)
+    const todas = Object.keys(h.semanas).map(Number).sort((a, b) => a - b), sem = todas.filter(s => s <= d.se), extra = todas.filter(s => s > d.se);
     html += panel({ titulo: "Hospitalizados por dengue", cifra: num(h.total), ud: `en ${anioD()}`, vence: "d26",
       mini: chispa(sem.map(s => h.semanas[s]), `Hospitalizados por dengue por semana en ${anioD()}`,
         { ini: `SE ${sem[0]}: ${num(h.semanas[sem[0]])}`, fin: `SE ${sem.at(-1)} (preliminar)`, periodo: `Semanas ${sem[0]} a ${sem.at(-1)} de ${anioD()}`,
           prelim: PRELIMINAR }),
-      frase: `Las ${PRELIMINAR} últimas semanas (punteadas) son ${g("preliminar", "preliminares")}.`,
+      frase: `Las ${PRELIMINAR} últimas semanas (punteadas) son ${g("preliminar", "preliminares")}.${extra.length ? ` El total incluye ${num(suma(extra.map(s => ({ n: h.semanas[s] })), "n"))}
+        de la semana ${extra.join(", ")}, en curso al cierre de la sala.` : ""}`,
       pie: `DIRESA Piura, semana ${d.se}, datos al ${fecha(d.fecha_corte)}` });
   }
-  html += panel({ titulo: "Vacunación contra el dengue", clase: "pendiente", extra: distintivo("tramite", "En trámite: pedido a la DIRESA Piura"),
-    frase: "El Minsa no publica las dosis aplicadas en un archivo abierto; se pidieron a la DIRESA." });
+  // C23: va al final de la fila, a lo ancho (sola en su fila quedaba como tarjeta huérfana)
+  html += panel({ titulo: "Vacunación contra el dengue", clase: "pendiente ancho", extra: distintivo("tramite", "Sin respuesta de la DIRESA Piura (plazo vencido el 18/11/2026)"),
+    frase: "El Minsa no publica las dosis aplicadas en un archivo abierto; se pidieron a la DIRESA Piura por transparencia." });
   if (D.camasSerie) html += panel({ titulo: "Ocupación de camas, mes a mes", clase: "ancho",
     extra: `<div class="grafico" id="g-ocupacion"></div><p class="nota" id="nota-pocos"></p>`,
     pie: `SUSALUD, Consulta D1, ${mesTxt(D.camasSerie.serie[0].mes)} a ${mesTxt(D.camasSerie.serie.at(-1).mes)}. Ocupación = pacientes-día / días-cama disponibles de los que reportaron.` });
@@ -2801,8 +2808,9 @@ async function mapaBase(el, estilo, alClic) {
   return m;
 }
 const grupoPuntos = () => L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 40,
-  iconCreateFunction: c => { const n = c.getChildCount(), t = 24 + Math.min(16, 4 * Math.log2(n));
-    return L.divIcon({ html: `<span style="line-height:${t}px">${n}</span>`, className: "grupo-mapa", iconSize: [t, t] }); } });
+  iconCreateFunction: c => { const n = c.getChildCount(), t = 20 + Math.min(10, 3 * Math.log2(n));
+    // el círculo va arriba a la derecha de su punto: centrado tapaba el nombre de la ciudad (ronda 13, C22)
+    return L.divIcon({ html: `<span style="line-height:${t}px">${n}</span>`, className: "grupo-mapa", iconSize: [t, t], iconAnchor: [-2, t + 2] }); } });
 const punto = (ll, html, nombre) => L.marker(ll, { icon: L.divIcon({ className: "punto-mapa", iconSize: [12, 12] }), keyboard: true, title: nombre }).bindPopup(html);
 
 // Se crea una vez (la promesa se guarda: redibujar puede llamar varias veces antes de que termine); después solo se ajusta
@@ -5709,6 +5717,8 @@ const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los d
   if (D.d26 || D.dh) graficoSemanas();
   const anios = [...new Set((dh?.filas || []).map(f => f[0]))].sort((a, b) => b - a);
   opciones("f-anio", [...(d26?.distritos ? [[anioD(), `${anioD()} (DIRESA)`]] : []), ...anios.map(a => [String(a), String(a)])]);
+  // por defecto, el último año completo (ronda 13, C12): la sala del año en curso solo detalla los distritos con más casos
+  if (anios.length) $("f-anio").value = String(anios[0]);
   $("f-anio").onchange = pintarDistritos;
   if ($("f-anio").options.length) pintarDistritos();
   $("f-dx").onchange = graficoSemanas;

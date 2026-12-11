@@ -118,6 +118,11 @@ def main():
                 anio = pg.evaluate("() => [document.querySelector('#t-dengue .anio-d').textContent,"
                                    " String(D.d26?.fecha_corte ?? '').slice(0, 4)]")
                 revisar(anio[0] == anio[1] and anio[0].isdigit(), f"{ancho}px: año de Dengue {anio[0]} y de la sala {anio[1]}")
+                # mapa por distrito (ronda 13, C12-C13): por defecto el último año completo; rangos fijos de casos, iguales en Dengue y Salud
+                rm = pg.evaluate("""() => ({ defecto: $('f-anio').value === String(Math.max(...D.dh.filas.map(f => f[0]))),
+                  clases: [0, 1, 9, 10, 99, 100, 499, 500, 1999, 2000, 19626].map(claseCasos).join(),
+                  leyenda: [...document.querySelectorAll('#leyenda-mapa span')].map(x => x.textContent).filter(t => / a \\d|o más/.test(t)).length === 5 })""")
+                revisar(rm == {"defecto": True, "clases": "-1,0,0,1,1,2,2,3,3,4,4", "leyenda": True}, f"{ancho}px: mapa de dengue por distrito {rm}")
                 # Rótulos del gráfico semanal: cajas reales, sin choques entre ellas ni fuera del gráfico
                 pg.evaluate("location.hash = '#dengue'")
                 pg.wait_for_timeout(500)
