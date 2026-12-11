@@ -489,8 +489,9 @@
   /* PC: el mapa con alto propio (ya no se estira con la columna izquierda: dejaba mucho espacio vacío al encuadrar) */
   @media (min-width: 1024px) { .vul-cuerpo { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; }
     .vul-col-izq { display: flex; flex-direction: column; gap: var(--e3); min-width: 0; }
-    .vul-col-mapa { display: flex; flex-direction: column; min-width: 0; }
-    .vul-col-mapa .mapa-l { height: clamp(520px, 72vh, 720px); }
+    /* ronda 14, 1c: el mapa queda fijo bajo la cabecera y la barra de filtros mientras se baja por la columna izquierda */
+    .vul-col-mapa { display: flex; flex-direction: column; min-width: 0; position: sticky; top: calc(var(--alto-fija, 0px) + var(--alto-controles, 0px) + var(--e2)); }
+    .vul-col-mapa .mapa-l { height: clamp(420px, calc(100svh - var(--alto-fija, 0px) - var(--alto-controles, 0px) - 190px), 720px); }
     /* en la columna angosta, el reparto en lista y los sectores en una columna */
     .vul-col-izq .reparto .barra-clases, .vul-col-izq .grilla-clases { display: none; }
     .vul-col-izq .lista-clases { display: grid; grid-template-columns: minmax(0, 1fr) 3rem 3rem; }
@@ -499,16 +500,19 @@
     .vul-col-izq .cifra-crit { font-size: var(--t-xs); }
     .vul-col-izq .vul-criticos-titulo { font-size: var(--t-sm); } }
   .vul-sectores { border-top: 1px solid var(--linea); padding-top: var(--e1); }
-  /* Leyenda flotante (B5): abajo a la izquierda, sobre el mapa; la atribución queda a la derecha */
+  /* Leyenda flotante (B5) sobre el mapa */
   .mapa-envoltura { position: relative; }
-  .leyenda-flotante { position: absolute; left: var(--e2); bottom: var(--e5); z-index: 500; max-width: min(60%, 300px);
+  /* ronda 14, 1a: el globo envuelve el texto, para que quepa en la mitad del mapa */
+  #mapa-vul .leaflet-tooltip { white-space: normal; width: max-content; max-width: min(300px, 44vw); }
+  /* ronda 14: arriba a la derecha; abajo tapaba los sectores críticos de Veintiséis de Octubre */
+  .leyenda-flotante { position: absolute; right: var(--e2); top: var(--e2); z-index: 500; max-width: min(60%, 300px);
     padding: var(--e1) var(--e2); background: rgb(255 255 255 / .94); border: 1px solid var(--linea); border-radius: var(--r-control);
     box-shadow: 0 1px 4px rgb(0 0 0 / .12); font-size: var(--t-xs); line-height: 1.35; }
   .leyenda-flotante:empty { display: none; }
   .leyenda-flotante .leyenda.cajas { display: grid; gap: 2px; margin: 0; font-size: var(--t-xs); }
   .leyenda-flotante .leyenda-tit { margin: 0 0 2px; font-weight: 700; color: var(--texto); }
   .leyenda-flotante .leyenda-opac { margin: var(--e1) 0 0; color: var(--texto-2); }
-  @media (max-width: 600px) { .leyenda-flotante { bottom: var(--e4); max-width: 70%; } .leyenda-flotante .leyenda.cajas { grid-template-columns: auto auto; column-gap: var(--e3); } }
+  @media (max-width: 600px) { .leyenda-flotante { top: auto; right: auto; left: var(--e2); bottom: var(--e4); max-width: 70%; } .leyenda-flotante .leyenda.cajas { grid-template-columns: auto auto; column-gap: var(--e3); } }
   /* Resumen corto (B8): la cifra de la localidad en grande y una línea por distrito */
   .vul-cifra-grande { display: block; font: 800 var(--t-xl)/1.1 var(--f-titulo); color: var(--titulo); }
   .vul-cifra-ud { display: block; font: 400 var(--t-sm)/1.4 var(--f-texto); color: var(--texto-2); }
@@ -3269,10 +3273,10 @@ async function vulNivel(m) {
   if (nivel !== "h9") cargarLluviaDetalle();  // lluvia de hexágonos de 130 m y manzanas, para el globo
   if (!vulCapas[nivel]) {
     const capa = L.geoJSON(visibles(nivel), { renderer: vulCapas.lienzo ||= L.canvas({ padding: .5 }), style: nivel === "mz" ? vulEstilo : hexEstilo });
-    vulCapas[nivel] = L.Browser.mobile ? capa.bindPopup(l => vulGlobo(l.feature)) : capa.bindTooltip(l => vulGlobo(l.feature), { sticky: true });
+    vulCapas[nivel] = L.Browser.mobile ? capa.bindPopup(l => vulGlobo(l.feature)) : capa.bindTooltip(globoDentro({ sticky: true }).setContent(l => vulGlobo(l.feature)));
   }
   for (const n of ["h9", "h10", "mz"]) if (vulCapas[n] && n !== nivel) m.removeLayer(vulCapas[n]);  // un solo nivel a la vez
-  vulCapas[nivel].addTo(m);
+  vulCapas[nivel].addTo(m); tamanoHex();
   vulCapas.limites[vulLoc === "metro" ? "addTo" : "remove"](m);
   vulCapas.nombresDist?.[vulLoc === "metro" ? "addTo" : "remove"](m);
   vulLeyenda(nivel);
@@ -3287,6 +3291,7 @@ async function cambiarCapa(capa) {
   const m = await vulP;
   if (!m) return;
   for (const n of ["h9", "h10", "mz"]) vulCapas[n]?.setStyle(n === "mz" ? vulEstilo : hexEstilo);
+  tamanoHex();
   vulCapas.terreno ||= TER && L.geoJSON(TER.contorno, { interactive: false, style: { color: token("--texto"), weight: 1.5, dashArray: "5 5", fill: false } });
   vulCapas.terreno?.[enPend() ? "addTo" : "remove"](m);
   vulCapas.numeros?.[enPend() ? "remove" : "addTo"](m);  // los números 1–5 son sectores del indicador del censo, no del terreno
@@ -3312,11 +3317,23 @@ const claseVul = (i, f) => vulNum() ? claseNum(i, f) : clasePct(i, f.properties[
 function colores() {
   return vulColores ||= { tonos: grupoVul().tonos.map(token), neutro: token("--neutro"), borde: token("--texto-3") };
 }
+// ronda 14, 1a: el globo se abre hacia el interior del mapa (a la izquierda en la mitad derecha y al revés) y se corre
+// en vertical para no salir por arriba ni por abajo; así la columna de texto nunca lo tapa
+let GloboDentro;  // la clase se crea al primer uso: Leaflet se carga después de este script
+const globoDentro = op => new (GloboDentro ||= L.Tooltip.extend({ _setPosition(pos) {
+  const m = this._map, t = m.getSize();
+  this.options.direction = m.layerPointToContainerPoint(pos).x > t.x / 2 ? "left" : "right";
+  L.Tooltip.prototype._setPosition.call(this, pos);
+  const c = this._container, p0 = L.DomUtil.getPosition(c), q = m.layerPointToContainerPoint(p0);
+  const corr = (v, tam, max) => v < 4 ? 4 - v : v + tam > max - 4 ? max - 4 - (v + tam) : 0;
+  const dx = corr(q.x, c.offsetWidth, t.x), dy = corr(q.y, c.offsetHeight, t.y);
+  if (dx || dy) L.DomUtil.setPosition(c, p0.add([dx, dy]));
+} }))(op);
 function hexEstilo(h) {
   const i = vulInd(), c = colores();
   if (enPend()) return { weight: .6, color: c.borde, opacity: .7, fillOpacity: 1, fillColor: tonoPend(pendDe(h)) };
   // relleno opaco con un borde gris fino: así un hexágono de la clase más baja (crema) no se confunde con un lugar sin hexágono
-  return { weight: .6, color: c.borde, opacity: .7, fillOpacity: !vulNum() && "n" in h.properties ? opacViv(h.properties.v) : 1,
+  return { weight: .6, color: c.borde, opacity: .7, fillOpacity: 1,
     fillColor: c.tonos[claseVul(i, h)] };
 }
 function vulEstilo(f) {
@@ -3363,6 +3380,7 @@ function cambiarVul(ev) {
   // con «Personalizar» en uso, el eje vertical sigue al indicador elegido (antes se quedaba en el anterior: Tarea 12); el horizontal se respeta
   if (ptsCustom && $("f-pts-y")) $("f-pts-y").value = `c:${vulInd().k}`;
   for (const n of ["h9", "h10", "mz"]) vulCapas[n]?.clearLayers().addData(visibles(n));  // cambia qué elementos tienen base suficiente
+  tamanoHex();
   vulP?.then(m => { if (m) { m.closePopup(); quitarResalte(m); vulNivel(m); } });
   pintarVulTextos();
 }
@@ -3500,9 +3518,15 @@ function leyendaPend(nivel) {
 // Nombre de cada clase con el indicador (ronda 13, B6): «0–5 % sin desagüe por red pública», no «Casi ninguna», que se leía al revés
 const restoVul = i => minuscula(tituloVul(i).replace(/^(Viviendas|Personas|Hogares|Días|Horas)\s+/, ""));
 const clasesVul = i => { const rg = rangosVul(i); return vulNum() ? etiquetasVul(i).map((e, j) => `${e}: ${rg[j]}`) : rg.map(x => `${x} ${restoVul(i)}`); };
-// Transparencia según viviendas del sector de 350 m (B1): el color sigue siendo el %; un sector chico se ve tenue
-const OPAC_VIV = [[500, 1], [250, .8], [100, .6], [0, .35]];
-const opacViv = v => OPAC_VIV.find(([c]) => v >= c)[1];
+// ronda 14, 1b: en %, el sector de 350 m se dibuja más chico cuando tiene pocas viviendas; el color queda puro
+// (la transparencia de la ronda 13 volvía malva los rojos y aclarar hacia blanco los confundía con la clase vecina)
+const TAM_VIV = [[500, 1], [250, .85], [100, .7], [0, .55]];
+const tamViv = v => TAM_VIV.find(([c]) => v >= c)[1];
+function tamanoHex() {
+  vulCapas.h9?.eachLayer(l => { const p = l.feature.properties, c = l._c0 ||= l.getBounds().getCenter(); l._ll0 ||= l.getLatLngs();
+    const f = !vulNum() && !enPend() && "n" in p ? tamViv(p.v) : 1, e = x => L.latLng(c.lat + (x.lat - c.lat) * f, c.lng + (x.lng - c.lng) * f);
+    l.setLatLngs(l._ll0.map(r => Array.isArray(r) ? r.map(e) : e(r))); });
+}
 function vulLeyenda(nivel = "h9") {
   if (enPend()) return leyendaPend(nivel);
   const c = D.censo, i = vulInd(), u = UNIDAD[i.tipo], loc = esc(nombreTexto(locActual())), gr = grupoVul(i);
@@ -3515,22 +3539,25 @@ function vulLeyenda(nivel = "h9") {
   // en el mapa, compacta: el indicador como título y solo los rangos (en el celular, 5 nombres largos tapaban medio mapa)
   $("vul-leyenda").innerHTML = `<p class="leyenda-tit">${esc(vulNum() ? `${mayus(grupoVul(i).afectados)} por hectárea` : esMag(i) ? i.rotulo : `% ${restoVul(i)}`)}</p>
     <p class="leyenda cajas leyenda-pob">${(vulNum() ? lab : rg).map((e, j) => `<span style="${color(j)}">${esc(e)}</span>`).join("")}</p>
-    ${opac ? `<p class="leyenda-opac">Más tenue: menos viviendas en el sector.</p>` : ""}`;
+    ${opac ? `<p class="leyenda-opac">Hexágono más chico: menos viviendas en el sector.</p>` : ""}`;
   $("vul-leyenda-nota").innerHTML = `${vulNum() ? `Color: ${esc(gr.afectados)} por hectárea de manzana (sin calles ni terreno vacío).`
       : esMag(i) ? `Color: ${esc(minuscula(i.rotulo))}, promedio de cada sector de 350 m.` : `Color: % de ${u[1]} en cada sector de 350 m.`}${notaMin} ${i.nota && !vulNum() ? esc(i.nota) : ""}${
-      opac ? ` Transparencia según las viviendas del sector: 30 a 99, 100 a 249, 250 a 499 y 500 o más.` : ""}`;
+      opac ? ` Tamaño del hexágono según las viviendas del sector: 30 a 99, 100 a 249, 250 a 499 y 500 o más.` : ""}`;
   ayudas($("vul-leyenda-nota"));
   if (!gr.reparto) { $("vul-reparto").innerHTML = ""; return; }  // población: el mapa con su leyenda basta
   const base = repartoVul(i), ent = enteros100(base), txt = j => pctClase(ent[j], base[j]), tot = base.reduce((a, b) => a + b, 0) || 1;
-  const titulo = vulNum() ? `Cómo se reparten las ${esc(minuscula(tituloVul(i)))} de ${loc}` : `Cómo se reparten las ${u[1]} de ${loc}`;
+  // ronda 14, 1d: el indicador va una vez en el título; las filas llevan solo el rango
+  const titulo = vulNum() ? `Cómo se reparten las ${esc(minuscula(tituloVul(i)))} de ${loc}`
+    : esMag(i) ? `Cómo se reparten las ${u[1]} de ${loc}` : `Cómo se reparten las ${u[1]} de ${loc}, según el % ${esc(restoVul(i))} de su sector`;
+  const etq = vulNum() ? lab : rg;
   $("vul-reparto").innerHTML = `<h4 class="vul-sub reparto-titulo">${titulo}</h4>
     <p class="frase-barra">${fraseBarra(i, base)}</p>
     <div class="reparto">
       <div class="barra-clases" role="img" aria-label="${esc(lab.map((e, j) => `${e}: ${txt(j)}`).join("; "))}">${
         base.map((b, j) => `<span data-clase="${j}" style="${color(j)};--p:${100 * b / tot}"></span>`).join("")}</div>
-      <ol class="grilla-clases" aria-hidden="true">${lab.map((e, j) => `<li data-clase="${j}"><span class="et"><i style="${color(j)}"></i>${esc(e)}</span>
+      <ol class="grilla-clases" aria-hidden="true">${etq.map((e, j) => `<li data-clase="${j}"><span class="et"><i style="${color(j)}"></i>${esc(e)}</span>
         <b>${txt(j)}</b></li>`).join("")}</ol>
-      <ol class="lista-clases" role="list">${lab.map((e, j) => `<li role="listitem"><span class="et"><i style="${color(j)}"></i><span>${esc(e)}</span></span>
+      <ol class="lista-clases" role="list">${etq.map((e, j) => `<li role="listitem"><span class="et"><i style="${color(j)}"></i><span>${esc(e)}</span></span>
         <span class="mini"><span style="${color(j)};--p:${100 * base[j] / tot}"></span></span><b>${txt(j)}</b></li>`).join("")}</ol>
     </div>
     <p class="nota leyenda-nota">${vulNum() ? `La barra reparte las ${u[1]} afectadas de los sectores de 350 m de ${loc} según la densidad de su sector.
@@ -3644,7 +3671,7 @@ async function irASector(id) {
   quitarResalte(m);
   vulCapas.resalte = L.geoJSON(h, { interactive: false, style: { fill: false, weight: 4, color: token("--texto") } }).addTo(m);
   // globo propio en el centro del sector (el del mapa está atado al grupo y se cierra al mover el cursor)
-  vulCapas.globo = (L.Browser.mobile ? L.popup() : L.tooltip({ direction: "top" })).setLatLng(h.centro).setContent(vulGlobo(h)).addTo(m);
+  vulCapas.globo = (L.Browser.mobile ? L.popup() : globoDentro()).setLatLng(h.centro).setContent(vulGlobo(h)).addTo(m);
 }
 // Ilumina (sin mover el mapa) el sector de la fila bajo el cursor o con el foco
 async function iluminarSector(id) {

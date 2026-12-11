@@ -459,8 +459,8 @@ def main():
                       && fs.every(f => f.querySelectorAll('.par-barra').length === 2 && /\\d viviendas/.test(f.querySelector('small').textContent))
                       && $('vul-prom').textContent.includes(pctTxt(prom)) && !$('vul-detallado').open; })(),
                   // transparencia según viviendas del sector de 350 m (ronda 13, B1)
-                  borde: hexEstilo(conA([0, 100])).weight > 0 && hexEstilo(conA([0, 100])).fillOpacity === opacViv(h.properties.v)
-                    && [30, 99, 100, 249, 250, 499, 500, 9000].map(opacViv).join() === '0.35,0.35,0.6,0.6,0.8,0.8,1,1',
+                  borde: hexEstilo(conA([0, 100])).weight > 0 && hexEstilo(conA([0, 100])).fillOpacity === 1  // ronda 14, 1b: color puro, tamaño según viviendas
+                    && [30, 99, 100, 249, 250, 499, 500, 9000].map(tamViv).join() === '0.55,0.55,0.7,0.7,0.85,0.85,1,1',
                   multiplicar: getComputedStyle(document.querySelector('#mapa-vul .leaflet-tile-pane')).mixBlendMode,
                   hex30: hexVisibles().features.every(x => x.properties[vulInd().k][1] >= 30),
                   // una línea por distrito, de mayor a menor %, sin íconos (ronda 13, B8); la base del % va en la definición punteada
