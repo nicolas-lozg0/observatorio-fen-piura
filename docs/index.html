@@ -1137,7 +1137,7 @@
             <p class="frase" id="vul-lluvia-frase"></p>
             <p class="nota aviso-1983" id="vul-lluvia-1983" hidden>En 1983 el satélite subestima mucho la lluvia de la costa: en la
               estación Miraflores (Castilla) se midieron 1692 mm de enero a abril de 1983 y CHIRPS estima 403 mm en esa celda.</p>
-            <p class="nota">Lluvia estimada por satélite (CHIRPS, celdas de ~5,5 km), base entregada por la UDEP. Muestra qué zonas
+            <p class="nota">Lluvia estimada por satélite (CHIRPS v3.0, celdas de ~5,5 km), base entregada por la UDEP y completada con el Climate Hazards Center. Muestra qué zonas
               recibieron más lluvia, no qué viviendas se inundaron.</p>
           </div>
           <div class="lluvia-der">
@@ -1463,7 +1463,9 @@
             curvas cada 1 m. <em>Por sector:</em> promedio de sus manzanas ponderado por población, solo si las manzanas con dato reúnen
             al menos el 80 % de la población del sector: 126 de los 599 sectores de la Ciudad de Piura. <em>En el mapa por manzana</em>
             (botón «Pendiente»): la pendiente media de cada manzana (974 con dato), de cada hexágono de 130 m (con la misma regla del 80 %)
-            y de cada sector, en cinco clases fijas: menos de 0,5 %, 0,5 a 1 %, 1 a 2 %, 2 a 5 % y 5 % o más. <em>Control:</em> la UDEP sale
+            y de cada sector, en cinco clases fijas: menos de 0,5 %, 0,5 a 1 %, 1 a 2 %, 2 a 5 % y 5 % o más. Por debajo de 1 % la
+            pendiente está cerca del límite de curvas cada 1 m, y las mesetas de la triangulación dan 0 %: las dos clases más bajas
+            indican «casi plano», no una diferencia confiable entre ellas. <em>Control:</em> la UDEP sale
             a 33,8 m; un modelo de elevación por satélite (SRTM, 30 m) da entre 2 y 5 m más en cuatro puntos, lo esperable porque
             mide techos y árboles. Con el eje de terreno, el color del punto es la lluvia del año del mapa, y el cuadrante destacado
             es el de los sectores más bajos que su entorno y por encima del promedio en el indicador; la pendiente no tiene cuadrante
@@ -1471,14 +1473,15 @@
           <li><strong>Lluvia en Vulnerabilidad (CHIRPS v3).</strong> Lluvia mensual estimada por satélite y calibrada con
             estaciones (Climate Hazards Center, Universidad de California en Santa Bárbara), en celdas de 0,05° (unos 5,5 km);
             base entregada por la UDEP el 18/11/2026 (enero a abril) y completada con los meses que faltaban, bajados del Climate
-            Hazards Center (misma versión 3.0; en los meses que están en ambas, los valores coinciden celda por celda). <em>Ventana:</em>
+            Hazards Center (misma versión 3.0; en dos meses de control, marzo de 1998 y abril de 2017, los valores coinciden celda por celda), el 10/12/2026. <em>Ventana:</em>
             el total de cada evento El Niño, de diciembre del año anterior a junio: 1982-83, 1997-98, 2016-17 y 2022-23. Antes se
             usaba enero a abril, que subestimaba 1982-83: según el SENAMHI (1999), en 1998 la lluvia se concentró de enero a marzo,
             mientras que en 1983 siguió hasta junio, y en Piura empezó a crecer desde diciembre de 1997. Noviembre agrega poco
-            (menos de 20 mm por provincia, salvo en 1997 en Ayabaca y Huancabamba, unos 80 a 90 mm, alrededor del 5 % del total): queda
-            fuera de la ventana. <em>Control:</em> los totales mensuales por provincia y distrito coinciden con los gráficos que
-            preparó el equipo del Prof. Germán Vega con CHIRPS v3.0 para 1982-83 y 1997-98 (73 gráficos; diferencias de pocos mm,
-            dentro de lo que se puede leer en un gráfico): en la provincia de Piura, el pico de 1997-98 es marzo (530 mm) y el de
+            (20 mm o menos por provincia, salvo en 1997 en Ayabaca, 90 mm, y Huancabamba, 77 mm, entre el 5 y el 7 % de su total):
+            queda fuera de la ventana. <em>Control:</em> los totales mensuales por provincia y distrito coinciden con los gráficos que
+            preparó el equipo del Prof. Germán Vega con CHIRPS v3.0 para 1982-83 y 1997-98 (73 gráficos; diferencia mediana de 0,3 mm y
+            máxima de 11,8 mm, dentro de lo que se puede leer en un gráfico; como los dos cálculos usan la misma fuente, este control
+            comprueba el procesamiento, no la exactitud de CHIRPS): en la provincia de Piura, el pico de 1997-98 es marzo (530 mm) y el de
             1982-83, abril (228 mm). <em>Fuente de la ventana:</em> SENAMHI (1999), Informe técnico «Fenómeno El Niño 1997/98 y su
             impacto en el país», pp. 11 y 27. Va en su
             propio mapa, «Lluvia en los Niños anteriores», separado del mapa de vivienda, porque usan escalas distintas (celdas
@@ -1502,7 +1505,8 @@
             del río y del drenaje, que la celda no capta); CHIRPS da 0 mm en abril de 2017 en 237 de sus 1291 celdas de Piura, incluida
             la del centro de la ciudad (la versión global dice lo mismo; no se verificó con estaciones); y en 1983
             CHIRPS subestima mucho la lluvia de la Ciudad de Piura (en la celda de la estación Miraflores, 403 mm de enero a abril
-            frente a 1692 mm medidos), así que ese año no se compara bien con los otros. La comparación es un cruce descriptivo
+            frente a 1692 mm medidos, según INDECI/OEA; ampliar la ventana a diciembre-junio no corrige esto: en mayo y junio la
+            estación midió además 379 y 192 mm), así que ese año no se compara bien con los otros. La comparación es un cruce descriptivo
             entre localidades, no una relación de causa.</li>
         </ul>
         <h3>Cómo se generan las frases</h3>
@@ -1595,13 +1599,16 @@
           <li><strong>02/12/2026.</strong> Se agregan la pestaña Agro, el gráfico de puntos por sector y el piloto de terreno.</li>
           <li><strong>03/12/2026.</strong> Zonas censales en el gráfico de puntos y su mapa, con nombre de lugar; las manzanas
             dispersas (código 9999), que antes quedaban fuera (39.567 personas), entran en el total de su zona.</li>
-          <li><strong>10/12/2026.</strong> Lluvia en Vulnerabilidad: el total de cada evento El Niño, de diciembre a junio
-            (1982-83, 1997-98, 2016-17 y 2022-23), en lugar de enero a abril, que subestimaba 1982-83. Con esta ventana la lluvia
-            de 1982-83 en la Ciudad de Piura pasa de 404 a 563 mm y la de 1997-98, de 1612 a 1731 mm (promedio de la localidad).</li>
+          <li><strong>10/12/2026.</strong> Lluvia en Vulnerabilidad: el total de cada evento El Niño, de diciembre del año
+            anterior a junio (1982-83, 1997-98, 2016-17 y 2022-23), en lugar de enero a abril, que subestimaba 1982-83. Con esta ventana la lluvia
+            de 1982-83 en la Ciudad de Piura pasa de 404 a 563 mm; la de 1997-98, de 1612 a 1731 mm; la de 2016-17, de 721 a 731 mm, y
+            la de 2022-23, de 357 a 359 mm (promedio de la localidad, CHIRPS v3.0). CHIRPS sigue subestimando 1983 en la ciudad (ver
+            Límites).</li>
           <li><strong>10/12/2026.</strong> Inflación: además de la variación mensual y la anual (12 meses, frente al mismo mes del año
             anterior), se muestra la acumulada en el año (frente a diciembre del año anterior), para Piura y para el país, leída del
-            mismo Cuadro 2 del INEI. En Vulnerabilidad, el mapa por manzana puede mostrar la pendiente del terreno (norte de la Ciudad de
-            Piura).</li>
+            mismo Cuadro 2 del INEI.</li>
+          <li><strong>10/12/2026.</strong> Vulnerabilidad: el mapa por manzana puede mostrar la pendiente del terreno (piloto; solo el
+            norte de la Ciudad de Piura, donde hay curvas de nivel).</li>
         </ul>
         <h3>Glosario</h3>
         <dl id="glosario" class="metodo"></dl>
@@ -2945,8 +2952,8 @@ async function crearVul() {
 // departamento, franjas de azules suaves), aparte del mapa de vivienda: viven en escalas distintas (celdas de ~5,5 km frente a
 // sectores de 350 m). El cruce se ve en las barras pareadas; en el mapa de vivienda, solo en el globo de cada sector. Los años
 // salen del archivo, así que uno nuevo aparece en el selector sin cambiar la página.
-const LLUVIA_CELDAS = { fuente: "CHIRPS v3 (Climate Hazards Center, UC Santa Barbara); base entregada por la UDEP",
-  url: "https://www.chc.ucsb.edu/data/chirps3", fecha_corte: "2026-11-18" };
+const LLUVIA_CELDAS = { fuente: "CHIRPS v3 (Climate Hazards Center, UC Santa Barbara); base entregada por la UDEP (enero a abril) y completada con los demás meses del Climate Hazards Center",
+  url: "https://www.chc.ucsb.edu/data/chirps3", fecha_corte: "2026-12-10" };
 const ANIO_LLUVIA = "2017";  // año al abrir la pestaña
 // Unidad de la lluvia en toda la pestaña: "mm" (hoy) o "pct" (% de lo normal 1991-2020). Es el único parámetro: franjas,
 // globos, puntos, frase, barras, tabla y gráfico lo siguen. "pct" solo surte efecto cuando lluvia_sectores.json trae

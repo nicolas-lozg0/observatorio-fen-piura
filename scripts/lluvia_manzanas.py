@@ -48,7 +48,8 @@ KX_LAT = 110.57  # km por grado de latitud; el de longitud se corrige por cos(la
 
 # Fuente que se cita en la base y en la página
 FUENTE = ("CHIRPS v3.0 mensual (Climate Hazards Center, UC Santa Barbara), recortado al departamento de Piura; "
-          "base entregada por la UDEP el 18/11/2026")
+          "base entregada por la UDEP el 18/11/2026 (enero a abril) y completada el 10/12/2026 con los demás meses del CHC "
+          "(scripts/chirps_meses.py)")
 
 # Nombres de los indicadores del censo en la base (las letras son las de censo_inei.INDICADORES)
 NOMBRES = {"a": "sin_desague", "b": "sin_agua_red", "c": "agua_no_diaria", "d": "agua_menos_24h", "e": "menores_15",
@@ -520,9 +521,10 @@ Generado por `scripts/lluvia_manzanas.py` el {hoy}. Años: {', '.join(map(str, c
 - **Lluvia no es inundación.** En la ciudad, el daño de 2017 dependió del desborde del río Piura y del drenaje (la altura
   del terreno, la distancia al río y a los drenes), que la celda no capta. Dos manzanas de la misma celda pueden haber
   tenido una inundada y la otra seca.
-- **Los meses disponibles pueden no capturar todo el evento.** En 1983 las lluvias siguieron en mayo y junio (en la
-  estación Miraflores: 379 mm en mayo y 192 mm en junio, según INDECI/OEA), fuera de la ventana de {vent}. El acumulado
-  de 1983 subestima el evento frente a 1998, que terminó antes.
+- **Los meses disponibles pueden no capturar todo el evento.** La ventana es {vent}. En 1983 las lluvias siguieron en mayo
+  y junio (en la estación Miraflores: 379 mm en mayo y 192 mm en junio, según INDECI/OEA); si la ventana no incluye esos
+  meses, el acumulado de 1983 subestima el evento. Aun con la ventana de diciembre a junio, CHIRPS subestima mucho 1983 en
+  la ciudad.
 - CHIRPS es una estimación por satélite calibrada con estaciones; no reemplaza la medición de un pluviómetro, sobre todo
   en lluvias muy intensas y localizadas.
 - Las celdas valen para todo el departamento, pero el censo por manzana solo cubre los distritos que trae el tabulado
@@ -832,7 +834,7 @@ def capa_sectores(celda, completos, v, meses, base, distritos):
         locs[loc["id"]] = out
         print(f"Lluvia por sector, {loc['nombre']}: {len(cods)} manzanas, {' y '.join(str(len(x)) for x in h.values())} hexágonos; "
               f"promedio {dict(zip(completos, out['prom']))}")
-    meta = {"anios": completos, "fuente": FUENTE, "url": "https://www.chc.ucsb.edu/data/chirps3", "fecha_corte": "2026-11-18",
+    meta = {"anios": completos, "fuente": FUENTE, "url": "https://www.chc.ucsb.edu/data/chirps3", "fecha_corte": "2026-12-10",
             "variable": f"Lluvia acumulada {MESES[meses[0] - 1]}-{MESES[meses[-1] - 1]} (mm)", "normal": con_normal}
     # lo que la pestaña usa al abrirse (localidades y hexágonos de 350 m) y, aparte, el detalle que solo se pide al acercar
     # el mapa (hexágonos de 130 m y manzanas), como los archivos del censo
