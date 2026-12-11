@@ -172,8 +172,10 @@ def main():
                       && getComputedStyle($('prod-lista')).overflowY === 'visible' && $('prod-lista').scrollHeight <= $('prod-lista').clientHeight + 1
                       && (e.c.variante !== 'b_azucar_ipc' || /IPC nacional de azúcar/.test($('panel-canasta-est').textContent));
                     const lista = [...document.querySelectorAll('#prod-lista [data-p]')];
-                    const difs = lista.map(b => con.find(p => p.nombre === b.dataset.p).acumulada);
-                    out.defecto = $('f-prod').value === max.nombre && difs.every((d, j) => !j || difs[j - 1] >= d) && lista.length === con.length;
+                    // de mayor a menor; las series en revisión, al final y aparte (ronda 13, C26)
+                    const ps = lista.map(b => con.find(p => p.nombre === b.dataset.p)), ordenado = (a, b) => !!a.revision - !!b.revision || b.acumulada - a.acumulada;
+                    out.defecto = $('f-prod').value === max.nombre && ps.every((p, j) => !j || ordenado(ps[j - 1], p) <= 0) && lista.length === con.length
+                      && (!ps.some(p => p.revision) || !!document.querySelector('#prod-lista .sep-revision'));
                     // gráficos: líneas de 2026, lo habitual, 2024 (punteada) y 2025; sombreado; marcas del ENFEN y del diésel; barras por mes
                     const g1 = $('g-prod1');
                     out.lineas = g1.querySelectorAll('polyline').length >= 4 && !!g1.querySelector('polyline[stroke-dasharray]') && !!g1.querySelector('polygon')
@@ -214,10 +216,10 @@ def main():
                 pg.wait_for_function("document.querySelectorAll('#mapa-agro path').length > 40", timeout=20000)
                 r = pg.evaluate("""() => ({
                     paneles: document.querySelectorAll('#agro-paneles .panel').length === 4,
-                    pie: [...document.querySelectorAll('#agro-paneles .pie')].every(p => /^Fuente: MIDAGRI-SIEA \\(base procesada por BCRP Sucursal Piura\\), datos a \\d{2}\\/\\d{4} · Cómo se calcula$/.test(p.textContent.trim())),
+                    pie: [...document.querySelectorAll('#agro-paneles .pie')].every(p => /^Fuente: MIDAGRI-SIEA \\(base procesada por BCRP Sucursal Piura\\), datos de \\p{L}+ de \\d{4} · Cómo se calcula$/u.test(p.textContent.trim())),
                     graficos: ['g-agro-campo', 'g-agro-perdidas'].every(i => !!document.querySelector('#' + i + ' svg')),
                     lluvia: /Meses de lluvia/.test($('g-agro-campo').textContent) && /Niño costero 2023/.test($('g-agro-perdidas').textContent)
-                      && /causa por verificar/.test($('g-agro-perdidas').textContent),
+                      && !/causa por verificar/.test($('g-agro-perdidas').textContent),  // ronda 13, C30: sin esa marca
                     golpe: /millones de soles/.test($('agro-nino').textContent) && /no todo es atribuible a El Niño/.test($('agro-nino').textContent),
                     juego: document.querySelectorAll('#agro-juego .barras-h li').length === 10,
                     mapaSelector: $('f-agro-mapa').options.length === 3,

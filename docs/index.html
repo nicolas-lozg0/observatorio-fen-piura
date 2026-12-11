@@ -189,6 +189,7 @@
   .panel { background: var(--superficie); border-radius: var(--r-panel); padding: var(--e5); display: flex; flex-direction: column;
     gap: var(--e2); min-width: 0; }
   .panel.ancho { grid-column: 1 / -1; }
+  #prod-lista .sep-revision { margin-top: var(--e3); padding: var(--e2) 0 var(--e1); font-size: var(--t-xs); color: var(--texto-2); border-top: 2px solid var(--linea); }
   /* Tabla de gasto (ronda 13, C15-C16): grupos de columnas y cabeceras ordenables */
   th.grupo-col { text-align: center; font-size: var(--t-xs); color: var(--texto-2); border-bottom: 1px solid var(--linea); }
   th.desde, td.desde { border-left: 2px solid var(--linea); }
@@ -640,7 +641,7 @@
   .bh-v { font-variant-numeric: tabular-nums; text-align: right; min-width: 64px; }
   .agro-dos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e4); } @media (max-width: 760px) { .agro-dos { grid-template-columns: 1fr; } }
   #agro .rot-lluvia { font-size: 12px; fill: var(--texto-2); font-weight: 700; } #agro .rot-area { font-size: 12px; fill: var(--texto-2); }
-  #agro .rot-nino { font-size: 12px; font-weight: 700; fill: var(--texto); } #agro .rot-verificar { font-size: 12px; fill: var(--texto-2); font-style: italic; }
+  #agro .rot-nino { font-size: 12px; font-weight: 700; fill: var(--texto); }
   #agro .nota-barra { font-size: 11px; fill: var(--texto-2); } #agro .rotulo-barra { font-size: 12px; font-weight: 700; fill: var(--texto); }
   /* Tarea 25: controles principales, buscador con sugerencias, gráfico y mapa lado a lado */
   .filtros-principal { display: flex; flex-wrap: wrap; gap: var(--e2) var(--e3); align-items: flex-end; margin: var(--e2) 0; }
@@ -4624,10 +4625,13 @@ function panelCanastaEstimada() {
     cifra: signo(e.v), ud: `canasta básica de alimentos estimada, de enero a ${e.mes} de ${e.a}; lo habitual en esas fechas: ${signo(e.h)}
       (promedio de ${D.mensual.habitual.join(" y ")}) · ${soles}`,
     // ronda 13 (A3): cada cifra dice su precio y su periodo; el gráfico de abajo usa el mayorista y puede ir en otra dirección
+    // ronda 13, C25: el azúcar y la cobertura van a «Cómo se calcula»; aquí, qué baja y el aviso de que es una estimación
     extra: `<p class="nota">${empujan(e).length ? `${e.cub < 0 ? "Bajan" : "Suben"} sobre todo ${yLista(empujan(e))} (precio minorista, de enero
-      a ${e.mes}). El gráfico de abajo usa precios mayoristas hasta ${MESES[D.mensual.mes_fin - 1]}, que pueden ir en otra dirección. ` : ""}${notaAzucar(e)} <strong>Estimación del Observatorio, no es una cifra oficial del INEI.</strong> Los precios de los mercados de Piura
-      (SISAP) cubren el ${num(e.cob, 1)}\u00a0% del valor de la canasta; el resto se estima con el IPC nacional de alimentos y de restaurantes.
-      <a href="#como-canasta" class="ir-como">Cómo se calcula</a>.</p>`,
+      a ${e.mes}). El gráfico de abajo usa precios mayoristas hasta ${MESES[D.mensual.mes_fin - 1]}, que pueden ir en otra dirección. ` : ""}<strong>Estimación del
+      Observatorio, no es una cifra oficial del INEI.</strong></p>`,
+    calc: (DEFINICIONES.canasta_azucar = ["Azúcar", notaAzucar(e)], DEFINICIONES.canasta_cob = ["Cobertura", `Los precios de los mercados de Piura (SISAP)
+      cubren el ${num(e.cob, 1)}\u00a0% del valor de la canasta; el resto se estima con el IPC nacional de alimentos y de restaurantes. Método completo:
+      <a href="#como-canasta" class="ir-como">canasta básica de alimentos estimada</a>.`], ["canasta_cob", "canasta_azucar"]),
     pie: `MIDAGRI (SISAP), mercados minoristas de Piura; INEI (canasta de Costa urbana e IPC nacional, ${mesTxt(e.c.ipc_hasta)})` });
 }
 
@@ -4684,12 +4688,14 @@ const textoRevision = p => `Serie en revisión: el ${fecha(p.revision.fecha)} el
 function activarProducto() {
   const M = D.mensual, sel = $("f-prod");
   if (!sel || !M) return;
-  const conDatos = productosConDatos().sort((a, b) => b.acumulada - a.acumulada);
+  // ronda 13, C26: las series en revisión van al final y aparte (no se comparan con el resto)
+  const conDatos = productosConDatos().sort((a, b) => !!a.revision - !!b.revision || b.acumulada - a.acumulada);
   prodSel ||= (conDatos.find(p => !p.revision) || conDatos[0])?.nombre;  // por defecto, el que más se separó hacia arriba sin serie en revisión
   sel.innerHTML = conDatos.map(p => `<option>${esc(p.nombre)}</option>`).join("");
   sel.value = prodSel;
   sel.onchange = () => { prodSel = sel.value; pintarProducto(); };
-  $("prod-lista").innerHTML = conDatos.map(p => `<li><button type="button" data-p="${esc(p.nombre)}"${p.revision ? ` title="${esc(textoRevision(p))}"` : ""}><span>${esc(p.nombre)}${
+  $("prod-lista").innerHTML = conDatos.map((p, j) => `${p.revision && !conDatos[j - 1]?.revision ? `<li class="sep-revision">Series en revisión (salto del precio
+    mayorista que el minorista no acompaña)</li>` : ""}<li><button type="button" data-p="${esc(p.nombre)}"${p.revision ? ` title="${esc(textoRevision(p))}"` : ""}><span>${esc(p.nombre)}${
     p.revision ? ' <small class="en-revision">(en revisión)</small>' : ""}</span><b class="${
     p.acumulada > 0.5 ? "sube" : p.acumulada < -0.5 ? "baja" : ""}">${puntos(p.acumulada)}</b></button></li>`).join("");
   $("prod-lista").onclick = ev => { const b = ev.target.closest("[data-p]"); if (b) { prodSel = sel.value = b.dataset.p; pintarProducto(); } };
@@ -4711,7 +4717,9 @@ function marcasShock() {
 const MARGEN_PROD = { l: 44, r: 92, t: 22, b: 26 };
 function graficoIndice(el, series, op = {}) {
   const n = op.n, W = Math.max(280, Math.min(900, el.clientWidth || 640)), H = op.alto || (W < 500 ? 200 : 240);
-  const m = W < 500 ? { ...MARGEN_PROD, r: 60 } : MARGEN_PROD;  // en el celular, menos margen para el rótulo final
+  const m0 = W < 500 ? { ...MARGEN_PROD, r: 60 } : MARGEN_PROD;  // en el celular, menos margen para el rótulo final
+  // ronda 13, C28: con dos marcas, sus rótulos van en dos alturas (juntos se leían como uno solo); el margen de arriba crece igual en los tres gráficos
+  const nm = (op.marcas || []).length, m = { ...m0, t: m0.t + 14 * Math.max(0, nm - 1) };
   const vals = series.flatMap(s => s.v).concat(op.barras || []).filter(v => v != null).concat([0]);
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const paso = [1, 2, 5, 10, 20, 25, 50, 100].find(p => (hi - lo) / p <= (H < 220 ? 4 : 5)) || 200;
@@ -4725,8 +4733,9 @@ function graficoIndice(el, series, op = {}) {
   for (const [k, mk] of (op.marcas || []).entries()) if (mk.x >= 0 && mk.x <= n - 1) {
     // en pantallas angostas, rótulos cortos; si no cabe a la izquierda de su línea, va a la derecha
     const t = W < 500 ? mk.corto : mk.t, ancho = anchoTexto(t), izq = k === 0 && x(mk.x) - ancho - 4 >= 0;
-    svg += `<line x1="${x(mk.x)}" x2="${x(mk.x)}" y1="${m.t - 6}" y2="${H - m.b}" stroke="var(--texto-2)" stroke-dasharray="3 3"/>
-      <text class="marca-shock" x="${x(mk.x) + (izq ? -4 : 4)}" y="${m.t - 9}" text-anchor="${izq ? "end" : "start"}">${esc(t)}</text>`;
+    const yt = m.t - 9 - 14 * (nm - 1 - k);
+    svg += `<line x1="${x(mk.x)}" x2="${x(mk.x)}" y1="${yt + 3}" y2="${H - m.b}" stroke="var(--texto-2)" stroke-dasharray="3 3"/>
+      <text class="marca-shock" x="${x(mk.x) + (izq ? -4 : 4)}" y="${yt}" text-anchor="${izq ? "end" : "start"}">${esc(t)}</text>`;
   }
   if (op.sombra) svg += areasEntre(op.sombra.v, op.sombra.ref, x, y);
   if (op.barras) {
@@ -5070,14 +5079,13 @@ function pintarResumen() {
 
 /* ---------- Agro (Tareas 24 y 25): ¿cuánto del agro está expuesto a El Niño y qué tan grande fue el golpe la última vez? ---------- */
 // MIDAGRI-SIEA, base del BCRP Sucursal Piura. La serie empieza en 2018: no se compara con 1998 ni con 2017
-const mmaaaa = am => `${am.slice(5, 7)}/${am.slice(0, 4)}`;
 const ha = v => `${num(Math.round(v))} ha`;
 const camp = c => c.replace(/^(\d{4})-\d{2}(\d{2})$/, "$1-$2");  // 2025-2026 → 2025-26
 const CULTIVO = { "MAIZ AMARILLO DURO": "Maíz amarillo duro", "MAIZ AMILACEO": "Maíz amiláceo", "FRIJOL CAUPI CHICLAYO,CASTILLA,CHILENO GS": "Frijol caupí (castilla)",
   "FRIJOL GRANO SECO": "Frijol grano seco", "ARVEJA GRANO SECO": "Arveja grano seco", ALGODON: "Algodón", LIMON: "Limón", PLATANO: "Plátano", MAIZ: "Maíz",
   "CAÑA DE AZUCAR (ETANOL )": "Caña de azúcar (etanol)", CAFE: "Café", ARANDANO: "Arándano", VID: "Vid", MANGO: "Mango", ARROZ: "Arroz", PIQUILLO: "Pimiento piquillo" };
 const cultivo = c => CULTIVO[c] ?? (/^FRIJOL CAUPI/.test(c) ? "Frijol caupí (castilla)" : mayus(c.toLowerCase()));
-const pieAgro = () => `Fuente: MIDAGRI-SIEA (base procesada por BCRP Sucursal Piura), datos a ${mmaaaa(D.agro.fecha_corte)} · <a href="#como-agro" class="ir-como">Cómo se calcula</a>`;
+const pieAgro = () => `Fuente: MIDAGRI-SIEA (base procesada por BCRP Sucursal Piura), datos de ${mesTxt(D.agro.fecha_corte)} · <a href="#como-agro" class="ir-como">Cómo se calcula</a>`;
 const varTxt = v => v == null ? "—" : `${v > 0.05 ? "+" : v < -0.05 ? "−" : ""}${num(Math.abs(v), 1)}\u00a0%`;
 const millonesSoles = v => `${v < 0 ? "−" : ""}${num(Math.abs(v))} millones de soles`;
 const GRUPOS_AGRO = { transitorios: ["Transitorios", "--acento"], semipermanentes: ["Semipermanentes", "--cat3"], permanentes: ["Permanentes", "--cat2"], pastos: ["Pastos", "--gris-medio"] };
@@ -5114,7 +5122,7 @@ function campoMeses(el) {
   svg += `<circle cx="${x(c.pico_mes - 1)}" cy="${y(c.pico_ha)}" r="4.5" fill="var(--superficie)" stroke="var(--texto)" stroke-width="2"/>`;
   el.innerHTML = svg + "</svg>";
 }
-// 2. pérdidas mensuales: línea de 2018 a hoy, con el Niño costero 2023 anotado y el pico de 2024-25 «causa por verificar»
+// 2. pérdidas mensuales: línea de 2018 a hoy, con el Niño costero 2023 anotado (el pico de 2024-25, sin causa verificada, no se anota: ronda 13, C30)
 function perdidasMes(el) {
   const n = D.agro.nino, s = n.perdidas_mes, W = Math.max(300, Math.min(900, el.clientWidth || 640)), H = W < 500 ? 210 : 240, m = { l: 48, r: 12, t: 34, b: 30 };
   const hi = Math.ceil(Math.max(...s.map(x => x.ha)) / 1000) * 1000, X = i => m.l + i * (W - m.l - m.r) / (s.length - 1), Y = v => m.t + (hi - v) * (H - m.t - m.b) / hi;
@@ -5129,7 +5137,6 @@ function perdidasMes(el) {
   const pico23 = s.filter(r => r.mes.startsWith("2023")).reduce((a, b) => b.ha > a.ha ? b : a);
   const corto = W < 500;  // en el celular, rótulos cortos (el detalle va en la nota)
   marca(pico23.mes, corto ? "Niño costero 2023" : `Niño costero 2023 (${MESES[+pico23.mes.slice(5) - 1]}: ${num(pico23.ha)} ha)`, "rot-nino");
-  marca(n.marca_verificar, corto ? "causa por verificar" : `${MESES[+n.marca_verificar.slice(5) - 1]} de ${n.marca_verificar.slice(0, 4)}: causa por verificar`, "rot-verificar");
   el.innerHTML = svg + "</svg>";
 }
 function pintarAgro() {
@@ -5146,12 +5153,14 @@ function pintarAgro() {
         <span class="punteada" style="--c:var(--texto)">${c.anio_actual} (hasta ${MESES[c.actual.at(-1).mes - 1]})</span></div><div class="grafico" id="g-agro-campo"></div>
         <p class="nota">Área apilada: promedio de cada mes en ${c.normal}. Sombreado: meses de lluvia (enero a abril). La línea punteada es ${c.anio_actual}.</p>`, pie: pieAgro() }),
     panel({ id: "agro-nino", clase: "ancho destacado", titulo: "Lo que dejó el Niño costero 2023", cifra: ha(n.perdidas_campana),
-      ud: `perdidas en la campaña 2022-23; la producción de 2023 valió unos <strong>${millonesSoles(-Math.abs(v.golpe_millones))}</strong> menos que el promedio de 2022 y 2024
+      ud: `perdidas en la campaña 2022-23; la producción de 2023 valió unos <strong>${millonesSoles(Math.abs(v.golpe_millones))}</strong> menos que el promedio de 2022 y 2024
         (${varTxt(v.golpe_pct)}, a ${g("precios_constantes", `precios constantes de ${v.base}`)})`,
       extra: `<h4 class="vul-sub">Hectáreas perdidas por mes</h4><div class="grafico" id="g-agro-perdidas"></div>
         <div class="agro-dos"><div><h4 class="vul-sub">Pérdidas 2022-23 por cultivo (ha)</h4>${barrasH(n.por_cultivo.map(x => ({ t: cultivo(x.cultivo), v: x.ha })), num)}</div>
           <div><h4 class="vul-sub">Por provincia (ha)</h4>${barrasH(n.por_provincia.map(x => ({ t: lugar(x.provincia), v: x.ha })), num)}</div></div>
         <h4 class="vul-sub">Valor de la producción a precios de ${v.base} (millones de soles)</h4>
+        <p class="nota">Para comparar 2022, 2023 y 2024 se usan los precios en chacra de ${v.base} en los tres años; así la diferencia es de producción, no de precios.
+          «Qué está en juego», más abajo, usa los precios de ${j.anio}.</p>
         ${barrasH([2022, 2023, 2024].map(y_ => ({ t: String(y_), v: v.anios[y_], color: y_ === 2023 ? "--sube" : "--acento" })), num)}
         <p class="frase">2023 quedó ${millonesSoles(Math.abs(Math.round(v.anios[2023] - prom)))} por debajo del promedio de 2022 y 2024. Bajaron sobre todo
           ${lista(v.bajan.slice(0, 3).map(x => `${cultivo(x.cultivo).toLowerCase()} (${millonesSoles(x.millones)})`))}; subieron ${lista(v.suben.map(x => cultivo(x.cultivo).toLowerCase()))}.</p>
@@ -5159,7 +5168,7 @@ function pintarAgro() {
           Con precios promedio de 2019 a 2022 la diferencia es de ${millonesSoles(v.golpe_base_2019_2022)}. No se usan toneladas: la caña para etanol domina el total.</p>`,
       pie: pieAgro() }),
     panel({ id: "agro-juego", clase: "ancho", titulo: `Qué está en juego: los 10 cultivos de mayor valor en ${j.anio}`,
-      cifra: millonesSoles(j.total_millones).replace(" de soles", ""), ud: `de soles valió toda la producción agrícola de Piura en ${j.anio} (precios de ese año)`,
+      cifra: millonesSoles(j.total_millones).replace(" de soles", ""), ud: `de soles valió toda la producción agrícola de Piura en ${j.anio}, a precios de ${j.anio} (no se compara con las cifras a precios de ${v.base} de arriba)`,
       extra: barrasH(j.cultivos.map(x => ({ t: cultivo(x.cultivo), v: x.millones, color: x.en_lluvia ? "--acento" : "--gris-medio" })), v_ => `${num(v_)} mill.`)
         + `<p class="nota">${todosLluvia ? "Los 10 están en el campo en los meses de lluvia (enero a abril): su superficie en esos meses es al menos la mitad de su máximo del año."
           : "En azul, los que están en el campo en los meses de lluvia (su superficie de enero a abril es al menos la mitad de su máximo del año); en gris, los demás."}
@@ -5185,8 +5194,8 @@ function pintarAgro() {
     <li>Golpe de 2023: valor de la producción a ${g("precios_constantes")} de ${v.base} (cada cultivo con su precio medio en chacra de ${v.base}, solo los que entran en el valor
       bruto de producción), 2023 frente al promedio de 2022 y 2024. Con precios promedio de 2019 a 2022 da ${millonesSoles(v.golpe_base_2019_2022)}: el resultado se sostiene.
       Es una estimación: la diferencia también recoge precios, plagas, agua y decisiones de siembra. No se usan toneladas totales porque la caña para etanol las domina.</li>
-    <li>Pérdidas: hectáreas perdidas por mes, todas las categorías. El pico de ${mesTxt(n.marca_verificar)} (campaña 2024-25) se marca «causa por verificar», sin
-      atribuirlo; noviembre de 2025 también es alto.</li>
+    <li>Pérdidas: hectáreas perdidas por mes, todas las categorías. Solo se anota el Niño costero 2023; el pico de ${mesTxt(n.marca_verificar)} (campaña 2024-25) no se
+      anota porque su causa no está verificada, y noviembre de 2025 también es alto.</li>
     <li>${g("campana")}: de agosto a julio. Filas repetidas: dos productos con el mismo cultivo (limón sutil y Tahití, plátano y banano orgánico, algodón y algodón
       pima) se suman; las copias exactas se descartan; los vacíos y negativos cuentan como 0. Control: siembras de transitorios de agosto a mayo de 111,7 mil ha
       (2018-19), 129,6 mil (2022-23), 127,1 mil (2024-25) y 118,5 mil (2025-26).</li>
@@ -5218,7 +5227,9 @@ function colorearMapaAgro() {
   if (!capaAgro) return;
   const c = clasesAgro(), d = D.agroDist.distritos, fmt = c.k === "valor_millones" ? v => num(v, 1) : v => num(v);
   capaAgro.eachLayer(l => { if (!l._u) return; const k = c.clase(d[l._u]?.[c.k]); l.setStyle({ fillColor: k >= 0 ? c.tonos[k] : c.sup, fillOpacity: k >= 0 ? .85 : .5 }); });
-  $("leyenda-agro").innerHTML = c.tonos.map((t, i) => `<span style="--c:${t}">${i === 0 ? `hasta ${fmt(c.cortes[0])}` : i === 4 ? `más de ${fmt(c.cortes[3])}` : `${fmt(c.cortes[i - 1])} a ${fmt(c.cortes[i])}`}</span>`).join("")
+  // ronda 13, C31: «hasta 1.006» y «1.006 a 1.897» se solapaban; el grupo siguiente empieza una unidad (o una décima) después
+  const paso = c.k === "valor_millones" ? 0.1 : 1;
+  $("leyenda-agro").innerHTML = c.tonos.map((t, i) => `<span style="--c:${t}">${i === 0 ? `hasta ${fmt(c.cortes[0])}` : i === 4 ? `más de ${fmt(c.cortes[3])}` : `${fmt(c.cortes[i - 1] + paso)} a ${fmt(c.cortes[i])}`}</span>`).join("")
     + `<span style="--c:${c.sup}">Cero o sin dato</span>`;
   $("nota-mapa-agro").textContent = `Cinco grupos con el mismo número de distritos. ${c.k === "campo_pico_ha" ? `Superficie verde en ${MESES[D.agroDist.pico_mes - 1]}, promedio ${D.agroDist.normal}`
     : c.k === "perdidas_nino_ha" ? "Hectáreas perdidas en la campaña 2022-23 (agosto de 2022 a julio de 2023)" : `Valor de la producción ${D.agroDist.anio_valor}, a precios de ese año`}. Límites: INEI 2007.`;
@@ -5554,13 +5565,13 @@ function pintarFuentes() {
     ["Gasto público, prevención (0068), salud (0017) y ANIN", D.gasto, "Diaria", "gasto"],
     ["Gasto de emergencia FEN", D.fen, "Diaria", "fen"],
     ["Avance físico y financiero acumulado de proyectos", D.invMeta, "Diaria", "inv"],
-    ["Obras en ejecución y paralizadas", D.obras, "Mensual, desde una computadora (archivo sin avances desde marzo de 2026)", "obras"],
-    ["Obras activas por departamento (todo el país)", D.deps, "Mensual, desde una computadora (con el de Piura)"],
+    ["Obras en ejecución y paralizadas", D.obras, "Mensual, actualización manual (archivo sin avances desde marzo de 2026)", "obras"],
+    ["Obras activas por departamento (todo el país)", D.deps, "Mensual, actualización manual (con el de Piura)"],
     [`Dengue ${anioD()}: casos, graves, fallecidos, hospitalizados`, D.d26 && { ...D.d26, fecha_corte: `${fecha(D.d26.fecha_corte)} (semana ${D.d26.se})` }, "Semanal (se revisa a diario)", "d26"],
     ["Dengue 2000–2025 por distrito y semana", D.dh, "Archivo fijo; se actualiza a mano"],
-    ["Capacidad hospitalaria", D.camas && { ...D.camas, fecha_corte: `${fecha(D.camas.fecha_corte)} (${D.camas.periodo})` }, "Mensual, desde una computadora", "camas"],
-    ["Ocupación de camas, últimos 24 meses", D.camasSerie && { ...D.camasSerie, fecha_corte: `${fecha(D.camasSerie.fecha_corte)} (${mesTxt(D.camasSerie.serie.at(-1).mes)})` }, "Mensual, desde una computadora (recalcula los 24 meses)"],
-    ["Ubicación de los establecimientos de salud", D.ipress, "Mensual, desde una computadora"],
+    ["Capacidad hospitalaria", D.camas && { ...D.camas, fecha_corte: `${fecha(D.camas.fecha_corte)} (${D.camas.periodo})` }, "Mensual, actualización manual", "camas"],
+    ["Ocupación de camas, últimos 24 meses", D.camasSerie && { ...D.camasSerie, fecha_corte: `${fecha(D.camasSerie.fecha_corte)} (${mesTxt(D.camasSerie.serie.at(-1).mes)})` }, "Mensual, actualización manual (recalcula los 24 meses)"],
+    ["Ubicación de los establecimientos de salud", D.ipress, "Mensual, actualización manual"],
     ["Líneas de pobreza (canasta básica)", D.pobreza && { ...D.pobreza, fecha_corte: `${fecha(D.pobreza.fecha_corte)} (año ${D.pobreza.lineas.total.anios.at(-1)})` }, "Anual (mayo), a mano"],
     ["IPC de Piura", D.ipc && { ...D.ipc, fecha_corte: `${fecha(D.ipc.fecha_corte)} (${mesTxt(D.ipc.ultimo_mes)})` }, "Mensual (día 1)", "ipc"],
     [`Precios de ${D.sisap?.productos.length ?? ""} alimentos en los mercados de Piura (mayorista y minorista)`, D.sisap, "Semanal, a mano (se exporta el Excel del SISAP)", "sisap"],
@@ -5581,10 +5592,10 @@ function pintarFuentes() {
     ["Anomalía semanal del mar, región Niño 1+2", D.nino12, "Semanal (NOAA CPC)", "nino12"],
     ["Temperatura del mar frente a Paita (satélite)", D.tsm, "Diaria, con 1 o 2 días de retraso", "tsm"],
     ["Temperatura máxima del aire en la ciudad de Piura (Open-Meteo: ERA5-Land y pronóstico corregido)", D.temp, "Diaria, hasta ayer", "temp"],
-    ["Nivel de los ríos Piura y Chira y avisos hidrológicos (Senamhi)", D.rios, "Diaria, desde una computadora (el Senamhi no responde a GitHub; publica solo 24 h y aquí se acumula)", "rios"],
+    ["Nivel de los ríos Piura y Chira y avisos hidrológicos (Senamhi)", D.rios, "Diaria, actualización manual (el Senamhi no responde a GitHub; publica solo 24 h y aquí se acumula)", "rios"],
     ["Temperatura del mar en la estación costera de Paita", D.enfen?.paita_costera && { ...D.enfen.paita_costera, fecha_corte: D.enfen.fecha_corte },
       "Con cada Informe Técnico del ENFEN; a mano"],
-    ["Lluvia diaria por estación (último día con datos)", D.lluvia, "Diaria, desde una computadora (el Senamhi no responde a GitHub)", "lluvia"],
+    ["Lluvia diaria por estación (último día con datos)", D.lluvia, "Diaria, actualización manual (el Senamhi no responde a GitHub)", "lluvia"],
     ["Lluvia estimada por satélite (NASA IMERG Early)", D.imerg, "Diaria, 12:30 de Lima", "imerg"],
     ["Radar de lluvias", { fuente: "Universidad de Piura", url: RADAR, fecha_corte: "en vivo" }, "En vivo (incrustado)"],
     ["Lluvia de diciembre a junio de los Niños 1982-83, 1997-98, 2016-17 y 2022-23 en Vulnerabilidad (mapa de lluvia, sectores y localidades; celdas de ~5,5 km)", LLUVIA_CELDAS,
