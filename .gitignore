@@ -18,3 +18,5 @@ graphify-out/
 # Bases para el análisis econométrico (lluvia y censo por manzana): no se publican
 data/procesado/
 !data/nombres_zonas_override.csv
+# copia semanal del tablero de vacunación (15 filas, sin datos personales): es la fuente del JSON y debe versionarse
+!docs/data/vacunacion_dengue.csv

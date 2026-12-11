@@ -955,6 +955,15 @@
   #mapa path { stroke: var(--superficie); stroke-width: .8; }
   #mapa path:hover { stroke: var(--texto); stroke-width: 1.5; }
 
+  .tabla-scroll { overflow-x: auto; }
+  .tabla-vac { width: 100%; border-collapse: collapse; margin-top: var(--e2); font-variant-numeric: tabular-nums; }
+  .tabla-vac caption { text-align: left; caption-side: top; padding-bottom: 4px; }
+  .tabla-vac th, .tabla-vac td { padding: 6px 8px; border-bottom: 1px solid var(--linea); text-align: left; }
+  .tabla-vac .n { text-align: right; } .tabla-vac .barra-vac { display: flex; align-items: center; gap: 8px; min-width: 150px; white-space: nowrap; }
+  .pista-vac { flex: 1; height: 10px; border-radius: 0 4px 4px 0; background: var(--pista); overflow: hidden; }
+  .pista-vac > span { display: block; height: 100%; background: var(--acento); border-radius: 0 4px 4px 0; }
+  /* después de las reglas base: en el celular sin la meta y con la barra más corta, para que entre la 2.ª dosis */
+  @media (max-width: 480px) { .tabla-vac .meta-vac { display: none; } .tabla-vac .barra-vac { min-width: 0; gap: 4px; } .pista-vac { min-width: 36px; } .tabla-vac th, .tabla-vac td { padding: 6px 4px; } }
   .sub-pestana { margin: var(--e7, 48px) 0 var(--e2); padding-top: var(--e4); border-top: 2px solid var(--linea); font: 800 var(--t-lg)/1.2 var(--f-titulo); color: var(--titulo); }
   .filtros-mapa { display: flex; flex-wrap: wrap; align-items: end; gap: var(--e2) var(--e4); }
   .interruptor { display: inline-flex; align-items: center; gap: var(--e2); min-height: 44px; font-size: var(--t-sm); color: var(--texto-2); cursor: pointer; }
@@ -1736,6 +1745,8 @@
             mismo Cuadro 2 del INEI.</li>
           <li><strong>10/12/2026.</strong> Vulnerabilidad: el mapa por manzana puede mostrar la pendiente del terreno (piloto; solo el
             norte de la Ciudad de Piura, donde hay curvas de nivel).</li>
+          <li><strong>11/12/2026.</strong> Vacunación contra el dengue: cobertura de la 1.ª y la 2.ª dosis en los 15 distritos priorizados
+            de Piura, copiada cada semana del tablero del Minsa (no tiene descarga de datos).</li>
           <li><strong>11/12/2026.</strong> Dengue y salud: el mapa por distrito, los distritos con más casos y los casos del año usan la sala
             diaria del CDC-Minsa (al día anterior, todos los distritos con casos); la sala de la DIRESA queda para la curva semanal, los
             fallecidos, los hospitalizados y como respaldo del total.</li>
@@ -1780,7 +1791,7 @@ const PRELIMINAR = 2;  // últimas semanas del año en curso: preliminares (punt
 const NIVELES = [["E", "Gobierno nacional"], ["R", "Gobierno regional"], ["M", "Gobiernos locales"]];
 const PESTANAS = ["resumen", "clima", "dengue", "gasto", "obras", "vulnerabilidad", "precios", "agro", "fuentes"];
 // Días que puede pasar una fuente sin actualizarse antes de avisar "Dato no actualizado desde…"
-const PLAZOS = { obras: 35, camas: 45, gasto: 3, inv: 3, fen: 3, d26: 14, cdc: 4, ipc: 45, lluvia: 2, tsm: 4, enfen: 20, imerg: 2, nino12: 14, temp: 12, rios: 2, sisap: 14 };
+const PLAZOS = { obras: 35, camas: 45, gasto: 3, inv: 3, fen: 3, d26: 14, cdc: 4, vac: 10, ipc: 45, lluvia: 2, tsm: 4, enfen: 20, imerg: 2, nino12: 14, temp: 12, rios: 2, sisap: 14 };
 
 // Todas las definiciones de la página en un solo objeto: términos (subrayados en el texto) y cálculos ("Cómo se calcula")
 const DEFINICIONES = {
@@ -1794,6 +1805,7 @@ const DEFINICIONES = {
   tiempo: ["Tiempo paralizada", "Desde la fecha de paralización registrada en Infobras hasta la fecha del archivo, en años y meses completos. No se usa el campo «días paralizado», que no cuadra con esa fecha."],
   marco: ["Marco presupuestal", "Recursos autorizados por los decretos de emergencia por El Niño."],
   p0068: ["Programa 0068", "Programa presupuestal de reducción de vulnerabilidad y atención de emergencias por desastres."],
+  cobvac: ["Cobertura de vacunación", "Dosis aplicadas dividido entre la meta del distrito (la población de 10 a 20 años que el Minsa fijó como meta). Solo los distritos priorizados por el Minsa; las dosis se cuentan según el lugar donde se aplicó la vacuna. El Minsa publica estas cifras solo en un tablero, sin archivo descargable: se copian a mano cada semana, con la fecha de corte del tablero, y un programa revisa que cada cobertura cuadre con dosis y meta."],
   p0017: ["Programa 0017", "Programa presupuestal de enfermedades metaxénicas y zoonosis; incluye el control del dengue."],
   anin: ["ANIN", "Autoridad Nacional de Infraestructura: ejecuta la reconstrucción y grandes obras; tiene sede en Lima."],
   se: ["Semana epidemiológica", "Semana de domingo a sábado con que el Minsa cuenta los casos; la semana 1 empieza a inicios de enero."],
@@ -1890,7 +1902,7 @@ function aFecha(s) {
   const iso = String(s ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/), dmy = String(s ?? "").match(/^(\d{2})\/(\d{2})\/(\d{4})/);
   return iso ? new Date(+iso[1], iso[2] - 1, +iso[3]) : dmy ? new Date(+dmy[3], dmy[2] - 1, +dmy[1]) : null;
 }
-const DATOS = () => ({ obras: D.obras, camas: D.camas, gasto: D.gasto, inv: D.invMeta, fen: D.fen, d26: D.d26, cdc: D.cdc, ipc: D.ipc,
+const DATOS = () => ({ obras: D.obras, camas: D.camas, gasto: D.gasto, inv: D.invMeta, fen: D.fen, d26: D.d26, cdc: D.cdc, vac: D.vac, ipc: D.ipc,
   lluvia: D.lluvia, tsm: D.tsm, enfen: D.enfen, imerg: D.imerg, nino12: D.nino12, temp: D.temp, rios: D.rios, sisap: D.sisap });
 // Distintivo de estado: desactualizado (reloj) o en trámite (reloj de arena); lo pendiente se dice en la frase del panel
 const ICONO_ESTADO = {
@@ -2604,6 +2616,24 @@ function establecimientosConCamas() {
   }
   return grupo;
 }
+// Vacunación contra el dengue (ronda 15): cobertura de la 1.ª y la 2.ª dosis por distrito priorizado, de mayor a menor
+function panelVacunacion() {
+  const v = D.vac;
+  if (!v) return panel({ titulo: "Vacunación contra el dengue", clase: "pendiente ancho",
+    extra: distintivo("tramite", "Sin respuesta de la DIRESA Piura (plazo vencido)"),
+    frase: "No se pudo cargar la copia del tablero de vacunación del Minsa." });
+  const t = v.totales, cob = (d, m) => m ? 100 * d / m : 0;
+  const filas = [...v.distritos].sort((a, b) => cob(b.dosis_1, b.meta) - cob(a.dosis_1, a.meta)).map(d => `<tr>
+    <td>${esc(lugar(d.distrito))} <span class="nota">(${esc(lugar(d.provincia))})</span></td><td class="n meta-vac">${num(d.meta)}</td>
+    <td><div class="barra-vac"><span class="pista-vac" role="img" aria-label="1.ª dosis: ${pctTxt(cob(d.dosis_1, d.meta))}"><span style="width:${Math.min(100, cob(d.dosis_1, d.meta))}%"></span></span>
+      <span class="n">${pctTxt(cob(d.dosis_1, d.meta))}</span></div></td><td class="n">${pctTxt(cob(d.dosis_2, d.meta))}</td></tr>`).join("");
+  return panel({ titulo: "Vacunación contra el dengue, 1.ª dosis", clase: "ancho", vence: "vac", calc: ["cobvac"],
+    cifra: pctTxt(cob(t.dosis_1, t.meta)), ud: `de la meta en ${v.distritos.length} distritos priorizados (${num(t.dosis_1)} de ${num(t.meta)} personas de 10 a 20 años), al ${fecha(v.fecha_corte)}`,
+    frase: `Con la 2.ª dosis: ${pctTxt(cob(t.dosis_2, t.meta))} (${num(t.dosis_2)}); se aplica tres meses después de la primera.`,
+    extra: `<div class="tabla-scroll"><table class="tabla-vac"><caption class="nota">Cobertura por distrito, de mayor a menor</caption>
+      <thead><tr><th>Distrito</th><th class="n meta-vac">Meta</th><th>1.ª dosis</th><th class="n">2.ª dosis</th></tr></thead><tbody>${filas}</tbody></table></div>`,
+    pie: `${enlace(v)}, datos al ${fecha(v.fecha_corte)} (copiados a mano del tablero el ${fecha(v.fecha_captura)})` });
+}
 function pintarSalud() {
   const c = D.camas, d = D.d26, h = d?.hospitalizados;
   let html = "";
@@ -2639,9 +2669,7 @@ function pintarSalud() {
     pie: `SUSALUD, Consulta D1, ${mesTxt(D.camasSerie.serie[0].mes)} a ${mesTxt(D.camasSerie.serie.at(-1).mes)}. Ocupación = pacientes-día / días-cama disponibles de los que reportaron.` });
   else html += sinDatos("Ocupación de camas, mes a mes", "la serie mensual de SUSALUD");
   $("salud-paneles").innerHTML = html;
-  $("vacuna-paneles").innerHTML = panel({ titulo: "Vacunación contra el dengue", clase: "pendiente ancho",
-    extra: distintivo("tramite", "Sin respuesta de la DIRESA Piura (plazo vencido el 18/11/2026)"),
-    frase: "El Minsa no publica las dosis aplicadas en un archivo abierto; se pidieron a la DIRESA Piura por transparencia." });
+  $("vacuna-paneles").innerHTML = panelVacunacion();
   graficoOcupacion();
   if (c) {
     const e = c.establecimientos, rep = e.filter(x => x.reporto), conPd = rep.every(x => x.pacientes_dia != null);
@@ -5766,8 +5794,7 @@ function pintarFuentes() {
       "Fijo: se procesa a mano (se agregan años cuando llegue la serie completa)"],
   ].map(filaF).join("");
   $("fuentes-cuerpo").innerHTML = filasF.map(filaF).join("") +
-    `<tr><td>Pendiente: vacunación contra el dengue</td><td>Pedido en trámite a la DIRESA Piura (no hay archivo abierto del
-       Minsa)</td><td>—</td><td>—</td></tr>`;
+    filaF(["Vacunación contra el dengue por distrito priorizado (1.ª y 2.ª dosis)", D.vac, "Semanal, se copia a mano del tablero del Minsa (no tiene descarga de datos)", "vac"]);
   const raras = (D.camas?.establecimientos || []).filter(x => datoCamaRaro(x, D.camas.periodo));
   $("m-camas-raras").textContent = D.camas ? `: en ${D.camas.periodo}, ${num(raras.length)} de ${
     num(D.camas.establecimientos.filter(x => x.reporto).length)} (${raras.map(x => x.razon_soc).join("; ")})` : "";
@@ -5875,10 +5902,10 @@ let listo;
 const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los datos de la carga inicial
 (async () => {
   mostrar();
-  const [gasto, inv, fen, obras, dh, d26, camas, mapa, ipc, camasSerie, ipress, pobreza, cortos, nombres, deps, revisadas, lluvia, tsm, enfen, nino12, imerg, temp, rios, censoRes, sisap, mensual, canasta, agro, agroDist, cdc] = await Promise.all(["gasto_piura.json",
+  const [gasto, inv, fen, obras, dh, d26, camas, mapa, ipc, camasSerie, ipress, pobreza, cortos, nombres, deps, revisadas, lluvia, tsm, enfen, nino12, imerg, temp, rios, censoRes, sisap, mensual, canasta, agro, agroDist, cdc, vac] = await Promise.all(["gasto_piura.json",
     "inversiones_piura.json", "fen_piura.json", "infobras_piura.json", "dengue_historico.json", "dengue_2026.json", "camas_piura.json",
     "piura_distritos.json", "ipc_piura.json", "camas_serie.json", "ipress_piura.json", "lineas_pobreza.json", "nombres_cortos_obras.json", "nombres_entidades.json", "infobras_departamentos.json", "obras_revisadas.json",
-    "lluvia_piura.json", "tsm_paita.json", "enfen_comunicado.json", "nino12.json", "imerg_piura.json", "temperatura_piura.json", "rios_piura.json", "censo_resumen.json", "precios_sisap.json", "precios_mensual.json", "canasta_estimada.json", "agro_campanas.json", "agro_distritos.json", "dengue_cdc.json"].map(cargar));
+    "lluvia_piura.json", "tsm_paita.json", "enfen_comunicado.json", "nino12.json", "imerg_piura.json", "temperatura_piura.json", "rios_piura.json", "censo_resumen.json", "precios_sisap.json", "precios_mensual.json", "canasta_estimada.json", "agro_campanas.json", "agro_distritos.json", "dengue_cdc.json", "vacunacion_dengue.json"].map(cargar));
   // Sin ningún archivo (por ejemplo, la página abierta como archivo local, sin servidor) no hay nada que mostrar
   if (!gasto && !obras && !d26 && !camas) {
     listo();  // la pestaña Vulnerabilidad no depende de estos datos: que no se quede esperando
@@ -5891,7 +5918,7 @@ const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los d
   if (gasto) D.gasto = { ...gasto, rows: filas(gasto) };
   if (inv) { D.invMeta = inv; D.inv = Object.fromEntries(filas(inv).map(r => [r.cui, r])); }
   if (fen) D.fen = { ...fen, rows: filas(fen) };
-  Object.assign(D, { obras, dh, d26, camas, mapa, ipc, camasSerie, ipress, pobreza, cortos, nombres, deps, revisadas, lluvia, tsm, enfen, nino12, imerg, temp, rios, censoRes, sisap, mensual, canasta, agro, agroDist, cdc });
+  Object.assign(D, { obras, dh, d26, camas, mapa, ipc, camasSerie, ipress, pobreza, cortos, nombres, deps, revisadas, lluvia, tsm, enfen, nino12, imerg, temp, rios, censoRes, sisap, mensual, canasta, agro, agroDist, cdc, vac });
   listo();
   // Nombres legibles de entidades: diccionario o, si falta, la regla sobre el nombre original
   if (gasto) for (const k in gasto.nombres.entidad) gasto.nombres.entidad[k] = nombres?.mef?.[k] || legible(gasto.nombres.entidad[k]);

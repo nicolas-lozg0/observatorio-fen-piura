@@ -145,6 +145,24 @@ Para contrastar un producto de Piura con Lima (por ejemplo, el plátano seda con
 3. Marca solo el producto (por ejemplo, «Platano seda») y **May. Precio Promedio**. Luego **Consultar → Herramientas → Exportar a Excel**.
 4. Guárdalo **fuera** de `data/raw/sisap/` (por ejemplo, `data/raw/sisap_lima/`), porque el script lee todo lo que hay en esa carpeta como si fuera Piura.
 
+## Vacunación contra el dengue (a mano, cada lunes)
+
+El Minsa publica la vacunación por distrito solo en un tablero, sin descarga de datos. La página avisa si pasan más de 10 días
+desde la fecha de corte.
+
+1. Abrir https://www.minsa.gob.pe/reunis/?op=2&niv=9&tbl=6 en una pantalla ancha o con el zoom del navegador al 67 %, para que
+   se vea entera la «Fecha de corte» de arriba a la derecha.
+2. Pulsar «Ver avance regional» y abrir la DIRESA Piura. Copiar los 15 distritos priorizados: meta, vacunados y cobertura de la
+   1.ª y de la 2.ª dosis.
+3. Reemplazar las filas de `docs/data/vacunacion_dengue.csv`: la misma fecha de corte en todas las filas, la fecha de captura
+   (hoy) y las coberturas tal como las muestra el tablero (`cob_1`, `cob_2`, con punto decimal). Si aparece un distrito nuevo,
+   agregar su fila.
+4. Guardar como respaldo una captura de pantalla y el PDF del botón «Download» del tablero en `privado/vacunacion/`
+   (no se suben al repositorio).
+5. Correr `python3 scripts/vacunacion_dengue.py`. Si una cobertura no cuadra con dosis / meta, el script dice en qué línea:
+   corregir la copia y volver a correrlo.
+6. Commit y push de `docs/data/vacunacion_dengue.csv` y `docs/data/vacunacion_dengue.json`.
+
 ## Comunicado del ENFEN (a mano, cada 15 días aproximadamente)
 
 La tarjeta del ENFEN en la pestaña Clima sale de `docs/data/enfen_comunicado.json`, que se llena a mano con cada comunicado oficial. Si el ENFEN publica uno nuevo, el resumen del workflow diario lo marca como «por actualizar» (sin poner la ejecución en rojo); la página avisa «Dato no actualizado» si pasan más de 20 días.
