@@ -178,11 +178,11 @@ def main():
                     // ronda de cierre: eje en % (0 % en diciembre), rótulo «2026: +5 %», título con artículo, titular frente a 2024 y 2025,
                     // y la tarjeta de la canasta dice que el mercado bajó en promedio pero algunos subieron mucho más que lo habitual
                     const txt = [...$('g-prod1').querySelectorAll('text')].map(t => t.textContent).join('#');
-                    out.formato = /#0 %#/.test(txt) && /#2026: [+−]?[0-9]+ %#/.test(txt + '#') && !/= 100/.test($('panel-producto').textContent)
+                    out.formato = /#0\s%#/.test(txt) && /#2026: [+−]?[0-9]+\s%#/.test(txt + '#') && !/= 100/.test($('panel-producto').textContent)
                       && $('prod-g1-tit').textContent === `Cuánto ha subido el precio ${de(max)} en lo que va del año`
                       && /^El precio del? /.test($('prod-tit').textContent) && /más que en 2024 y 2025|menos que en 2024|menos que en 2025/.test($('prod-tit').textContent)
                       && /^Los alimentos de los mercados de Piura (bajaron|subieron) en promedio/.test($('panel-canasta-est').querySelector('h3').textContent)
-                      && /2026: [+−]?[0-9]+ %/.test($('g-diesel').textContent);
+                      && /2026: [+−]?[0-9]+\s%/.test($('g-diesel').textContent);
                     out.ipc = document.querySelectorAll('#panel-ipc .grafico').length === 1 && !!$('f-ipc-graf') && document.querySelectorAll('#panel-ipc .cifras-ipc .cifra').length === 3
                       && [...document.querySelectorAll('#panel-ipc .cifras-ipc [data-g]')].map(x => x.dataset.g).join() === 'mensual,acum,doce';
                     elegir('f-ipc-graf', 'mensual'); out.ipcMensual = !!document.querySelector('#g-ipc rect');
@@ -463,8 +463,8 @@ def main():
                   proporcion: [proporcion(26.7), proporcion(62), proporcion(97)].map(x => x.join('|')) };
             }""")
             revisar(rv == {"canvas": True, "leyenda": 10, "barra": 100, "sinManzanas": True, "filas": 4, "total": True, "clases": [0, 1, 3, 4],
-                           "rotulos": ["Casi todas", "80–100 %", "0–5 %", "16 % o más", "menos de 4 %"],
-                           "enteros": ["34,33,33", "0,50,50,0,0", "menos de 1 %", "0 %"], "suma100": 100, "fraseBarra": True, "comparacion": True, "borde": True, "multiplicar": "multiply",
+                           "rotulos": ["Casi todas", "80–100\xa0%", "0–5\xa0%", "16\xa0% o más", "menos de 4\xa0%"],
+                           "enteros": ["34,33,33", "0,50,50,0,0", "menos de 1\xa0%", "0\xa0%"], "suma100": 100, "fraseBarra": True, "comparacion": True, "borde": True, "multiplicar": "multiply",
                            "hex30": True, "frases": True, "criticos": True,
                            "decimos": ["3 de cada 10|true", "menos de 1 de cada 10|false", "casi 10 de cada 10|true", "10 de cada 10|true", "1 de cada 10|false"], "proporcion": ["1 de cada 4|false", "6 de cada 10|true", "casi todas las|true"]},
                     f"pestaña Vulnerabilidad: {rv}")
@@ -800,8 +800,8 @@ def main():
                 let conP, sinP; vulCapas.mz.eachLayer(l => { if (l.feature.properties.km2) return; pendDe(l.feature) == null ? sinP ||= l.feature : conP ||= l.feature; });
                 const pv = pendDe(conP), k = CORTES_PEND.filter(c => pv >= c).length;
                 r.pend = !!conP && !!sinP && vulEstilo(conP).fillColor === token(TONOS_PEND[k]) && vulEstilo(sinP).fillColor === token('--neutro')
-                  && m.hasLayer(vulCapas.terreno) && /Casi plana: menos de 0,5 %/.test($('vul-leyenda').textContent)
-                  && vulGlobo(conP).includes(`${num(pv, 1)} %`) && vulGlobo(sinP).includes('Sin dato de terreno')
+                  && m.hasLayer(vulCapas.terreno) && /Casi plana: menos de 0,5\s%/.test($('vul-leyenda').textContent)
+                  && vulGlobo(conP).includes(`${num(pv, 1)}\u00a0%`) && vulGlobo(sinP).includes('Sin dato de terreno')
                   && [0.4, 0.5, 1.9, 2, 5].map(v => CORTES_PEND.filter(c => v >= c).length).join() === '0,1,2,3,4';
                 await cambiarCapa('censo');
                 const e = vulEstilo(conP).fillColor;

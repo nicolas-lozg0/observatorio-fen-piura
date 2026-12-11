@@ -232,6 +232,11 @@
   /* Portada (ronda 20): 6 tarjetas iguales, 3 × 2 en la computadora, 2 × 3 en la tablet y una columna en el celular (sin filas huérfanas) */
   .resumen .paneles { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; }  /* cada fila, a la medida de su contenido */
   @media (max-width: 1000px) { .resumen .paneles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; } }
+  /* ronda 13, C4: con 3 columnas, dengue (la destacada) ocupa 2 y la última tarjeta se estira hasta cerrar su fila */
+  @media (min-width: 1001px) { #resumen-paneles > .destacado { grid-column: span 2; }
+    #resumen-paneles > :last-child:nth-child(3n + 1) { grid-column: span 2; } #resumen-paneles > :last-child:nth-child(3n) { grid-column: span 3; } }
+  @media (min-width: 601px) and (max-width: 1000px) { #resumen-paneles > .destacado { grid-column: span 2; }
+    #resumen-paneles > :last-child:nth-child(2n) { grid-column: span 2; } }
   @media (max-width: 600px) { .resumen .paneles { grid-template-columns: minmax(0, 1fr); } }
   .vul-portada .casas { width: min(264px, 100%); height: auto; display: block; margin: var(--e2) 0; }  /* casas de unos 22 px */
   /* Tarjeta de El Niño: 3 columnas (estado, mar, aire) y una línea con los ríos; se apilan en el celular */
@@ -405,8 +410,10 @@
   @media (max-width: 600px) { .mapa-l { height: min(60vh, 420px); } }
   /* Radar: la imagen ocupa el mismo alto que el mapa de lluvia, sin deformarse */
   .radar-fig { margin: var(--e2) 0; }
-  .radar-img { display: block; width: 100%; height: min(60vh, 560px); object-fit: contain; border-radius: var(--r-control); background: var(--neutro); }
-  @media (max-width: 600px) { .radar-img { height: auto; max-height: 420px; } }
+  /* ronda 13, C11: a la proporción de la imagen (sin franjas grises) y, mientras carga, un aviso en vez de una caja vacía */
+  .radar-img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 4; border-radius: var(--r-control); }
+  .radar-img:not(.cargada) { background: var(--neutro); }
+  .radar-fig:has(.radar-img.cargada) .radar-cargando { display: none; }
   /* Leyenda de lluvia: barra de mm (1.ª línea) y símbolos (2.ª línea) */
   .barra-mm { display: flex; align-items: stretch; gap: 2px; flex-wrap: wrap; margin: var(--e2) 0 var(--e1); font-size: var(--t-xs); }
   .barra-mm span { padding: 2px var(--e2); background: var(--c); color: var(--texto); font-weight: 700; border-radius: 3px; }
@@ -856,6 +863,10 @@
   .grafico .rotulo { font-weight: 700; fill: var(--texto); }
   /* Temperatura: leyenda en una línea; la franja normal como caja; 1997, 2016 y la frase se ocultan bajo 640 px */
   .leyenda .caja-normal::before { width: 14px; height: 10px; background: var(--neutro); }
+  /* ronda 13, C10: 2016 punteada (1997 continua, mismo gris) y el relleno entre 2026 y lo normal en la leyenda */
+  .leyenda .punteada::before { background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 8px); }
+  .leyenda .caja-calor::before, .leyenda .caja-fresco::before { width: 14px; height: 10px; background: color-mix(in srgb, var(--calor) 22%, var(--superficie)); }
+  .leyenda .caja-fresco::before { background: color-mix(in srgb, var(--acento) 15%, var(--superficie)); }
   @media (max-width: 639px) { .solo-ancho { display: none !important; } }
   .alim-fila { cursor: default; } .alim-fila:hover .alim-fondo { fill: var(--fondo); }
   /* Inflación: dos cifras lado a lado en la misma tarjeta (en celular, una bajo otra) y un solo gráfico con selector */
@@ -1762,8 +1773,8 @@ const num = (x, d = 0) => Number(x).toLocaleString("es-ES", { minimumFractionDig
 const millones = x => "S/\u00a0" + num(x / 1e6, 1) + "\u00a0millones";  // sin cortar la cifra al final de línea
 const millonesM = x => millones(x).replace("\u00a0millones", "\u00a0M");
 const pct = (a, b) => b ? 100 * a / b : null;
-const pctTxt = p => p == null ? "—" : num(p, 1) + " %";
-const pct2 = p => p == null ? "—" : num(p, 2) + " %";
+const pctTxt = p => p == null ? "—" : num(p, 1) + "\u00a0%";
+const pct2 = p => p == null ? "—" : num(p, 2) + "\u00a0%";
 // Semáforo del avance del presupuesto anual frente a lo esperado (% del año transcurrido)
 const TOLERANCIA = 5;  // puntos frente al año transcurrido: título del gasto y semáforo ("a ritmo")
 const SEMAFORO = [[-TOLERANCIA, "ok", "A ritmo"], [-15, "lento", "Algo lento"], [-Infinity, "muy-lento", "Muy lento"]];
@@ -2127,7 +2138,7 @@ function tendenciaDengue(d = D.d26) {
   return { dir, act, ant, cambio, fin, prelim };
 }
 const fraseTendencia = t => !t ? "" : `Semanas ${t.fin - 3} a ${t.fin}: ${num(t.act)} casos${t.cambio == null ? "" :
-  `, ${t.cambio > 0 ? "+" : ""}${num(t.cambio, 0)} % frente a las semanas ${t.fin - 7} a ${t.fin - 4} (${num(t.ant)})`}.${t.prelim.length
+  `, ${t.cambio > 0 ? "+" : ""}${num(t.cambio, 0)}\u00a0% frente a las semanas ${t.fin - 7} a ${t.fin - 4} (${num(t.ant)})`}.${t.prelim.length
   ? ` ${t.prelim.length > 1 ? "Las semanas" : "La semana"} ${lista(t.prelim.map(String))} ${t.prelim.length > 1 ? "son" : "es"} ${g("preliminar",
     t.prelim.length > 1 ? "preliminares" : "preliminar")} y no entran en la comparación.` : ""}`;
 
@@ -2670,7 +2681,7 @@ function paresPais(c) {
     ${par(`Obras paralizadas: ${num(c.piura.paralizadas)} de ${num(c.piura.activas)} activas\u00a0(%\u00a0del\u00a0total)`, c.pP, c.pN)}
     ${par("Costo paralizado (%\u00a0del costo de las activas)", c.cP, c.cN)}</div>`;
 }
-const piePais = () => (D.deps.fecha_corte === D.obras.fecha_corte ? `Infobras, archivo del ${fecha(D.obras.fecha_corte)}`
+const piePais = () => (D.deps.fecha_corte === D.obras.fecha_corte ? `Infobras, datos al ${fecha(D.obras.fecha_corte)}`
   : `Infobras: Piura, archivo del ${fecha(D.obras.fecha_corte)}; resto del país, archivo del ${fecha(D.deps.fecha_corte)}`)
   + (D.obras.ultimo_avance ? `; sin registros nuevos desde ${MESES[D.obras.ultimo_avance.mes - 1]} de ${D.obras.ultimo_avance.anio}` : "");
 // Gráfico de puntos por región, ordenado por k ("p": % de obras; "pc": % del costo), con Piura resaltado y la línea del país
@@ -2705,7 +2716,7 @@ function barraCosto(top5, par, total) {
     `${i + 1}. ${nombreObra(x)}: ${millonesM(x.costo_et)} (${pctE(x.costo_et, total)})`) : "").join("")}${n > 0 && resto > 0
     ? tramo("resto", resto, "Otras", `Otras ${obrasTxt(n)}: ${millonesM(resto)} (${pctE(resto, total)})`) : ""}</div>`;
 }
-const pieInfobras = o => `Infobras, archivo del ${fecha(o.fecha_corte)}${o.ultimo_avance
+const pieInfobras = o => `Infobras, datos al ${fecha(o.fecha_corte)}${o.ultimo_avance
   ? `; sin registros nuevos desde ${MESES[o.ultimo_avance.mes - 1]} de ${o.ultimo_avance.anio}` : ""}`;
 // Artículo para nombrar una causa en una frase ("el incumplimiento", "los vicios ocultos", "la falta…")
 const articulo = t => { const w = String(t).toLowerCase().split(/\s/)[0];
@@ -2928,7 +2939,7 @@ const LLUVIA_Y = { a: "Más lluvia y sin desagüe", b: "Más lluvia y sin agua d
   o: "Más lluvia y poca educación superior", an: "Más lluvia y analfabetismo" };
 const tituloVul = i => TEXTOS_VUL[i.k]?.[0] ?? i.rotulo;
 const puntasVul = i => { const x = TEXTOS_VUL[i.k] || []; return x.length === 3 ? x.slice(1)
-  : [`con menos de ${i.cortes[0]} % ${x[1] ?? ""}`, `con ${i.cortes.at(-1)} % o más`]; };
+  : [`con menos de ${i.cortes[0]}\u00a0% ${x[1] ?? ""}`, `con ${i.cortes.at(-1)}\u00a0% o más`]; };
 // «En promedio, las viviendas con agua de red pública o pilón de Castilla pasan 2,3 días a la semana sin agua»
 const TEXTO_NIVEL = { h9: "Cada hexágono es un sector de unos 350 m.", h10: "Hexágonos de unos 130 m.", mz: "Se ven las manzanas." };
 let vulVista = "pct";
@@ -2944,8 +2955,8 @@ const cargarTerreno = () => terrenoP ||= cargar("terreno_sectores.json").then(d 
 const enPend = () => vulCapa === "pend" && vulLoc === "metro" && !!TER;
 const pendDe = f => f.centro ? (TER.sectores[f.id]?.pend ?? TER.sectores10?.[f.id] ?? null) : (TER.manzanas?.[f.id] ?? null);
 const tonoPend = v => v == null ? colores().neutro : token(TONOS_PEND[CORTES_PEND.filter(c => v >= c).length]);
-const rangoPend = k => k === 0 ? `menos de ${num(CORTES_PEND[0], 1)} %` : k === CORTES_PEND.length ? `${num(CORTES_PEND.at(-1))} % o más`
-  : `${num(CORTES_PEND[k - 1], 1)} a ${num(CORTES_PEND[k], 1)} %`;
+const rangoPend = k => k === 0 ? `menos de ${num(CORTES_PEND[0], 1)}\u00a0%` : k === CORTES_PEND.length ? `${num(CORTES_PEND.at(-1))}\u00a0% o más`
+  : `${num(CORTES_PEND[k - 1], 1)} a ${num(CORTES_PEND[k], 1)}\u00a0%`;
 const vulDatos = {};  // por localidad: { h9, h10, mz } con { minimo, features }
 async function pintarVul() {
   if (vulP) return (await vulP)?.invalidateSize();
@@ -3276,7 +3287,7 @@ function vulGloboBase(f) {
     const pv = pendDe(f), cab = f.centro ? `<strong>${nombreSector(f)}</strong> (${dist})<br>${num(f.properties.m)} manzanas<br>`
       : `<strong>${dist}</strong><br>Manzana <span class="cod">${esc(f.id)}</span><br>`;
     return cab + (pv == null ? `Sin dato de terreno: las curvas de nivel solo cubren el norte de la ciudad${f.centro ? " (o sus manzanas con dato no reúnen el 80 % de la población)" : ""}.`
-      : `Pendiente media del terreno: <strong>${num(pv, 1)} %</strong> (${NOMBRES_PEND[CORTES_PEND.filter(c => pv >= c).length].toLowerCase()})`);
+      : `Pendiente media del terreno: <strong>${num(pv, 1)}\u00a0%</strong> (${NOMBRES_PEND[CORTES_PEND.filter(c => pv >= c).length].toLowerCase()})`);
   }
   if (f.centro) return vulGloboDato(`<strong>${nombreSector(f)}</strong> (${dist})<br>${num(f.properties.m)} manzanas<br>${esc(i.rotulo)}: `, i, v, u, f)
     + ("n" in f.properties ? `<br><span class="nota-globo">${esc(DEFINICIONES.sector[1].split(".")[0])}.</span>` : "");
@@ -3389,7 +3400,7 @@ function rangosVul(i, n = vulNum()) {
   const c = i.cortes;
   if (esMag(i)) { const u = i.unidad === "dias" ? "días" : "h", f = v => num(v, v % 1 ? 1 : 0);
     return [`menos de ${f(c[0])} ${u}`, ...c.slice(1).map((b, j) => `${f(c[j])}–${f(b)} ${u}`), `${f(c.at(-1))} ${u} o más`]; }
-  return [0, ...c].map((a, j) => j === c.length ? (a >= 75 ? `${a}–100 %` : `${a} % o más`) : i.palabras || a ? `${a}–${c[j]} %` : `menos de ${c[0]} %`);
+  return [0, ...c].map((a, j) => j === c.length ? (a >= 75 ? `${a}–100\u00a0%` : `${a}\u00a0% o más`) : i.palabras || a ? `${a}–${c[j]}\u00a0%` : `menos de ${c[0]}\u00a0%`);
 }
 // Enteros que suman 100 (mayor resto): se redondea hacia abajo y lo que falta va a las clases con mayor parte decimal
 function enteros100(xs) {
@@ -3401,7 +3412,7 @@ function enteros100(xs) {
   return r;
 }
 // «67 %»; una clase con casos a la que el redondeo deja en 0 dice «menos de 1 %»
-const pctClase = (r, x) => r ? `${r} %` : x ? "menos de 1 %" : "0 %";
+const pctClase = (r, x) => r ? `${r}\u00a0%` : x ? "menos de 1\u00a0%" : "0\u00a0%";
 // Reparto de toda la localidad en sus sectores de 350 m (no depende del zoom ni de lo que se ve): la base de cada clase
 // (vista de %) o los afectados (vista de número)
 function repartoVul(i) {
@@ -3559,7 +3570,7 @@ function pintarCriticos(i) {
     return `<li><button type="button" class="fila-critico" data-hex="${h.id}">
       <span class="nombre-crit"><span class="num-crit" aria-hidden="true">${j + 1}</span><b>${nombreSector(h)}</b> <span class="dist">${lugarDe(h)}</span></span>
       <span class="barra-crit" style="--c:var(${gr.tonos[3]})"><span style="--p:${largoVul(i, valVul(i, n, d))}"></span></span>
-      <span class="cifra-crit">${mag ? `${fmtVul(i, valVul(i, n, d))} en promedio (${num(d)} ${u[1]})` : `${num(n)} de ${num(d)} ${u[1]}, ${num(pct(n, d), gr.criterio && !bajo ? 0 : 1)} %`}</span></button></li>`; }).join("");
+      <span class="cifra-crit">${mag ? `${fmtVul(i, valVul(i, n, d))} en promedio (${num(d)} ${u[1]})` : `${num(n)} de ${num(d)} ${u[1]}, ${num(pct(n, d), gr.criterio && !bajo ? 0 : 1)}\u00a0%`}</span></button></li>`; }).join("");
   $("vul-criticos").onclick = ev => { const b = ev.target.closest("[data-hex]"); if (b) irASector(b.dataset.hex); };
   $("vul-criticos").onpointerover = $("vul-criticos").onfocusin = ev => iluminarSector(ev.target.closest?.("[data-hex]")?.dataset.hex);
   $("vul-criticos").onpointerleave = $("vul-criticos").onfocusout = () => iluminarSector(null);
@@ -3674,7 +3685,7 @@ const ptsVar = v => { const [t, k] = v.split(":");
 const ptsRotulo = V => V.terreno ? (V.terreno === "rel" ? "Altura relativa (m; negativa = más bajo que su entorno)" : "Pendiente del terreno (%)")
   : V.lluvia ? `Lluvia dic.–jun. del Niño ${EVENTO(V.anio)} (${lluviaUnidad()})` : V.tot ? (V.tot === "v" ? "Viviendas" : "Población (personas)")
   : `${tituloVul(V.i)} (${esMag(V.i) ? `${unidadTxt(V.i)}, promedio` : `% de ${UNIDAD[V.i.tipo][1]}`})`;
-const ptsFmt = (V, v) => V.terreno ? (V.terreno === "rel" ? `${v > 0.05 ? "+" : v < -0.05 ? "−" : ""}${num(Math.abs(v), 1)} m` : `${num(v, 1)} %`) : V.lluvia ? lluviaTxt(v) : V.tot ? num(v) : fmtVul(V.i, v);
+const ptsFmt = (V, v) => V.terreno ? (V.terreno === "rel" ? `${v > 0.05 ? "+" : v < -0.05 ? "−" : ""}${num(Math.abs(v), 1)} m` : `${num(v, 1)}\u00a0%`) : V.lluvia ? lluviaTxt(v) : V.tot ? num(v) : fmtVul(V.i, v);
 // nombre de la variable dentro de una frase: «la lluvia de 2017», «el porcentaje de viviendas sin desagüe por red pública»
 const ptsNombre = V => V.terreno ? (V.terreno === "rel" ? "la altura relativa" : "la pendiente") : V.lluvia ? `la lluvia del Niño ${EVENTO(V.anio)}` : V.tot ? (V.tot === "v" ? "el número de viviendas" : "la población")
   : esMag(V.i) ? `${V.i.unidad === "horas" ? "las" : "los"} ${minuscula(tituloVul(V.i))}` : `el porcentaje de ${minuscula(tituloVul(V.i))}`;
@@ -4049,7 +4060,7 @@ function pintarRelacion() {
   const r0 = corrPond(pts, false), r1 = corrPond(pts), metro = pts.find(q => q.id === "metro"), totV = pts.reduce((s, q) => s + q.v, 0);
   $("pts-detalle").textContent = r0 == null ? `Una de las dos variables no cambia entre localidades (${pts.length}).`
     : `Correlación sin ponderar: ${num(r0, 2)}; ponderada por viviendas: ${num(r1, 2)} (${pts.length} localidades). La ponderada da mucho peso
-      a la ciudad de Piura${metro ? `, que reúne el ${num(100 * metro.v / totV, 0)} % de las viviendas de estas localidades` : ""}; la del titular es la sin ponderar.`;
+      a la ciudad de Piura${metro ? `, que reúne el ${num(100 * metro.v / totV, 0)}\u00a0% de las viviendas de estas localidades` : ""}; la del titular es la sin ponderar.`;
   pintarPuntos(X, Y, pts, cuad);
 }
 function pintarPuntos(X, Y, pts, cuad) {
@@ -4183,7 +4194,7 @@ function pintarVulDetalle() {
   $("vul-notas").innerHTML = [
     `Ámbito: ${esc(c.ambito)}. Es una primera exploración: cada indicador se mira por separado, sin índices ni ponderaciones.`,
     `Las ${num(k.tabuladas)} manzanas con datos se unieron a la cartografía de manzanas del INEI por su código (ubigeo, zona y
-      manzana): ${num(k.con_poligono)} tienen polígono (${num(100 * k.tasa, 1)} %).${k.sin_poligono.length ? ` Sin polígono: ${k.sin_poligono.map(esc).join(", ")}.` : ""}
+      manzana): ${num(k.con_poligono)} tienen polígono (${num(100 * k.tasa, 1)}\u00a0%).${k.sin_poligono.length ? ` Sin polígono: ${k.sin_poligono.map(esc).join(", ")}.` : ""}
       Otros ${num(k.poligonos_sin_tabulado)} polígonos no tienen datos: probablemente manzanas sin viviendas ocupadas o con menos de 30
       habitantes, que el INEI suma en las manzanas dispersas.`,
     `Manzanas dispersas: según el INEI, los códigos que terminan en 9999 «corresponden a la población en manzanas dispersas (menor a 30
@@ -4242,7 +4253,7 @@ function pintarObras() {
             ? `<span class="etiqueta reactivada">En ejecución según su ficha (${mesRev(revisada(x))})</span>` : ""}</div></li>`).join("")}</ol></div>
         ${top5.some(reactivada) ? `<p class="nota-revision">Según su ficha en Infobras, revisada a mano el ${fecha(D.revisadas.fecha_corte)},
           ${num(top5.filter(reactivada).length)} de estas ${num(top5.length)} figuran hoy en ejecución: ${lista(top5.filter(reactivada).map(x =>
-          `${esc(nombreObra(x))} (${num(revisada(x).avance_fisico, 1)} % de avance físico en ${mesTxt(revisada(x).mes_ultimo_avance)})`))}.
+          `${esc(nombreObra(x))} (${num(revisada(x).avance_fisico, 1)}\u00a0% de avance físico en ${mesTxt(revisada(x).mes_ultimo_avance)})`))}.
           El archivo de datos abiertos aún no lo refleja; las cifras siguen ese archivo, igual para todo el país.</p>` : ""}` : "" }) +
     (cp ? panel({ titulo: "Obras paralizadas: Piura frente a las demás regiones", clase: "ancho",
       ud: `${num(cp.M)} regiones (24 departamentos y el Callao), de mayor a menor; la línea punteada es el total del país`,
@@ -4392,17 +4403,28 @@ function graficoMeses(el, meses, series, tipo = "lineas", op = {}) {
   const paso = [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200].find(p => (tope - base) / p <= (H < 200 ? 4 : 6)) || 500;
   const lo = Math.floor(base / paso) * paso, hi = Math.max(lo + paso, Math.ceil(tope / paso) * paso);  // todo en 0: un paso de alto
   const ancho = (W - m.l - m.r) / n;
-  const x = i => tipo === "lineas" ? m.l + i * (W - m.l - m.r) / (n - 1) : m.l + (i + .5) * ancho;
+  // op.horas: eje de tiempo real (series por hora con horas faltantes: el hueco se ve y las fechas no se repiten; ronda 13, C7)
+  const ts = op.horas ? meses.map(f => Date.parse(f + ":00-05:00")) : null;
+  const x = i => ts ? m.l + (ts[i] - ts[0]) * (W - m.l - m.r) / (ts[n - 1] - ts[0]) : tipo === "lineas" ? m.l + i * (W - m.l - m.r) / (n - 1) : m.l + (i + .5) * ancho;
+  // tramos sin huecos de más de 3 horas (sin op.horas, uno solo)
+  const tramos = [[]]; for (let i = 0; i < n; i++) { if (ts && i && ts[i] - ts[i - 1] > 3 * 36e5) tramos.push([]); tramos.at(-1).push(i); }
   const y = v => m.t + (hi - v) * (H - m.t - m.b) / (hi - lo);
   let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(series.map(s => s.nombre).join(" y "))}, por ${op.dias ? "día" : "mes"}">`;
   for (let v = lo; v <= hi + 1e-9; v += paso)
     svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${Math.abs(v) < 1e-9 ? "var(--texto-3)" : "var(--linea)"}"/>
-      <text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${op.eje ? op.eje(v) : op.soles ? num(v) : `${num(v, paso % 1 === 0 ? 0 : paso === 0.5 ? 1 : 2)} %`}</text>`;
+      <text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${op.eje ? op.eje(v) : op.soles ? num(v) : `${num(v, paso % 1 === 0 ? 0 : paso === 0.5 ? 1 : 2)}\u00a0%`}</text>`;
   // líneas de referencia punteadas (op.refs = [[valor, rótulo]]), p. ej. +0,4 °C en el Niño 1+2
   for (const [v, t] of op.refs || []) if (v >= lo && v <= hi) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--texto-2)"
     stroke-dasharray="4 3"/><text x="${W - m.r + 6}" y="${y(v) + 4}">${esc(t)}</text>`;
   if (op.anual) meses.forEach((a, i) => { if (W >= 500 || i % 2 === 0 || i === n - 1) svg += `<text x="${x(i)}" y="${H - m.b + 15}" text-anchor="middle">${a}</text>`; });
-  else if (op.dias) {  // dd/mm cada k días, contando desde el último (el más reciente siempre rotulado)
+  else if (ts && !op.marcaEje) {  // una marca por medianoche, cada k días contando desde la última
+    const dia = 864e5, h5 = 5 * 36e5, ms = [];
+    for (let t = Math.ceil((ts[0] - h5) / dia) * dia + h5; t <= ts[n - 1]; t += dia) ms.push(t);
+    const k = Math.max(1, Math.ceil(ms.length / (W < 500 ? 3 : 6))), xt = t => m.l + (t - ts[0]) * (W - m.l - m.r) / (ts[n - 1] - ts[0]);
+    ms.forEach((t, j) => { if ((ms.length - 1 - j) % k) return; const f = new Date(t - h5).toISOString();
+      svg += `<line x1="${xt(t)}" x2="${xt(t)}" y1="${H - m.b}" y2="${H - m.b + 4}" stroke="var(--texto-3)"/>
+      <text x="${xt(t)}" y="${H - m.b + 15}" text-anchor="middle">${f.slice(8, 10)}/${f.slice(5, 7)}</text>`; });
+  } else if (op.dias) {  // dd/mm cada k días, contando desde el último (el más reciente siempre rotulado)
     const k = op.cada || Math.ceil(n / (W < 500 ? 3 : 6));
     meses.forEach((f, i) => { if (op.marcaEje ? op.marcaEje(f) : (n - 1 - i) % k === 0) svg += `<line x1="${x(i)}" x2="${x(i)}" y1="${H - m.b}" y2="${H - m.b + 4}" stroke="var(--texto-3)"/>
       <text x="${x(i)}" y="${H - m.b + 15}" text-anchor="${i === n - 1 && tipo === "barras" ? "end" : "middle"}">${op.ejeTxt ? op.ejeTxt(f) : `${f.slice(8, 10)}/${f.slice(5, 7)}`}</text>`; });
@@ -4423,13 +4445,13 @@ function graficoMeses(el, meses, series, tipo = "lineas", op = {}) {
     if (op.sombra) svg += areasEntre(op.sombra.v, op.sombra.ref, x, y);
     // área bajo la serie principal hasta la base del gráfico (op.area = color), p. ej. el agua bajo el nivel de un río
     if (op.area) { const s = series.find(s => s.principal);
-      svg += `<polygon fill="${op.area}" fill-opacity=".35" stroke="none" points="${x(0).toFixed(1)},${y(lo)} ${s.v.map((v, i) =>
-        `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")} ${x(n - 1).toFixed(1)},${y(lo)}"/>`; }
+      for (const tr of tramos) svg += `<polygon fill="${op.area}" fill-opacity=".35" stroke="none" points="${x(tr[0]).toFixed(1)},${y(lo)} ${tr.map(i =>
+        `${x(i).toFixed(1)},${y(s.v[i]).toFixed(1)}`).join(" ")} ${x(tr.at(-1)).toFixed(1)},${y(lo)}"/>`; }
     for (const s of [...series].reverse()) {
       // la serie principal (Piura) va más gruesa y con un punto en el último mes, como el año en curso del dengue
       const ancho = s.principal ? (W < 500 ? 3 : 3.5) : (s.ancho || 2);
-      svg += `<polyline fill="none" stroke="${s.color}" stroke-width="${ancho}" stroke-linejoin="round" stroke-linecap="round"
-        points="${s.v.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`;
+      for (const tr of tramos) svg += `<polyline fill="none" stroke="${s.color}" stroke-width="${ancho}" stroke-linejoin="round" stroke-linecap="round"${s.guiones ? ` stroke-dasharray="${s.guiones}"` : ""}
+        points="${tr.map(i => `${x(i).toFixed(1)},${y(s.v[i]).toFixed(1)}`).join(" ")}"/>`;
       svg += `<circle cx="${x(n - 1).toFixed(1)}" cy="${y(s.v.at(-1)).toFixed(1)}" r="${s.principal ? 3.5 : 3}" fill="${s.color}"
         stroke="var(--superficie)" stroke-width="2"/>`;
       // meses marcados (op.marcas = [[índice, texto]]): punto hueco, con su explicación al pasar el cursor
@@ -4448,7 +4470,10 @@ function graficoMeses(el, meses, series, tipo = "lineas", op = {}) {
       // con op.recorte, lo que pasa del tope se corta y lleva su valor encima
       const vv = op.recorte ? Math.min(v, hi) : v, y0 = y(Math.max(0, vv)), alto = Math.max(1, Math.abs(y(vv) - y(0)));
       svg += `<rect x="${bx(i)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${alto.toFixed(1)}" rx="1.5" fill="${s.color}"/>`;
-      if (op.recorte && v > hi) svg += `<text class="rotulo" x="${x(i).toFixed(1)}" y="${m.t - 6}" text-anchor="middle">${num(v, 0)}</text>`;
+      // barra cortada: doble raya blanca cerca del tope (no llega a su altura real) y el valor encima (ronda 13, C9)
+      if (op.recorte && v > hi) svg += [8, 13].map(d => `<line x1="${(x(i) - bw / 2 - 1).toFixed(1)}" x2="${(x(i) + bw / 2 + 1).toFixed(1)}" y1="${(y(hi) + d + 2).toFixed(1)}"
+        y2="${(y(hi) + d - 2).toFixed(1)}" stroke="var(--superficie)" stroke-width="2"/>`).join("")
+        + `<text class="rotulo" x="${x(i).toFixed(1)}" y="${m.t - 6}" text-anchor="middle">${num(v, 0)}</text>`;
     });
   }
   svg += `<line class="guia" y1="${m.t}" y2="${H - m.b}" stroke="var(--texto-3)" stroke-dasharray="3 3" visibility="hidden"/>
@@ -4457,7 +4482,8 @@ function graficoMeses(el, meses, series, tipo = "lineas", op = {}) {
   const zona = el.querySelector(".zona"), guia = el.querySelector(".guia"), globo = el.querySelector(".globo"), svgEl = el.querySelector("svg");
   zona.addEventListener("pointermove", ev => {
     const caja = svgEl.getBoundingClientRect(), k = W / caja.width, px = (ev.clientX - caja.left) * k;
-    const i = Math.max(0, Math.min(n - 1, tipo === "lineas" ? Math.round((px - m.l) * (n - 1) / (W - m.l - m.r)) : Math.floor((px - m.l) / ancho)));
+    const i = ts ? meses.reduce((b, _, j) => Math.abs(x(j) - px) < Math.abs(x(b) - px) ? j : b, 0)
+      : Math.max(0, Math.min(n - 1, tipo === "lineas" ? Math.round((px - m.l) * (n - 1) / (W - m.l - m.r)) : Math.floor((px - m.l) / ancho)));
     guia.setAttribute("x1", x(i)); guia.setAttribute("x2", x(i)); guia.setAttribute("visibility", "visible");
     globo.innerHTML = `<strong>${esc(op.anual ? meses[i] : op.dias ? (op.fechaTxt || fecha)(meses[i]) : mesTxt(meses[i]))}</strong><br>` + series.map(s =>
       `<span style="color:${s.color}">■</span> ${esc(s.nombre)}: ${fmt(s.v[i])}`).join("<br>");
@@ -4522,7 +4548,7 @@ function activarIPC() {
 }
 // Precios de alimentos en los mercados de Piura (SISAP), por mes (25/11/2026, pedido de Germán Vega). El gráfico de la última
 // quincena frente a lo habitual pasó a docs/infografia/precios_quincena.html (enlazado en el detalle).
-const signo = v => v == null ? "sin dato" : `${v >= 0.05 ? "+" : v <= -0.05 ? "−" : ""}${num(Math.abs(v), 1)} %`;
+const signo = v => v == null ? "sin dato" : `${v >= 0.05 ? "+" : v <= -0.05 ? "−" : ""}${num(Math.abs(v), 1)}\u00a0%`;
 const yLista = xs => xs.join(", ").replace(/, ([^,]*)$/, " y $1");
 const puntos = v => `${v >= 0.5 ? "+" : v <= -0.5 ? "−" : ""}${num(Math.abs(v), 0)}`;
 const MES_LARGO = m => MESES[m - 1];
@@ -4553,7 +4579,7 @@ function empujan(e) {
   const r = e.x.anios[e.a], peso = Object.fromEntries(e.c.correspondencia.map(x => [x.sisap, x.peso])), baja = e.cub < 0;
   const art = Object.fromEntries((D.mensual?.productos || []).map(p => [p.nombre, p.articulo]));
   return Object.entries(r.productos).filter(([n, v]) => !(e.azIPC && n === "Azúcar rubia") && (baja ? v < 0 : v > 0)).sort((a, b) => (baja ? 1 : -1) * (peso[a[0]] * a[1] - peso[b[0]] * b[1]))
-    .slice(0, 3).map(([n, v]) => `${art[n] ?? n.toLowerCase()} (${puntos(v)} %)`);  // sin decimales: la coma decimal confunde a yLista
+    .slice(0, 3).map(([n, v]) => `${art[n] ?? n.toLowerCase()} (${puntos(v)}\u00a0%)`);  // sin decimales: la coma decimal confunde a yLista
 }
 // El azúcar del SISAP de Piura va en sentido contrario al IPC nacional de azúcar: qué se usó y cuánto cambia la cifra
 function notaAzucar(e) {
@@ -4576,7 +4602,7 @@ function panelCanastaEstimada() {
     // ronda 13 (A3): cada cifra dice su precio y su periodo; el gráfico de abajo usa el mayorista y puede ir en otra dirección
     extra: `<p class="nota">${empujan(e).length ? `${e.cub < 0 ? "Bajan" : "Suben"} sobre todo ${yLista(empujan(e))} (precio minorista, de enero
       a ${e.mes}). El gráfico de abajo usa precios mayoristas hasta ${MESES[D.mensual.mes_fin - 1]}, que pueden ir en otra dirección. ` : ""}${notaAzucar(e)} <strong>Estimación del Observatorio, no es una cifra oficial del INEI.</strong> Los precios de los mercados de Piura
-      (SISAP) cubren el ${num(e.cob, 1)} % del valor de la canasta; el resto se estima con el IPC nacional de alimentos y de restaurantes.
+      (SISAP) cubren el ${num(e.cob, 1)}\u00a0% del valor de la canasta; el resto se estima con el IPC nacional de alimentos y de restaurantes.
       <a href="#como-canasta" class="ir-como">Cómo se calcula</a>.</p>`,
     pie: `MIDAGRI (SISAP), mercados minoristas de Piura; INEI (canasta de Costa urbana e IPC nacional, ${mesTxt(e.c.ipc_hasta)})` });
 }
@@ -4721,7 +4747,7 @@ function pintarProducto() {
   if (!p) return;
   // índice (diciembre = 100) → variación acumulada en %, con 0 % en diciembre; rótulo final «2026: +5 %»
   const fin = M.mes_fin, n = fin + 1, act = String(M.anios.at(-1)), con0 = v => [0, ...v.slice(0, fin).map(i => i == null ? null : +(i - 100).toFixed(2))];
-  const rotulo = v => `${act}: ${puntos(con0(v).findLast(x => x != null) ?? 0)} %`;
+  const rotulo = v => `${act}: ${puntos(con0(v).findLast(x => x != null) ?? 0)}\u00a0%`;
   $("prod-tit").textContent = titularProducto(p);
   $("prod-g1-tit").textContent = `Cuánto ha subido el precio ${de(p)} en lo que va del año`;
   document.querySelectorAll("#prod-lista [data-p]").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === p.nombre));
@@ -4774,11 +4800,11 @@ function notasPrecios() {
       ni de la costa norte), ${c.correspondencia.length ? "110" : ""} productos. Peso de cada producto = su valor en la canasta (cantidad × precio), en soles por persona al día.
       Fuente: <a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.documento)}</a>, ${esc(f.cuadro)}, págs. ${esc(f.paginas)}.</li>
     <li>Correspondencia: cada producto del SISAP se une a uno de la canasta (tabla en el detalle). Casos dudosos: arroz superior → arroz corriente,
-      leche reconstituida → leche evaporada, palta fuerte → palta criolla, papa yungay → papa blanca. Cobertura: ${num(e.cob, 1)} % del valor de la canasta.</li>
+      leche reconstituida → leche evaporada, palta fuerte → palta criolla, papa yungay → papa blanca. Cobertura: ${num(e.cob, 1)}\u00a0% del valor de la canasta.</li>
     <li>Variación: de diciembre de ${+e.a - 1} (base) a ${e.mes} de ${e.a}, con pesos fijos. Parte cubierta: promedio ponderado de las variaciones del precio
       minorista promedio mensual del SISAP (mercados minoristas de Piura). Parte no cubierta, dos supuestos: (a) se movió igual que la parte cubierta
       (${signo(e.x.anios[e.a].a)}); (b) los alimentos dentro del hogar se movieron como el IPC nacional de alimentos y las comidas fuera del hogar
-      (${num(c.fuera_del_hogar, 1)} % de la canasta) como el de restaurantes y hoteles (INEI, Cuadro 1 del informe técnico de precios; no hay IPC de alimentos de
+      (${num(c.fuera_del_hogar, 1)}\u00a0% de la canasta) como el de restaurantes y hoteles (INEI, Cuadro 1 del informe técnico de precios; no hay IPC de alimentos de
       Piura legible por programa). La cifra principal es (b): ${signo(e.v)}.</li>
     <li>Azúcar: el SISAP de Piura y el IPC nacional de azúcar («Azúcar y otras presentaciones», que incluye dulces; el INEI no publica el azúcar sola) van en
       sentido contrario (${e.a}: ${signo(e.x.anios[e.a].productos["Azúcar rubia"])} frente a ${signo(e.x.anios[e.a].ipc?.azucar)}), y el SISAP no cambió de presentación, unidad
@@ -4827,9 +4853,9 @@ function tablasCanasta() {
   const celdas = r => VARS.map(([k]) => `<td class="n">${k === c.variante ? `<strong>${signo(r[k])}</strong>` : signo(r[k])}</td>`).join("");
   t.innerHTML = `<thead><tr><th>Producto del SISAP</th><th>Producto de la canasta (INEI)</th><th class="n">Peso en la canasta</th><th>Nota</th></tr></thead><tbody>${
     c.correspondencia.map(r => `<tr><td>${esc(r.sisap)}${x.cubiertos.includes(r.sisap) ? "" : ' <span class="nota">(sin precio en algún mes base)</span>'}</td><td>${r.canasta}. ${esc(r.nombre_canasta.toLowerCase())}</td>
-      <td class="n">${num(r.peso, 2)} %</td><td class="nota">${r.nota ? esc(r.nota) : ""}</td></tr>`).join("")}</tbody>
-    <caption class="nota">Cobertura: ${num(x.cobertura, 1)} % del valor de la canasta de Costa urbana (${x.cubiertos.length} productos con precio en diciembre y en ${e.mes} de los tres años).
-      Sin producto en la canasta de Costa urbana: ${yLista(c.sin_canasta.map(n => n.toLowerCase()))}. Comidas fuera del hogar: ${num(c.fuera_del_hogar, 1)} % del valor.</caption>`;
+      <td class="n">${num(r.peso, 2)}\u00a0%</td><td class="nota">${r.nota ? esc(r.nota) : ""}</td></tr>`).join("")}</tbody>
+    <caption class="nota">Cobertura: ${num(x.cobertura, 1)}\u00a0% del valor de la canasta de Costa urbana (${x.cubiertos.length} productos con precio en diciembre y en ${e.mes} de los tres años).
+      Sin producto en la canasta de Costa urbana: ${yLista(c.sin_canasta.map(n => n.toLowerCase()))}. Comidas fuera del hogar: ${num(c.fuera_del_hogar, 1)}\u00a0% del valor.</caption>`;
   $("tabla-canasta-res").innerHTML = `<thead><tr><th>Diciembre anterior a ${e.mes}</th><th class="n">Parte cubierta (SISAP minorista)</th><th class="n">(a) Todo como la parte cubierta</th>
     ${VARS.map(([, t]) => `<th class="n">${t}</th>`).join("")}<th class="n">IPC nacional: alimentos / restaurantes / azúcar</th><th class="n">(b) con precios mayoristas</th></tr></thead><tbody>${
     Object.entries(x.anios).map(([a, r]) => `<tr><td>${a}</td><td class="n">${signo(r.cubierta)}</td><td class="n">${signo(r.a)}</td>${celdas(r)}
@@ -4849,7 +4875,7 @@ function panelCanasta() {
     <tbody>${filasT.join("")}</tbody><caption class="nota">${enlace(D.pobreza)}. Soles por persona al mes. Piura está en los dominios Costa urbana
     y Costa rural; el INEI no publica las líneas por departamento.</caption>`;
   const cu = l.total.costa_urbana, dif = cu.at(-1) - cu.at(-2), anios = l.total.anios;
-  const cambio = dif ? `S/ ${num(Math.abs(dif))} ${dif > 0 ? "más" : "menos"} que en ${anios.at(-2)} (${dif > 0 ? "+" : "−"}${num(Math.abs(pct(dif, cu.at(-2))), 1)} %)`
+  const cambio = dif ? `S/ ${num(Math.abs(dif))} ${dif > 0 ? "más" : "menos"} que en ${anios.at(-2)} (${dif > 0 ? "+" : "−"}${num(Math.abs(pct(dif, cu.at(-2))), 1)}\u00a0%)`
     : `igual que en ${anios.at(-2)}`;
   return panel({ titulo: "¿Cuánto cuesta la canasta básica?", clase: "ancho",
     extra: `<div class="canasta-compacta"><div><div class="cifra">S/ ${num(cu.at(-1))} en ${a}</div><div class="ud">${cambio}</div>
@@ -4888,7 +4914,9 @@ function tarjetaNino() {
   const e = D.enfen, t = anomMar(), tp = D.temp, cols = [], fechas = [];
   if (!e && !t && !tp) return "";
   if (e) { cols.push(`<div class="nino-col"><h4>Estado</h4><p class="etiqueta-estado${/^alerta/i.test(e.estado) ? " alerta" : ""}">${esc(e.estado)}</p>
-      <p class="ud">Magnitud prevista: <strong>${esc(minuscula(e.magnitud))}</strong>${e.horizonte ? `, ${esc(minuscula(e.horizonte.split(";")[0]))}` : ""}</p></div>`);
+      <p class="ud">Magnitud prevista: ${(() => { const mg = minuscula(e.magnitud), hz = minuscula(e.horizonte?.split(";")[0] ?? "");
+        // ENFEN escribe «Extraordinaria hasta febrero…»: sin esto se leía «extraordinaria, extraordinaria hasta febrero» (ronda 13, C1)
+        return hz.startsWith(mg) ? `<strong>${esc(mg)}</strong>${esc(hz.slice(mg.length))}` : `<strong>${esc(mg)}</strong>${hz ? `, ${esc(hz)}` : ""}`; })()}</p></div>`);
     fechas.push(`ENFEN, comunicado N.° ${esc(e.numero)} (${fecha(e.fecha_corte)})`); }
   if (t) { const [f, , a] = t;
     cols.push(`<div class="nino-col"><h4>Mar frente a Paita</h4><div class="cifra">${conSigno(a)}\u00a0°C</div>
@@ -4900,14 +4928,15 @@ function tarjetaNino() {
     fechas.push(`ERA5-Land vía Open-Meteo (${fecha(tp.fecha_corte)})`); }
   // titular: el mensaje (mar y aire más calientes, o el estado si no hay cifras)
   const calido = [t && t[2] > TSM_UMBRAL && "el mar frente a Paita", tp && tp.anomalia_7d.actual > TSM_UMBRAL && "el aire en Piura"].filter(Boolean);
-  const titulo = calido.length ? `${mayus(lista(calido))} ${calido.length > 1 ? "están" : "está"} más ${calido.length > 1 ? "calientes" : "caliente"} que lo normal`
-    : e ? esc(e.estado) : "El Niño en Piura";
+  const txtCalido = calido.length ? `${mayus(lista(calido))} ${calido.length > 1 ? "están" : "está"} más ${calido.length > 1 ? "calientes" : "caliente"} que lo normal` : "";
+  const alerta = e && /^alerta/i.test(e.estado);
+  const titulo = alerta ? `${esc(e.estado)} de magnitud ${esc(minuscula(e.magnitud))}` : txtCalido || (e ? esc(e.estado) : "El Niño en Piura");
   let rios = "";
   if (D.rios) { const fr = RIOS.map(fraseRio), grave = fr.filter(x => x.grave);
     rios = `<p class="rios-nino${grave.length ? ` alerta-rios ${NIVELES_AVISO[grave.some(x => x.av.nivel === "ROJO") ? "ROJO" : "NARANJA"]}` : ""}">${grave.length
       ? `<strong>Ríos Piura y Chira: ${fr.map(x => x.corto).join("; ")}.</strong>` : `<b>Ríos Piura y Chira:</b> ${fr.map(x => x.corto).join("; ")}.`}</p>`;
     fechas.push(`Senamhi (${fecha(D.rios.fecha_corte)})`); }
-  return `<div class="panel nino-portada" role="region" aria-label="El Niño hoy"><h3>${titulo}</h3>${aviso(["enfen", "tsm", "temp", "rios"])}
+  return `<div class="panel nino-portada" role="region" aria-label="El Niño hoy"><h3>${titulo}</h3>${alerta && txtCalido ? `<p class="sub">${txtCalido}.</p>` : ""}${aviso(["enfen", "tsm", "temp", "rios"])}
     <div class="nino-cols">${cols.join("")}</div>${rios}<a class="ver-mas" href="#clima">Ver clima →</a>
     <p class="pie">Fuentes: ${fechas.join("; ")}.</p></div>`;
 }
@@ -4972,7 +5001,7 @@ function pintarResumen() {
       clase: "compacto", ud: `de ocupación de camas en ${esc(D.camas.periodo)} (${num(rep.length)} establecimientos)`, vence: "camas",
       mini: os ? chispa(os.s.map(os.oc), "Ocupación de camas por mes", { ini: `${mesCorto(os.s[0].mes)}: ${pctTxt(os.oc(os.s[0]))}`,
         fin: `${mesCorto(os.u.mes)}`, periodo: `${mayus(mesTxt(os.s[0].mes))} a ${mesTxt(os.u.mes)}` }) : oc == null ? "" : medidor(oc),
-      ver: ["#salud", "Ver salud"], pie: `SUSALUD, ${esc(D.camas.periodo)}`, calc: ["ocupacion"] }));
+      ver: ["#salud", "Ver salud"], pie: `SUSALUD (mes de ${esc(D.camas.periodo)}), datos al ${fecha(D.camas.fecha_corte)}`, calc: ["ocupacion"] }));
   } else ps.camas = (sinDatos("¿Está preparada la salud?", "camas de SUSALUD").replace('class="panel ', 'class="panel compacto '));
   // Precios: los mercados (semanal, alimentos de la región) como dato principal y la inflación (mensual) como línea secundaria
   const ipcU = D.ipc?.serie?.at(-1), lineaIPC = ipcU ? `<p class="nota">Inflación en Piura, ${mesTxt(ipcU.mes)}: ${pct2(ipcU.doce_meses)} en 12 meses
@@ -4980,9 +5009,12 @@ function pintarResumen() {
   const ce = canastaEstimada();
   if (ce) {
     ps.ipc = (panel({ titulo: `La canasta básica de alimentos ${ce.v >= 0.05 ? "subió" : ce.v <= -0.05 ? "bajó" : "no varió"} en ${ce.a} (estimación)`, clase: "compacto", vence: "sisap",
-      cifra: signo(ce.v), ud: `de enero a ${ce.mes}; lo habitual: ${signo(ce.h)}. ${Math.abs(ce.soles) < 0.5 ? "Casi lo mismo" : `Unos S/ ${num(Math.abs(ce.soles), 0)} ${ce.soles > 0 ? "más" : "menos"}`} por persona al mes`,
-      frase: `${fraseMercado(ce)}. Estimación del Observatorio con los precios de los mercados de Piura (SISAP) y el IPC del INEI; no es una cifra oficial.`, extra: lineaIPC,
-      ver: ["#precios", "Ver precios"], pie: `MIDAGRI (SISAP) e INEI, al ${fecha(ce.c.fecha_corte)}` }));
+      cifra: signo(ce.v), ud: `de enero a ${ce.mes}; en un año habitual, ${signo(ce.h)} a esta altura. ${Math.abs(ce.soles) < 0.5 ? "Casi lo mismo" : `Unos S/ ${num(Math.abs(ce.soles), 0)} ${ce.soles > 0 ? "más" : "menos"}`} por persona al mes`,
+      // si la canasta y los mercados van en sentidos opuestos, el resto de la canasta (comidas fuera del hogar y alimentos sin precio
+      // en el SISAP, con el IPC) explica la diferencia (ronda 13, C3: «+3,1 %» y «−2,9 %» en la misma tarjeta parecían contradecirse)
+      frase: `${(ce.v >= 0.05 && ce.cub <= -0.05) || (ce.v <= -0.05 && ce.cub >= 0.05) ? `La canasta ${ce.v > 0 ? "sube" : "baja"} por las comidas fuera
+        del hogar y los alimentos sin precio en los mercados (IPC). ` : ""}${fraseMercado(ce)}. Estimación del Observatorio con los precios de los mercados de Piura (SISAP) y el IPC del INEI; no es una cifra oficial.`, extra: lineaIPC,
+      ver: ["#precios", "Ver precios"], pie: `MIDAGRI (SISAP) e INEI, datos al ${fecha(ce.c.fecha_corte)} · <a href="#como-canasta" class="ir-como">Cómo se calcula</a>` }));
   } else if (ipcU) {
     const s = D.ipc.serie.slice(-24), u = ipcU, dif = u.doce_meses - u.nacional_doce_meses;
     ps.ipc = (panel({ titulo: `La inflación en Piura es ${dif >= 0.1 ? "mayor que" : dif <= -0.1 ? "menor que" : "similar a"} la nacional`,
@@ -4997,7 +5029,7 @@ function pintarResumen() {
     const [n, v] = D.censoRes.sin_desague, p = pct(n, v), [prop] = decimos(p);
     const ds = (D.censoRes.distritos_sin_desague || []).map(([nom, a, b]) => [lugar(nom), pct(a, b)]).sort((a, b) => b[1] - a[1]);
     ps.vul = panel({ titulo: `${fraccionTxt(p)} viviendas de la ciudad de Piura no tiene desagüe`, clase: "compacto vul-portada",
-      cifra: num(n), ud: `viviendas sin ${g("desague", "desagüe por red pública")} (${pctTxt(p).replace(" ", "\u00a0")})`,
+      cifra: num(n), ud: `viviendas sin ${g("desague", "desagüe por red pública")} (${pctTxt(p)})`,
       mini: iconosVul(p, `${num(n)} viviendas sin desagüe por red pública: ${p < 10 ? decimos100(p)[0] : prop}`),
       frase: ds.length ? `En ${esc(ds[0][0])} llega a ${pctTxt(ds[0][1])}.` : "",
       ver: ["#vulnerabilidad", "Ver vulnerabilidad"], pie: "INEI, Censos Nacionales 2025", calc: ["desague"] });
@@ -5007,7 +5039,7 @@ function pintarResumen() {
   if (ag) ps.agro = panel({ titulo: ag.titulo, clase: "compacto", cifra: ha(ag.a.pico_ha),
     ud: `en el campo en ${MESES[ag.a.pico_mes - 1]} (promedio ${ag.a.normal}). En 2023, con el Niño costero, la producción valió unos
       ${millonesSoles(Math.abs(D.agro.nino.valor_constante.golpe_millones))} menos (a precios de ${D.agro.nino.valor_constante.base})`,
-    ver: ["#agro", "Ver agro"], pie: `MIDAGRI-SIEA (BCRP Sucursal Piura), datos a ${mmaaaa(D.agro.fecha_corte)}` });
+    ver: ["#agro", "Ver agro"], pie: `MIDAGRI-SIEA (BCRP Sucursal Piura), datos de ${mesTxt(D.agro.fecha_corte)} · <a href="#como-agro" class="ir-como">Cómo se calcula</a>` });
   el.innerHTML = ["dengue", "camas", "vul", "gasto", "obras", "ipc", "agro"].map(k => ps[k] || "").join("");
   el.removeAttribute("aria-busy");
 }
@@ -5022,7 +5054,7 @@ const CULTIVO = { "MAIZ AMARILLO DURO": "Maíz amarillo duro", "MAIZ AMILACEO": 
   "CAÑA DE AZUCAR (ETANOL )": "Caña de azúcar (etanol)", CAFE: "Café", ARANDANO: "Arándano", VID: "Vid", MANGO: "Mango", ARROZ: "Arroz", PIQUILLO: "Pimiento piquillo" };
 const cultivo = c => CULTIVO[c] ?? (/^FRIJOL CAUPI/.test(c) ? "Frijol caupí (castilla)" : mayus(c.toLowerCase()));
 const pieAgro = () => `Fuente: MIDAGRI-SIEA (base procesada por BCRP Sucursal Piura), datos a ${mmaaaa(D.agro.fecha_corte)} · <a href="#como-agro" class="ir-como">Cómo se calcula</a>`;
-const varTxt = v => v == null ? "—" : `${v > 0.05 ? "+" : v < -0.05 ? "−" : ""}${num(Math.abs(v), 1)} %`;
+const varTxt = v => v == null ? "—" : `${v > 0.05 ? "+" : v < -0.05 ? "−" : ""}${num(Math.abs(v), 1)}\u00a0%`;
 const millonesSoles = v => `${v < 0 ? "−" : ""}${num(Math.abs(v))} millones de soles`;
 const GRUPOS_AGRO = { transitorios: ["Transitorios", "--acento"], semipermanentes: ["Semipermanentes", "--cat3"], permanentes: ["Permanentes", "--cat2"], pastos: ["Pastos", "--gris-medio"] };
 function agroResumen() {
@@ -5198,8 +5230,8 @@ function tarjetaTemperatura() {
     ud: `Promedio de las máximas de los últimos 7 días: ${grados(u[2])}; lo normal es ${grados(u[4])}`,
     extra: `<p class="frase solo-ancho">Comparamos con los dos Niños más fuertes de las últimas décadas en Piura, en las mismas fechas del año.</p>
       <div class="leyenda leyenda-temp"><span style="--c:var(--acento)">2026 · Niño costero en curso</span><span class="solo-ancho" style="--c:var(--gris-ref)">1997 ·
-        Niño extraordinario 1997–98</span><span class="solo-ancho" style="--c:var(--gris-ref-claro)">2016 · meses antes del Niño costero 2017</span><span
-        class="caja-normal">Lo normal (1991–2020)</span></div>
+        Niño extraordinario 1997–98</span><span class="solo-ancho punteada" style="--c:var(--gris-ref)">2016 · meses antes del Niño costero 2017</span><span
+        class="caja-normal">Lo normal (1991–2020)</span><span class="caja-calor">2026 más caliente que lo normal</span><span class="caja-fresco">2026 más fresco</span></div>
       <div class="grafico" id="g-temp"></div>`,
     pie: `Fuente: reanálisis ERA5-Land y modelo de pronóstico (Copernicus/ECMWF), vía <a href="${esc(tp.url)}" target="_blank" rel="noopener">Open-Meteo</a>.
       Datos al ${fecha(tp.fecha_corte)}`, vence: "temp", calc: ["temp", "temp_tramos"] });
@@ -5220,6 +5252,13 @@ const horaRio = f => `${diaLluvia(f.slice(0, 10))}, ${f.slice(11, 16)}`;
 // Más de 5 cm de cambio: sube o baja; si no, estable. Si en las últimas 12 h hubo un pico 5 cm sobre los dos extremos, «subió … y
 // ya está bajando». Hoy, sin lluvia, el nivel varía 1 a 3 cm por hora: 5 cm separa un cambio real del vaivén (ronda 20)
 const UMBRAL_RIO = 0.05;
+// Último tramo sin huecos de más de 3 horas: la serie guardada tiene días enteros sin descarga y, unida, parecía continua (ronda 13, C7)
+const horaMs = f => Date.parse(f + ":00-05:00");
+function tramoRio(serie) {
+  if (!serie?.length) return serie;
+  let i = serie.length - 1; while (i > 0 && horaMs(serie[i][0]) - horaMs(serie[i - 1][0]) <= 3 * 36e5) i--;
+  return serie.slice(i);
+}
 const MOMENTO = h => h < 6 ? "de madrugada" : h < 12 ? "en la mañana" : h < 18 ? "en la tarde" : "de noche";
 function tendenciaRio(serie) {
   if (!serie?.length) return null;
@@ -5235,8 +5274,10 @@ function tendenciaRio(serie) {
 // Qué dice el aviso, en palabras: «está creciendo el río Alamor, que desemboca en el Chira»
 function queAviso(av, x) {
   const t = av.titulo.toUpperCase(), rio = esc(lugar(av.rio));
+  const conocido = /INCREMENTO|CRECIDA|AUMENTO|DESCENSO|DISMINUCI/.test(t);
   const que = /INCREMENTO|CRECIDA|AUMENTO/.test(t) ? `está creciendo el río ${rio}` : /DESCENSO|DISMINUCI/.test(t) ? `está bajando el río ${rio}` : textoAviso(av);
-  return av.rio === x.rio ? `${que}${lugar(av.estacion) !== x.estacion ? ` (estación ${esc(lugar(av.estacion))})` : ""}` : `${que}, que desemboca en el ${x.cuenca}`;
+  // textoAviso ya nombra la estación: no repetirla entre paréntesis (ronda 13, C8)
+  return av.rio === x.rio ? `${que}${conocido && lugar(av.estacion) !== x.estacion ? ` (estación ${esc(lugar(av.estacion))})` : ""}` : `${que}, que desemboca en el ${x.cuenca}`;
 }
 // Frase de un río: aviso (o su ausencia) y tendencia; la misma, resumida, va en la tarjeta de El Niño del Resumen
 function fraseRio(x) {
@@ -5259,8 +5300,12 @@ function tarjetaRios() {
       ${u ? `<p class="cifra-rio">${g("nivel_regla", "Nivel")}: <b>${num(u[1], 2)} m</b> · ${horaRio(u[0])}</p>` : `<p class="sin-datos">Sin dato reciente de nivel.</p>`}
       <div class="grafico" id="g-rio-${x.cod}"></div></div>`; }).join("");
   return panel({ titulo: "Nivel de los ríos Piura y Chira", clase: "clima-rios",
-    extra: `<div class="dos-rios">${cols}</div>${masDetalle(r.url_avisos, "avisos hidrológicos del Senamhi")}`,
-    pie: `Fuentes: ${enlace(r)}; <a href="${esc(r.url_avisos)}" target="_blank" rel="noopener">avisos hidrológicos del Senamhi</a>. Datos al ${fecha(r.fecha_corte)}`,
+    extra: `<div class="dos-rios">${cols}</div>${(() => { const s = r.estaciones[RIOS[0].cod]?.serie, t = tramoRio(s);
+      return s?.length > t?.length ? `<p class="nota">El gráfico muestra las últimas horas seguidas que hay (desde el ${horaRio(t[0][0])}). El Senamhi publica
+        solo las últimas 24 horas y el observatorio no las descargó todos los días: la serie guardada desde el ${fecha(r.desde)} tiene días sin dato.</p>` : ""; })()}
+      ${masDetalle(r.url_avisos, "avisos hidrológicos del Senamhi")}`,
+    pie: `Fuente: Senamhi, <a href="${esc(r.url)}" target="_blank" rel="noopener">nivel de las estaciones hidrológicas</a> y <a href="${esc(r.url_avisos)}"
+      target="_blank" rel="noopener">avisos hidrológicos</a>, datos al ${fecha(r.fecha_corte)}`,
     vence: "rios", calc: ["rios", "rios_tendencia", "rios_serie", "rios_umbrales"] });
 }
 // Radar de lluvias de la UDEP: la imagen más reciente, enlazada directo a su servidor (la descarga el navegador de quien mira,
@@ -5271,6 +5316,7 @@ const RADAR_IMG = "https://ecrmm.udep.edu.pe/Radar/src/live/radar.png", RADAR_GI
 // error de la imagen del radar: los eventos error no suben, por eso se escuchan en captura (sin onerror en línea)
 $("ir-indicadores")?.addEventListener("click", () => $("vul-indicadores-det").open = true);
 document.addEventListener("error", ev => ev.target.matches?.(".radar-img") && radarFallo(ev.target), true);
+document.addEventListener("load", ev => ev.target.matches?.(".radar-img") && ev.target.classList.add("cargada"), true);
 function radarFallo(img) {
   img.closest("figure").hidden = true;
   img.closest(".panel").querySelector(".radar-fallo").hidden = false;
@@ -5330,6 +5376,7 @@ function pintarClima() {
   h += panel({ titulo: "Lluvia ahora: radar de la UDEP", clase: "clima-radar", frase: "Imagen más reciente del radar (tasa en mm por hora).",
     extra: `<figure class="radar-fig"><img class="radar-img" src="${RADAR_IMG}" loading="lazy" width="3000" height="2400"
         alt="Imagen más reciente del radar de lluvias de la UDEP: tasa de precipitación sobre Piura; la hora está en el título de la imagen">
+        <p class="nota radar-cargando">Cargando la imagen del radar…</p>
         <figcaption class="nota">La hora de la imagen (UTC y hora local) está en su título. <a href="${RADAR_GIF}" target="_blank"
         rel="noopener">Animación de las últimas 3 horas</a>.</figcaption></figure>
       <p class="sin-datos radar-fallo" hidden>El radar no respondió en este momento. Puedes verlo en su página.</p>
@@ -5426,15 +5473,15 @@ function graficosClima() {
   const tp = D.temp;  // temperatura: promedios de 7 días; franja normal (p10-p90) con su mediana; 1997 y 2016 en gris fino
   if (tp && $("g-temp")) { const c = j => tp.filas.map(f => f[j]), ancho = !matchMedia("(max-width: 639px)").matches;  // bajo 640 px, sin 1997 ni 2016 (como .solo-ancho)
     graficoMeses($("g-temp"), c(0), [
-      ...(ancho ? [{ nombre: "2016", color: "var(--gris-ref-claro)", ancho: 1.25, v: c(7) },
+      ...(ancho ? [{ nombre: "2016", color: "var(--gris-ref)", ancho: 1.25, guiones: "5 3", v: c(7) },
         { nombre: "1997", color: "var(--gris-ref)", ancho: 1.25, v: c(6) }] : []),
       { nombre: "Lo normal (mediana)", color: "var(--texto-3)", ancho: 1.25, v: c(4) },
       { nombre: "2026", color: "var(--acento)", principal: true, v: c(2) }],
       "lineas", { dias: true, sinCero: true, franja: [c(3), c(5)], sombra: { v: c(2), ref: c(4) }, soloPrincipal: true, fmt: grados,
         fechaTxt: diaLluvia, eje: v => `${num(v)}°`, alto: esCelular() ? 200 : 240 }); }
-  for (const x of RIOS) { const s = D.rios?.estaciones[x.cod]?.serie, el = $(`g-rio-${x.cod}`);
+  for (const x of RIOS) { const s = tramoRio(D.rios?.estaciones[x.cod]?.serie), el = $(`g-rio-${x.cod}`);
     if (s?.length > 1 && el) graficoMeses(el, s.map(v => v[0]), [{ nombre: "Nivel", color: "var(--acento)", principal: true, v: s.map(v => v[1]) }],
-      "lineas", { dias: true, sinCero: true, area: "var(--ll1)", fmt: v => `${num(v, 2)} m`, fechaTxt: horaRio, eje: v => `${num(v, 1)}`, alto: 150,
+      "lineas", { dias: true, horas: true, sinCero: true, area: "var(--ll1)", fmt: v => `${num(v, 2)} m`, fechaTxt: horaRio, eje: v => `${num(v, Math.abs(v * 4 - Math.round(v * 2) * 2) > 1e-6 ? 2 : 1)}`, alto: 150,
         // hasta 2 días de serie: la hora cada 4 horas (cada 8 si el gráfico mide menos de 500 px: si no, se enciman); con más, la fecha
         ...(s.length <= 48 ? { ejeTxt: f => f.slice(11, 16), marcaEje: f => +f.slice(11, 13) % (el.clientWidth < 500 ? 8 : 4) === 0 } : {}) }); }  // área celeste: el agua
   graficosLluvia();
@@ -5459,7 +5506,8 @@ function graficosLluvia() {
       <p class="nota ubic">Distrito de ${esc(lugar(x.distrito))}, a ${num(kmPiura(x))} km de la ciudad de Piura</p>
       <p class="total-ll"><b>${mm(total)}</b> en 30 días</p>
       <div class="grafico" data-cod="${x.cod}"></div>
-      <p class="nota">${num(n)} de 30 días con dato${n < 30 ? "; el total suma solo esos días" : ""}.</p>
+      <p class="nota">${num(n)} de 30 días con dato${n < 30 ? "; el total suma solo esos días" : ""}.${x.v.some(v => v > hi)
+        ? ` Las barras de más de ${num(hi)} mm van cortadas (doble raya blanca), con su valor encima.` : ""}</p>
       <label class="cambiar-est">Cambiar estación <select data-j="${j}">${todas.map(y => `<option value="${y.cod}"${y.cod === x.cod ? " selected" : ""}>${
         esc(lugar(y.nombre))} (${esc(lugar(y.provincia))}), ${conDato(y)} de 30 días</option>`).join("")}</select></label></div>`; }).join("");
   for (const x of est) graficoMeses(el.querySelector(`[data-cod="${x.cod}"]`), dias, [{ nombre: "Lluvia", color: "var(--acento)", v: x.v }], "barras",
