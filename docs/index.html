@@ -1133,10 +1133,10 @@
               <div class="leyenda-lluvia" id="vul-lluvia-leyenda"></div>
             </div>
             <div id="mapa-lluvia-vul" class="mapa-l mapa-lluvia-vul" role="region" aria-busy="true"
-              aria-label="Mapa del departamento de Piura con franjas de lluvia acumulada de enero a abril del año elegido y las localidades como referencia"></div>
+              aria-label="Mapa del departamento de Piura con franjas de lluvia acumulada de diciembre a junio del Niño elegido y las localidades como referencia"></div>
             <p class="frase" id="vul-lluvia-frase"></p>
             <p class="nota aviso-1983" id="vul-lluvia-1983" hidden>En 1983 el satélite subestima mucho la lluvia de la costa: en la
-              estación Miraflores (Castilla) se midieron 1692 mm de enero a abril y CHIRPS estima 403 mm en esa celda.</p>
+              estación Miraflores (Castilla) se midieron 1692 mm de enero a abril de 1983 y CHIRPS estima 403 mm en esa celda.</p>
             <p class="nota">Lluvia estimada por satélite (CHIRPS, celdas de ~5,5 km), base entregada por la UDEP. Muestra qué zonas
               recibieron más lluvia, no qué viviendas se inundaron.</p>
           </div>
@@ -1160,7 +1160,7 @@
               <details class="personalizar" id="pts-personalizar">
                 <summary>Personalizar</summary>
                 <div class="filtros filtros-exp">
-                  <label class="control">Año de la lluvia<select id="f-lluvia-vul" disabled><option>2017</option></select></label>
+                  <label class="control">Niño (lluvia)<select id="f-lluvia-vul" disabled><option>2017</option></select></label>
                   <label>Un punto por<select id="f-pts-unidad"><option value="zonas">zona censal (con nombre)</option>
                     <option value="sectores">detalle: hexágono de 350 m</option><option value="localidades">localidad (26 del departamento)</option></select></label>
                   <label>Eje horizontal<select id="f-pts-x"></select></label>
@@ -1470,7 +1470,17 @@
             destacado (en terreno plano el agua se empoza y en el empinado corre: su relación con el riesgo no es directa).</li>
           <li><strong>Lluvia en Vulnerabilidad (CHIRPS v3).</strong> Lluvia mensual estimada por satélite y calibrada con
             estaciones (Climate Hazards Center, Universidad de California en Santa Bárbara), en celdas de 0,05° (unos 5,5 km);
-            base entregada por la UDEP el 18/11/2026. Se usa el acumulado de enero a abril de 1983, 1998, 2017 y 2023. Va en su
+            base entregada por la UDEP el 18/11/2026 (enero a abril) y completada con los meses que faltaban, bajados del Climate
+            Hazards Center (misma versión 3.0; en los meses que están en ambas, los valores coinciden celda por celda). <em>Ventana:</em>
+            el total de cada evento El Niño, de diciembre del año anterior a junio: 1982-83, 1997-98, 2016-17 y 2022-23. Antes se
+            usaba enero a abril, que subestimaba 1982-83: según el SENAMHI (1999), en 1998 la lluvia se concentró de enero a marzo,
+            mientras que en 1983 siguió hasta junio, y en Piura empezó a crecer desde diciembre de 1997. Noviembre agrega poco
+            (menos de 20 mm por provincia, salvo en 1997 en Ayabaca y Huancabamba, unos 80 a 90 mm, alrededor del 5 % del total): queda
+            fuera de la ventana. <em>Control:</em> los totales mensuales por provincia y distrito coinciden con los gráficos que
+            preparó el equipo del Prof. Germán Vega con CHIRPS v3.0 para 1982-83 y 1997-98 (73 gráficos; diferencias de pocos mm,
+            dentro de lo que se puede leer en un gráfico): en la provincia de Piura, el pico de 1997-98 es marzo (530 mm) y el de
+            1982-83, abril (228 mm). <em>Fuente de la ventana:</em> SENAMHI (1999), Informe técnico «Fenómeno El Niño 1997/98 y su
+            impacto en el país», pp. 11 y 27. Va en su
             propio mapa, «Lluvia en los Niños anteriores», separado del mapa de vivienda, porque usan escalas distintas (celdas
             de 5,5 km en todo el departamento frente a sectores de 350 m en la ciudad). <em>Franjas:</em> zonas entre curvas de igual
             lluvia, en cinco clases fijas e iguales para los cuatro años (menos de 500, 500 a 1000, 1000 a 1500, 1500 a 2000 y 2000
@@ -1489,7 +1499,8 @@
             entran). El titular nombra siempre las 3 localidades con más lluvia. Puntos del mapa,
             barras, tabla y gráfico detallado salen de la misma función de datos, y una prueba automática
             comprueba que coincidan. <em>Límites:</em> lluvia no es inundación (en 2017 el daño en la ciudad dependió del desborde
-            del río y del drenaje, que la celda no capta); enero a abril no recoge las lluvias de mayo y junio de 1983; y en 1983
+            del río y del drenaje, que la celda no capta); CHIRPS da 0 mm en abril de 2017 en 237 de sus 1291 celdas de Piura, incluida
+            la del centro de la ciudad (la versión global dice lo mismo; no se verificó con estaciones); y en 1983
             CHIRPS subestima mucho la lluvia de la Ciudad de Piura (en la celda de la estación Miraflores, 403 mm de enero a abril
             frente a 1692 mm medidos), así que ese año no se compara bien con los otros. La comparación es un cruce descriptivo
             entre localidades, no una relación de causa.</li>
@@ -1584,6 +1595,9 @@
           <li><strong>02/12/2026.</strong> Se agregan la pestaña Agro, el gráfico de puntos por sector y el piloto de terreno.</li>
           <li><strong>03/12/2026.</strong> Zonas censales en el gráfico de puntos y su mapa, con nombre de lugar; las manzanas
             dispersas (código 9999), que antes quedaban fuera (39.567 personas), entran en el total de su zona.</li>
+          <li><strong>10/12/2026.</strong> Lluvia en Vulnerabilidad: el total de cada evento El Niño, de diciembre a junio
+            (1982-83, 1997-98, 2016-17 y 2022-23), en lugar de enero a abril, que subestimaba 1982-83. Con esta ventana la lluvia
+            de 1982-83 en la Ciudad de Piura pasa de 404 a 563 mm y la de 1997-98, de 1612 a 1731 mm (promedio de la localidad).</li>
           <li><strong>10/12/2026.</strong> Inflación: además de la variación mensual y la anual (12 meses, frente al mismo mes del año
             anterior), se muestra la acumulada en el año (frente a diciembre del año anterior), para Piura y para el país, leída del
             mismo Cuadro 2 del INEI. En Vulnerabilidad, el mapa por manzana puede mostrar la pendiente del terreno (norte de la Ciudad de
@@ -2927,7 +2941,7 @@ async function crearVul() {
   await vulNivel(m);
   return m;
 }
-// Lluvia (CHIRPS v3, acumulado de enero a abril). Va en su propio mapa, «Lluvia en los Niños anteriores» (todo el
+// Lluvia (CHIRPS v3, total del evento El Niño de diciembre a junio). Va en su propio mapa, «Lluvia en los Niños anteriores» (todo el
 // departamento, franjas de azules suaves), aparte del mapa de vivienda: viven en escalas distintas (celdas de ~5,5 km frente a
 // sectores de 350 m). El cruce se ve en las barras pareadas; en el mapa de vivienda, solo en el globo de cada sector. Los años
 // salen del archivo, así que uno nuevo aparece en el selector sin cambiar la página.
@@ -2943,6 +2957,9 @@ const TONOS_LLUVIA = ["--lb1", "--lb2", "--lb3", "--lb4", "--lb5"];  // 5 franja
 const OPACIDAD_FRANJAS = .6;
 let lluviaSect, lluviaDet, lluviaDetP, mapaLluviaVulP;
 const anioLluvia = () => $("f-lluvia-vul").value || ANIO_LLUVIA;
+// el año de los datos es el del enero del evento: 1983 = diciembre de 1982 a junio de 1983 (Tarea 12)
+const EVENTO = a => ({ 1983: "1982-83", 1998: "1997-98", 2017: "2016-17", 2023: "2022-23" })[a] ?? String(a);
+const LL_EV = a => `del Niño ${EVENTO(a)} (diciembre a junio)`;
 const lluviaJ = () => lluviaSect?.anios.indexOf(Number(anioLluvia())) ?? -1;
 const enPct = () => LLUVIA_MODO === "pct" && !!lluviaSect?.normal;
 const lluviaUnidad = () => enPct() ? "% de lo normal" : "mm";
@@ -2983,7 +3000,7 @@ async function iniciarLluviaVul() {
     $("mapa-lluvia-vul").removeAttribute("aria-busy");
     return;
   }
-  s.innerHTML = lluviaSect.anios.map(a => `<option value="${a}"${String(a) === ANIO_LLUVIA ? " selected" : ""}>${a}</option>`).join("");
+  s.innerHTML = lluviaSect.anios.map(a => `<option value="${a}"${String(a) === ANIO_LLUVIA ? " selected" : ""}>${EVENTO(a)}</option>`).join("");
   s.disabled = false;
   s.onchange = () => { pintarComparacion(vulInd()); pintarMapaLluviaVul(); };
   pintarComparacion(vulInd());
@@ -3021,19 +3038,19 @@ async function pintarMapaLluviaVul() {
   m._puntos = L.layerGroup(datosLocalidades(vulInd()).filter(x => x.centro).map(x =>
     L.circleMarker(x.centro, { pane: "puntos-lluvia", radius: 5, weight: 1.5, color: "#fff", fillColor: token("--texto-2"), fillOpacity: 1,
       loc: x.id, ll: x.lluvia, nombre: x.nombre })
-      .bindTooltip(`<strong>${esc(x.nombre)}</strong><br>Lluvia de enero a abril de ${a}: ${lluviaTxt(x.lluvia)}
+      .bindTooltip(`<strong>${esc(x.nombre)}</strong><br>Lluvia ${LL_EV(a)}: ${lluviaTxt(x.lluvia)}
         <br><span class="nota-globo">Promedio de sus manzanas, ponderado por viviendas.</span>`, { direction: "top" }))).addTo(m);
   m._datos = d;
   rotularMapaLluvia(m);
-  $("vul-lluvia-leyenda").innerHTML = `<strong>Lluvia de enero a abril de ${a}</strong><span class="franjas-ley">${
+  $("vul-lluvia-leyenda").innerHTML = `<strong>Lluvia ${LL_EV(a)}</strong><span class="franjas-ley">${
     d.cortes.concat(null).map((_, k) => `<span style="--c:var(${TONOS_LLUVIA[k]})">${rangoFranja(d.cortes, k, u)}</span>`).join("")}</span>`;
   // frase desde los datos: los 3 distritos con más lluvia y cuánto recibió la ciudad de Piura
   // con la provincia si el nombre se repite (hay dos Salitral: Morropón y Sullana)
   const repetido = n => lluviaSect.distritos.filter(x => x.n === n).length > 1;
   const ds = lluviaSect.distritos.map(x => ({ n: lugar(x.n) + (repetido(x.n) ? ` (${lugar(x.p)})` : ""), v: lluviaDe(x.v) })).sort((p, q) => q.v - p.v), top = ds.slice(0, 3);
   const ciudad = lluviaDe(lluviaSect.localidades.metro?.prom), mas = ds.filter(x => x.v > ciudad).length;
-  $("vul-lluvia-frase").innerHTML = `En ${a} llovió más en <strong>${lista(top.map(x => esc(x.n)))}</strong>
-    (${num(top.at(-1).v)} a ${lluviaTxt(top[0].v)} de enero a abril, en promedio por distrito). La ciudad de Piura recibió
+  $("vul-lluvia-frase").innerHTML = `En el Niño ${EVENTO(a)} llovió más en <strong>${lista(top.map(x => esc(x.n)))}</strong>
+    (${num(top.at(-1).v)} a ${lluviaTxt(top[0].v)} de diciembre a junio, en promedio por distrito). La ciudad de Piura recibió
     <strong>${lluviaTxt(ciudad)}</strong>: ${mas ? `${mas} de los ${ds.length} distritos del departamento recibieron más` : `más que todos los distritos del departamento`}.`;
 }
 // Nombres de los puntos (a la derecha o izquierda; si chocan, solo en el globo) y una cifra por franja que no choque con ellos
@@ -3072,14 +3089,14 @@ function lluviaGlobo(f) {
   if (f.centro) arr = "n" in f.properties ? lluviaSect.localidades[vulLoc]?.h9[f.id] : lluviaDet?.h10[f.id];
   else { const c = lluviaDet?.manzanas[f.id]; arr = c == null ? null : lluviaDet.celdas[c]; }
   const x = lluviaDe(arr);
-  return x == null ? "" : `<br><span class="nota-globo">Lluvia de enero a abril de ${anioLluvia()} en esta zona: ${lluviaTxt(x)} (celda de ~5,5 km)</span>`;
+  return x == null ? "" : `<br><span class="nota-globo">Lluvia ${LL_EV(anioLluvia())} en esta zona: ${lluviaTxt(x)} (celda de ~5,5 km)</span>`;
 }
 // Tabla del desplegable (misma función de datos)
 function pintarTablaLoc(i, filas) {
   const u = UNIDAD[i.tipo];
   const base = grupoVul(i).base;
   // 3 columnas para que entre en el celular: la base (viviendas o personas) va bajo el nombre, como en la tabla por distrito
-  $("vul-tabla-loc-cab").innerHTML = `<tr><th>Localidad (${base})</th><th class="n">Lluvia ene.–abr. ${anioLluvia()} (${lluviaUnidad()})</th>
+  $("vul-tabla-loc-cab").innerHTML = `<tr><th>Localidad (${base})</th><th class="n">Lluvia dic.–jun. ${EVENTO(anioLluvia())} (${lluviaUnidad()})</th>
     <th class="n">${esc(i.rotulo)} (${esMag(i) ? `promedio; ${UNIDAD[i.tipo][1]}` : "% y casos de total"})</th></tr>`;
   $("vul-tabla-loc").innerHTML = filas.map(x => `<tr data-loc="${x.id}" data-p="${x.p}" data-ll="${x.lluvia}"><td>${esc(x.nombre)}<span
     class="casos">${num(x.base)} ${base}</span></td><td class="n">${x.lluvia == null ? "—" : num(x.lluvia)}</td><td class="n">${x.p == null ? "—" : fmtVul(i, x.p)}<span
@@ -3523,7 +3540,7 @@ async function irASector(id) {
 const quitarResalte = m => { for (const k of ["resalte", "globo"]) if (vulCapas[k]) { m.removeLayer(vulCapas[k]); vulCapas[k] = null; } };
 // Comparación entre localidades: barras de mayor a menor %, con el color de su clase, la línea del promedio de las zonas
 // urbanas (suma numeradores y denominadores) y un titular que contrasta el mayor % con el mayor número
-// Comparación entre localidades: barras pareadas, una fila por localidad. Izquierda, lluvia de enero a abril del año elegido
+// Comparación entre localidades: barras pareadas, una fila por localidad. Izquierda, lluvia de diciembre a junio del Niño elegido
 // (escala de 0 a la localidad con más lluvia); derecha, % del indicador (escala de 0 a 100 %, con las clases del mapa).
 // Se resaltan las que están en el tercio superior de las dos variables. Debajo, en un desplegable, el gráfico y la tabla.
 let paresTodas = false;  // barras pareadas: las 10 primeras o todas
@@ -3534,7 +3551,7 @@ function pintarComparacion(i) {
   const maxL = Math.max(...filas.map(f => f.lluvia ?? 0)) || 1, ind = minuscula(tituloVul(i)), marca = MARCA_DESTACADA(i);
   const conLluvia = lluviaJ() >= 0;
   $("f-orden-loc").options[0].textContent = i.rotulo;  // «Ordenar por: Sin desagüe por red pública | lluvia»
-  $("vul-pares-cab").innerHTML = `<span></span><span>Lluvia de enero a abril de ${a} (${lluviaUnidad()})</span><span>${esMag(i) ? `${esc(i.rotulo)} (promedio; barra de 0 a ${TOPE_MAG[i.unidad]})` : `% ${esc(ind)}`}</span>`;
+  $("vul-pares-cab").innerHTML = `<span></span><span>Lluvia ${LL_EV(a)} (${lluviaUnidad()})</span><span>${esMag(i) ? `${esc(i.rotulo)} (promedio; barra de 0 a ${TOPE_MAG[i.unidad]})` : `% ${esc(ind)}`}</span>`;
   const PRIMERAS = 10, siempre = x => x.id === "metro" || x.id === vulLoc;
   $("vul-localidades").innerHTML = ord.map((x, j) => `<li class="par${dest.has(x.id) ? " destacada" : ""}${x.id === vulLoc ? " sel" : ""}${
       x.id === "metro" ? " ciudad" : ""}" data-loc="${x.id}" data-p="${x.p}" data-ll="${x.lluvia}"${x.id === vulLoc ? ' aria-current="true"' : ""}${
@@ -3558,7 +3575,7 @@ function pintarComparacion(i) {
   pintarRelacion();
 }
 /* ---------- Lluvia y localidades, vista «Gráfico de puntos» (25/11/2026; reemplaza a «Explorar relaciones») ----------
-   Un punto por localidad. Eje horizontal: la lluvia de enero a abril del año del mapa; vertical: el indicador del panel de
+   Un punto por localidad. Eje horizontal: la lluvia de diciembre a junio del Niño del mapa; vertical: el indicador del panel de
    arriba. Las preguntas guiadas cambian ese indicador (y el del panel); «Personalizar» permite cualquier par. El titular y la
    nota son los mismos en las dos vistas (barras y puntos). Variables: «ll:año», «c:clave», «v» (viviendas), «p» (población) */
 const PREGUNTAS = [["a", "¿Llovió más donde hay menos desagüe?"], ["h", "¿Coinciden lluvia y viviendas frágiles?"],
@@ -3595,11 +3612,11 @@ const jitter = id => { let h = 2166136261; for (const ch of id) h = Math.imul(h 
 const ptsVar = v => { const [t, k] = v.split(":");
   return t === "ll" ? { lluvia: true, anio: +k } : t === "t" ? { terreno: k } : t === "c" ? { i: D.censo.indicadores.find(x => x.k === k) } : { tot: t }; };
 const ptsRotulo = V => V.terreno ? (V.terreno === "rel" ? "Altura relativa (m; negativa = más bajo que su entorno)" : "Pendiente del terreno (%)")
-  : V.lluvia ? `Lluvia de enero a abril de ${V.anio} (${lluviaUnidad()})` : V.tot ? (V.tot === "v" ? "Viviendas" : "Población (personas)")
+  : V.lluvia ? `Lluvia dic.–jun. del Niño ${EVENTO(V.anio)} (${lluviaUnidad()})` : V.tot ? (V.tot === "v" ? "Viviendas" : "Población (personas)")
   : `${tituloVul(V.i)} (${esMag(V.i) ? `${unidadTxt(V.i)}, promedio` : `% de ${UNIDAD[V.i.tipo][1]}`})`;
 const ptsFmt = (V, v) => V.terreno ? (V.terreno === "rel" ? `${v > 0.05 ? "+" : v < -0.05 ? "−" : ""}${num(Math.abs(v), 1)} m` : `${num(v, 1)} %`) : V.lluvia ? lluviaTxt(v) : V.tot ? num(v) : fmtVul(V.i, v);
 // nombre de la variable dentro de una frase: «la lluvia de 2017», «el porcentaje de viviendas sin desagüe por red pública»
-const ptsNombre = V => V.terreno ? (V.terreno === "rel" ? "la altura relativa" : "la pendiente") : V.lluvia ? `la lluvia de enero a abril de ${V.anio}` : V.tot ? (V.tot === "v" ? "el número de viviendas" : "la población")
+const ptsNombre = V => V.terreno ? (V.terreno === "rel" ? "la altura relativa" : "la pendiente") : V.lluvia ? `la lluvia del Niño ${EVENTO(V.anio)}` : V.tot ? (V.tot === "v" ? "el número de viviendas" : "la población")
   : esMag(V.i) ? `${V.i.unidad === "horas" ? "las" : "los"} ${minuscula(tituloVul(V.i))}` : `el porcentaje de ${minuscula(tituloVul(V.i))}`;
 // género y número de ese nombre, para la concordancia del titular: «la lluvia … es mayor», «los días sin agua … tienden a ser más
 // altos», «las horas sin agua … tienden a ser más altas»
@@ -3652,7 +3669,7 @@ function titularRelacion(X, Y, pts, cuad) {
   const r0 = corrPond(pts, false), a = Math.abs(r0 ?? 0), nx = ptsNombre(X), ny = ptsNombre(Y);
   // con altura relativa se habla de los sectores más bajos que su entorno: el signo de la relación se invierte
   const r = X.terreno === "rel" && r0 != null ? -r0 : r0;
-  const sujeto = X.terreno === "rel" ? `En ${las} ${uds} más ${las === "las" ? "bajas" : "bajos"} que su entorno` : X.lluvia ? `En ${las} ${uds} donde llovió más en ${X.anio}`
+  const sujeto = X.terreno === "rel" ? `En ${las} ${uds} más ${las === "las" ? "bajas" : "bajos"} que su entorno` : X.lluvia ? `En ${las} ${uds} donde llovió más en el Niño ${EVENTO(X.anio)}`
     : `En ${las} ${uds} donde ${nx} ${ptsGenero(X).pl ? "son mayores" : "es mayor"}`;
   let t = r == null || a < .2 ? `Entre ${las} ${num(pts.length)} ${uds} no hay una relación clara entre ${nx} y ${ny}.`
     : `${sujeto}, ${ny} ${
@@ -3862,7 +3879,7 @@ function iniciarPuntos() {
   ptsIniciado = true;
   const opts = Object.entries(GRUPOS_SELECTOR).map(([g_, nombre]) => `<optgroup label="${nombre}">${D.censo.indicadores.filter(i => i.grupo === g_)
     .map(i => `<option value="c:${i.k}">${esc(i.rotulo)}${esMag(i) ? ` (${unidadTxt(i)})` : ""}</option>`).join("")}</optgroup>`).join("")
-    + `<optgroup label="Lluvia de enero a abril">${lluviaSect.anios.map(a => `<option value="ll:${a}">Lluvia ${a}</option>`).join("")}</optgroup>`
+    + `<optgroup label="Lluvia de diciembre a junio">${lluviaSect.anios.map(a => `<option value="ll:${a}">Lluvia del Niño ${EVENTO(a)}</option>`).join("")}</optgroup>`
     + `<optgroup label="Terreno (zonas y hexágonos del norte de Piura)"><option value="t:rel">Altura relativa del terreno</option><option value="t:pend">Pendiente del terreno</option></optgroup>`
     + `<optgroup label="Tamaño"><option value="v">Viviendas</option><option value="p">Población</option></optgroup>`;
   $("f-pts-x").innerHTML = $("f-pts-y").innerHTML = opts;
@@ -3947,7 +3964,7 @@ function pintarRelacion() {
       : `Cruce descriptivo entre hexágonos de unos 350 m (detalle); no muestra causalidad. Líneas punteadas: promedio simple. Tamaño del punto: población.`)
       + (X.terreno ? ` <strong>Terreno disponible solo para el norte de Piura</strong> (contorno punteado en el mapa): ${num(pts.conTerreno)} ${U.pl} de ${
         num(pts.total)} de la Ciudad de Piura tienen dato (al menos el 80 % de su población con ubicación dentro de las curvas); el resto queda sin dato de terreno. ${X.terreno === "rel" ? g("altura_relativa") : g("pendiente")} calculada
-        con las curvas de nivel del núcleo Piura–Castilla (una por metro). Color del punto: lluvia de enero a abril de ${anioLluvia()} (${g("chirps")}).` : "")
+        con las curvas de nivel del núcleo Piura–Castilla (una por metro). Color del punto: lluvia ${LL_EV(anioLluvia())} (${g("chirps")}).` : "")
       + (usaLluvia ? ` La lluvia viene de celdas de satélite de unos 5,5 km (${g("chirps")}): muchas ${U.pl} vecinas comparten casi el mismo valor. Para que no se tapen,
       cada punto se corre un poco a los lados (hasta 1 % del ancho del eje), solo en el dibujo, y los puntos son semitransparentes: donde se apilan, el color se ve más intenso; el valor real está en el globo.` : "")
       + ` Se omiten ${num(pts.fuera)} ${U.pl} con menos de ${D.sectores.minimo} viviendas (o personas) en la base del indicador`
@@ -4083,7 +4100,7 @@ function pintarPuntos(X, Y, pts, cuad) {
   el._pintado = { X, Y, pts, tono };
   $("pts-leyenda").innerHTML = (prov ? `<span class="sin-muestra">Provincia:</span>` + orden.filter(c => pts.some(q => q.u.startsWith(c)))
     .map(c => `<span class="circulo" style="--c:var(${CATEG[orden.indexOf(c) % CATEG.length]})">${esc(PROVINCIAS[c])}</span>`).join("")
-    : X.terreno ? `<span class="sin-muestra">Color: lluvia de enero a abril de ${anioLluvia()}, de ${lluviaTxt(llMin)} (claro) a ${lluviaTxt(llMax)} (oscuro)</span>${
+    : X.terreno ? `<span class="sin-muestra">Color: lluvia ${LL_EV(anioLluvia())}, de ${lluviaTxt(llMin)} (claro) a ${lluviaTxt(llMax)} (oscuro)</span>${
       cuad.izq ? `<span class="caja" style="--c:color-mix(in srgb, var(${tono}) 25%, transparent)">${esc(rot)}</span>` : ""}`
     : `<span class="circulo" style="--c:var(${tono})">${esc(rot)}</span><span class="circulo" style="--c:var(--gris-medio)">Resto de ${sect ? UNIDAD_FINA().pl : "localidades"}</span>`)
     + (marcados.length ? `<span class="circulo buscado-ley" style="--c:var(${ptsColorBusca})">${esc(marcados[0].nombre)} (seleccionado)</span>`
@@ -5033,7 +5050,7 @@ function pintarAgro() {
   $("agro-notas").innerHTML = `<li>Fuente: ${esc(a.fuente)}: siembras, cosechas, pérdidas, superficie verde, producción y valor de la producción (producción ×
       precio en chacra) por distrito, cultivo y mes, de enero de 2018 a ${mesTxt(a.fecha_corte)}. La fecha de corte es el último mes con datos.</li>
     <li>En el campo: ${g("superficie_verde")} de todos los tipos de cultivo (transitorios, semipermanentes, permanentes y pastos), promedio de cada mes en ${c.normal}.
-      Meses de lluvia: enero a abril, como la lluvia por satélite del resto del sitio. El pico es ${MESES[c.pico_mes - 1]}.</li>
+      Meses de lluvia: enero a abril. El pico es ${MESES[c.pico_mes - 1]}.</li>
     <li>Golpe de 2023: valor de la producción a ${g("precios_constantes")} de ${v.base} (cada cultivo con su precio medio en chacra de ${v.base}, solo los que entran en el valor
       bruto de producción), 2023 frente al promedio de 2022 y 2024. Con precios promedio de 2019 a 2022 da ${millonesSoles(v.golpe_base_2019_2022)}: el resultado se sostiene.
       Es una estimación: la diferencia también recoge precios, plagas, agua y decisiones de siembra. No se usan toneladas totales porque la caña para etanol las domina.</li>
@@ -5423,7 +5440,7 @@ function pintarFuentes() {
     ["Lluvia diaria por estación (último día con datos)", D.lluvia, "Diaria, desde una computadora (el Senamhi no responde a GitHub)", "lluvia"],
     ["Lluvia estimada por satélite (NASA IMERG Early)", D.imerg, "Diaria, 12:30 de Lima", "imerg"],
     ["Radar de lluvias", { fuente: "Universidad de Piura", url: RADAR, fecha_corte: "en vivo" }, "En vivo (incrustado)"],
-    ["Lluvia de enero a abril de 1983, 1998, 2017 y 2023 en Vulnerabilidad (mapa de lluvia, sectores y localidades; celdas de ~5,5 km)", LLUVIA_CELDAS,
+    ["Lluvia de diciembre a junio de los Niños 1982-83, 1997-98, 2016-17 y 2022-23 en Vulnerabilidad (mapa de lluvia, sectores y localidades; celdas de ~5,5 km)", LLUVIA_CELDAS,
       "Fijo: se procesa a mano (se agregan años cuando llegue la serie completa)"],
   ].map(filaF).join("");
   $("fuentes-cuerpo").innerHTML = filasF.map(filaF).join("") +

@@ -45,6 +45,7 @@ Los plazos de «Dato no actualizado» están en un solo lugar: `PLAZOS` en `docs
 | `lineas_pobreza.py` | `lineas_pobreza.json` | a mano | anual | — |
 | `agro_midagri.py` | `agro_campanas.json`, `agro_distritos.json` | a mano | mensual | `test_agro.py` |
 | `mapa_distritos.py` | `piura_distritos.json` | a mano | una vez | — |
+| `chirps_meses.py` | meses de CHIRPS v3.0 que faltan para la ventana de diciembre a junio, recortados a la grilla de la UDEP (`data/raw/chirps/v3_global/`, no se publica) | a mano | una vez (antes de `lluvia_manzanas.py`) | compara un mes con la entrega de la UDEP (`--control`) |
 | `censo_inei.py`, `lluvia_manzanas.py`, `sectores_puntos.py`, `terreno_curvas.py`, `zonas_censales.py` | `censo_*.json`, `lluvia_*.json`, `sectores_puntos.json`, `terreno_sectores.json`, `zonas_censales.json` (pestaña Vulnerabilidad) | a mano | cuando cambian sus fuentes | `test_censo_inei.py` |
 | `hand_manzanas.py` | solo `data/procesado/` (análisis, no se publica) | a mano | — | — |
 

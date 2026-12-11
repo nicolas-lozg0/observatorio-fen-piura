@@ -480,7 +480,7 @@ def main():
                     tabla: desde('#vul-tabla-loc tr') === esperado, grafico: (() => { const u = ptsUnidad; ptsUnidad = 'localidades'; const d = datosPuntos('ll:' + anio, 'c:' + vulInd().k); ptsUnidad = u; return d; })()
                       .map(q => clave(q.id, q.y, q.x)).sort().join() === esperado,
                     conLluvia: datos.every(x => typeof x.lluvia === 'number'), resaltadas: filasDest === [...dest].sort().join(),
-                    frase: new RegExp(`^En ${anio} llovió más en .+La ciudad de Piura recibió ${num(ciudad)} mm`).test($('vul-lluvia-frase').textContent.replace(/\\s+/g, ' ')),
+                    frase: new RegExp(`^En el Niño ${EVENTO(anio)} llovió más en .+La ciudad de Piura recibió ${num(ciudad)} mm`).test($('vul-lluvia-frase').textContent.replace(/\\s+/g, ' ')),
                     franjas: document.querySelectorAll('#vul-lluvia-leyenda .franjas-ley span').length, m1983: $('vul-lluvia-1983').hidden };
                 }
                 // nombres de los puntos del mapa de lluvia sin superponerse (Tarea 25: ese mapa solo se ve con un punto por localidad)

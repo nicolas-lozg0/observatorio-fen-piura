@@ -15,7 +15,12 @@ Qué hace:
   3. Guarda las bases para el análisis econométrico (data/procesado/, no se publican), el diccionario, la capa liviana
      de la página (docs/data/lluvia_celdas.geojson), un mapa de control y una tabla de control (privado/).
 
-Uso: python3 scripts/lluvia_manzanas.py [--meses 1,2,3,4]
+Ventana (Tarea 12): por defecto, el total del evento de diciembre a junio (--meses 12,1,2,3,4,5,6). Los meses anteriores al
+primer enero de la lista son del año previo: el «evento 1983» suma diciembre de 1982 y enero a junio de 1983. La base por manzana
+guarda además el acumulado de enero a abril (efma, el de la versión anterior) y el de noviembre a junio (novjun, sensibilidad).
+Los meses que faltaban en la entrega de la UDEP los baja scripts/chirps_meses.py (data/raw/chirps/v3_global/).
+
+Uso: python3 scripts/lluvia_manzanas.py [--meses 12,1,2,3,4,5,6]
 """
 import argparse
 import re
@@ -130,7 +135,8 @@ def leer_tif(ruta):
 
 
 def cargar_rasters(meses):
-    """Lee todos los rásters, comprueba que compartan la grilla y devuelve (lluvia[año][mes], grilla, años completos)."""
+    """Lee todos los rásters, comprueba que compartan la grilla y devuelve (lluvia[evento][mes], grilla, eventos completos,
+    celdas válidas, lluvia[año][mes] por año calendario). El evento es el año del enero de la ventana."""
     archivos = sorted(p for p in RASTERS.rglob("*.tif") if ARCHIVO.search(p.name))
     if not archivos:
         sys.exit(f"No hay archivos PIURA_AÑO_MES.tif en {RASTERS}")
@@ -150,27 +156,50 @@ def cargar_rasters(meses):
     validas = [~np.isnan(m) for d in lluvia.values() for m in d.values()]
     if any((v != validas[0]).any() for v in validas):
         sys.exit("Las celdas con dato no son las mismas en todos los rásters")
-    completos = sorted(y for y, d in lluvia.items() if all(m in d for m in meses))
-    incompletos = sorted(set(lluvia) - set(completos))
+    calendario = lluvia
+    completos = sorted(y for y in calendario if all(m in calendario.get(anio_real(y, m, meses), {}) for m in meses))
+    incompletos = sorted(set(calendario) - set(completos) - {y - 1 for y in completos})
+    lluvia = {y: {m: calendario[anio_real(y, m, meses)][m] for m in meses} for y in completos}
     print(f"Rásters: {len(archivos)} archivos, años completos para la ventana {meses}: {completos}"
           + (f"; incompletos (no se usan): {incompletos}" if incompletos else ""))
     print(f"Grilla: {grilla['filas']} × {grilla['cols']} celdas de {grilla['dx']}°, esquina noroeste ({grilla['oeste']}, "
           f"{grilla['norte']}), {'PixelIsArea' if grilla['tipo'] == 1 else 'PixelIsPoint'}; celdas con dato: {validas[0].sum()}")
-    return lluvia, grilla, completos, validas[0]
+    return lluvia, grilla, completos, validas[0], calendario
+
+
+def anio_real(evento, m, meses):
+    """Año calendario del mes m en la ventana del evento: los meses anteriores al primer enero son del año previo."""
+    return evento - 1 if 1 in meses and meses.index(m) < meses.index(1) else evento
 
 
 def nombre_ventana(meses):
-    return "".join(MESES[m - 1][0] for m in meses)  # 1-4 → «efma»
+    # 1-4 → «efma» (el nombre de siempre); otras ventanas, primer y último mes: 12-6 → «dicjun», 11-6 → «novjun»
+    return "efma" if meses == [1, 2, 3, 4] else ABREV[meses[0] - 1] + ABREV[meses[-1] - 1]
 
 
-def variables_celda(lluvia, completos, meses, v):
-    """Matrices de lluvia por variable: mensual, acumulado de la ventana, mes más lluvioso y su número."""
+def texto_ventana(meses):
+    return f"{MESES[meses[0] - 1]}-{MESES[meses[-1] - 1]}"
+
+
+EXTRAS = ([1, 2, 3, 4], [11, 12, 1, 2, 3, 4, 5, 6])  # otras ventanas que van a la base (solo el acumulado)
+
+
+assert anio_real(1983, 12, [12, 1, 2]) == 1982 and anio_real(1983, 2, [12, 1, 2]) == 1983 and anio_real(1983, 3, [1, 2, 3]) == 1983
+assert nombre_ventana([12, 1, 2, 3, 4, 5, 6]) == "dicjun" and nombre_ventana([1, 2, 3, 4]) == "efma"
+
+
+def variables_celda(lluvia, completos, meses, v, calendario):
+    """Matrices de lluvia por variable: mensual (con su año calendario), acumulado de la ventana, mes más lluvioso y su
+    número, y el acumulado de las otras ventanas (EXTRAS) si están todos sus meses."""
     out = {}
     for y in completos:
         pila = np.stack([lluvia[y][m] for m in meses])
         for k, m in enumerate(meses):
-            out[f"lluvia_{ABREV[m - 1]}_{y}"] = pila[k]
+            out[f"lluvia_{ABREV[m - 1]}_{anio_real(y, m, meses)}"] = pila[k]
         out[f"lluvia_{v}_{y}"] = pila.sum(axis=0)
+        for ms in EXTRAS:
+            if ms != meses and all(m in calendario.get(anio_real(y, m, ms), {}) for m in ms):
+                out[f"lluvia_{nombre_ventana(ms)}_{y}"] = sum(calendario[anio_real(y, m, ms)][m] for m in ms)
         out[f"lluvia_max_{y}"] = pila.max(axis=0)
         out[f"mes_max_{y}"] = np.where(np.isnan(pila[0]), np.nan, np.array(meses)[np.nan_to_num(pila, nan=-1).argmax(axis=0)])
     # Anomalías frente a la normal: solo si están todos los años del periodo NORMAL (llegará con la serie 1981-2025)
@@ -359,7 +388,9 @@ def etiquetas(cols, v, meses):
         elif p[0] == "lluvia" and p[1] in ABREV:
             e = f"Lluvia de {MESES[ABREV.index(p[1])]} {p[2]} (mm, CHIRPS v3)"
         elif p[0] == "lluvia" and p[1] == v:
-            e = f"Lluvia acumulada {MESES[meses[0] - 1]}-{MESES[meses[-1] - 1]} {p[2]} (mm, CHIRPS v3)"
+            e = f"Lluvia acumulada {texto_ventana(meses)} {p[2]} (mm, CHIRPS v3)" + (" (evento)" if meses[0] > 1 else "")
+        elif p[0] == "lluvia" and p[1] in {nombre_ventana(ms): ms for ms in EXTRAS}:
+            e = f"Lluvia acumulada {texto_ventana({nombre_ventana(ms): ms for ms in EXTRAS}[p[1]])} {p[2]} (mm, CHIRPS v3)"
         elif p[0] == "lluvia" and p[1] == "max":
             e = f"Lluvia del mes más lluvioso de {MESES[meses[0] - 1]}-{MESES[meses[-1] - 1]} {p[2]} (mm)"
         elif p[0] == "mes" and p[1] == "max":
@@ -406,7 +437,10 @@ def diccionario(cols_mz, cols_celda, etq, v, meses, completos, g):
         if b.startswith("lluvia_max_"):
             return f"Máximo de los meses {vent} en la celda."
         if b.startswith(f"lluvia_{v}_"):
-            return f"Suma de los meses {vent} en la celda."
+            return f"Suma de los meses {vent} en la celda" + (" (diciembre del año anterior al del evento)." if meses[0] > 1 else ".")
+        for ms in EXTRAS:
+            if b.startswith(f"lluvia_{nombre_ventana(ms)}_"):
+                return f"Suma de los meses {MESES[ms[0] - 1]} a {MESES[ms[-1] - 1]} en la celda (otra ventana, para comparar)."
         if b.startswith("lluvia_"):
             return "Valor del ráster mensual en la celda asignada."
         if b in ("dias_sin_agua_n", "horas_sin_agua_n"):
@@ -556,7 +590,7 @@ def informe_control(lluvia, completos, meses, g, valida, ctrl, base, resumen, v)
     f, c, _, vec, _ = ubicar(ctrl["lon"].values, ctrl["lat"].values, g, valida)
     ctrl = ctrl.assign(id_celda=[f"{a}_{b}" for a, b in zip(f, c)], vecina=vec)
     L = ["## Tabla de control: lluvia en la celda de cada punto (mm)", "",
-         "| Punto | Centro poblado | Celda | " + " | ".join(f"{ABREV[m - 1]} {y}" for y in completos for m in meses) + " |",
+         "| Punto | Centro poblado | Celda | " + " | ".join(f"{ABREV[m - 1]} {anio_real(y, m, meses)}" for y in completos for m in meses) + " |",
          "| --- | --- | --- | " + " | ".join("---:" for _ in completos for _ in meses) + " |"]
     for k, r in ctrl.iterrows():
         vals = [lluvia[y][m][f[k], c[k]] for y in completos for m in meses]
@@ -579,7 +613,7 @@ def informe_control(lluvia, completos, meses, g, valida, ctrl, base, resumen, v)
     for y in completos:
         for m in meses:
             a = lluvia[y][m][valida]
-            L.append(f"| {y} | {MESES[m - 1]} | {(a == 0).sum()} | {(a < 1).sum()} | {valida.sum()} |")
+            L.append(f"| {anio_real(y, m, meses)} | {MESES[m - 1]} | {(a == 0).sum()} | {(a < 1).sum()} | {valida.sum()} |")
     L += ["", "## Mediana departamental del acumulado (mm, celdas con dato)", ""]
     for y in completos:
         s = sum(lluvia[y][m] for m in meses)[valida]
@@ -808,17 +842,17 @@ def capa_sectores(celda, completos, v, meses, base, distritos):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--meses", default="1,2,3,4", help="meses de la ventana, en orden (ej. 12,1,2,3 no se admite aún)")
+    ap.add_argument("--meses", default="12,1,2,3,4,5,6", help="meses de la ventana, en orden; los anteriores a enero son del año previo")
     meses = [int(x) for x in ap.parse_args().meses.split(",")]
-    if meses != sorted(meses) or not all(1 <= m <= 12 for m in meses):
-        # shortcut: una ventana que cruza el año (dic-mar) necesitaría sumar meses del año anterior; se agrega si se pide
-        sys.exit("La ventana debe ser de meses crecientes del mismo año (1 a 12)")
+    k = meses.index(1) if 1 in meses else 0
+    if not all(1 <= m <= 12 for m in meses) or meses[k:] != sorted(meses[k:]) or meses[:k] != sorted(meses[:k]) or len(set(meses)) != len(meses):
+        sys.exit("La ventana debe ser de meses consecutivos en orden (por ejemplo 12,1,2,3: diciembre del año previo a marzo)")
     autoprueba()
     verificar_espacio()
     v = nombre_ventana(meses)
 
-    lluvia, g, completos, valida = cargar_rasters(meses)
-    celda = variables_celda(lluvia, completos, meses, v)
+    lluvia, g, completos, valida, calendario = cargar_rasters(meses)
+    celda = variables_celda(lluvia, completos, meses, v, calendario)
 
     base, resumen = manzanas()
     lon, lat = base["lon"].values, base["lat"].values
