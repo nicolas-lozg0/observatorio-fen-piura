@@ -666,6 +666,14 @@ def main():
                 const otro = [...document.querySelectorAll('#pts-grafico circle')].find(c => !c.classList.contains('buscado'));
                 otro.dispatchEvent(new MouseEvent('click', { bubbles: true })); await espera(400);
                 r.mapaSectores &&= ptsSel === otro.dataset.loc;
+                // ronda 15, 1: elegir otra zona no mueve el mapa; el nombre, una sola vez; «Acercar a mi zona» acerca y «Ver toda la ciudad» vuelve
+                { const mS = await mapaSectP, z0 = mS.getZoom(), c0 = mS.getCenter();
+                  r.mapaSectores &&= document.querySelectorAll('#mapa-sectores .tt-sector').length === 1
+                    && $('mapa-sectores').querySelector('.tt-sector').textContent === mapaSectPts.get(ptsSel).nombre;
+                  document.querySelector('#mapa-sectores .control-zona [data-z="zona"]').click(); await espera(600);
+                  const z1 = mS.getZoom();
+                  document.querySelector('#mapa-sectores .control-zona [data-z="ciudad"]').click(); await espera(600);
+                  r.mapaSectores &&= z1 > z0 && mS.getZoom() === z0 && mS.getCenter().distanceTo(c0) < 50; }
                 document.querySelector(`#pts-grafico circle[data-loc="${CSS.escape(ptsSel)}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); await espera(400);
                 r.mapaSectores &&= ptsSel === null && $('f-pts-busca').value === '';
                 // filtro de distrito: solo zonas de Castilla en el gráfico y en el mapa

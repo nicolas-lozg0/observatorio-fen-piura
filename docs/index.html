@@ -682,7 +682,16 @@
   .sugerencias [role=option] { padding: 8px 12px; cursor: pointer; min-height: 36px; }
   .sugerencias [role=option][aria-selected=true], .sugerencias [role=option]:hover { background: var(--acento-suave); }
   .lluvia-tres.modo-sector { grid-template-columns: 1fr; } .lluvia-tres.modo-sector .lluvia-izq { display: none; }
-  .pts-par { display: grid; grid-template-columns: 3fr 2fr; gap: var(--e3); align-items: stretch; }
+  .pts-par { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e3); align-items: stretch; }
+  /* ronda 15, 1b: fondo atenuado (los edificios casi desaparecen); los nombres de calles y lugares van en otra capa y no cambian */
+  #mapa-sectores { background: var(--superficie); } #mapa-sectores .leaflet-tile-pane { opacity: .45; }
+  .control-zona { display: flex; gap: 6px; } .control-zona button { min-height: 44px; padding: 0 12px; border: 1px solid var(--linea);
+    border-radius: var(--r-control, 8px); background: var(--superficie); color: var(--texto); font: 600 14px/1.2 var(--f-texto); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / .15); }
+  .control-zona button:hover { background: var(--acento-suave); }
+  @media (max-width: 480px) { .control-zona { flex-direction: column; align-items: flex-end; } }
+  #mapa-sectores .tt-sector { padding: 0; border: 0; background: none; box-shadow: none; font: 700 12px/1.2 var(--f-texto); color: var(--pt-buscado);
+    text-shadow: 0 0 3px var(--superficie), 0 0 3px var(--superficie), 0 0 3px var(--superficie); white-space: normal; width: max-content; max-width: min(220px, 40vw); }
+  #mapa-sectores .tt-sector::before { display: none; }
   .pts-par.sin-mapa { grid-template-columns: 1fr; } .pts-par.sin-mapa .pts-mapa-col { display: none; }
   /* el mapa ocupa el alto de la fila: el mismo del gráfico (sin espacio vacío debajo de ninguno) */
   .pts-mapa-col { display: flex; flex-direction: column; } .pts-mapa-col .mapa-sectores { flex: 1 1 auto; height: auto; min-height: 340px; }
@@ -1721,6 +1730,8 @@
             mismo Cuadro 2 del INEI.</li>
           <li><strong>10/12/2026.</strong> Vulnerabilidad: el mapa por manzana puede mostrar la pendiente del terreno (piloto; solo el
             norte de la Ciudad de Piura, donde hay curvas de nivel).</li>
+          <li><strong>11/12/2026.</strong> Lluvia y localidades: el mapa abre con toda la Ciudad de Piura y la zona resaltada; «Acercar a mi zona»
+            y «Ver toda la ciudad» cambian el encuadre. Fondo más claro y resto de zonas en gris claro; gráfico y mapa a la mitad del ancho.</li>
           <li><strong>11/12/2026.</strong> Dengue y Salud pasan a ser una sola pestaña, «Dengue y salud» (situación, capacidad de los hospitales
             y vacunación), con un solo mapa por distrito; los establecimientos con camas son una capa que se enciende aparte.</li>
           <li><strong>11/12/2026.</strong> Lluvia y localidades: primero se busca la zona y se ve su ficha (su posición entre las zonas y el valor
@@ -3899,20 +3910,37 @@ function iniciarBuscador() {
 // color de CSS (var(), color-mix()) a un color que Leaflet pueda usar
 const colorReal = (() => { let s_; return c => { if (!s_) { s_ = document.createElement("span"); s_.hidden = true; document.body.append(s_); }
   s_.style.color = ""; s_.style.color = c; return getComputedStyle(s_).color; }; })();
-let mapaSectP = null, mapaSectCapa = null, mapaSectLoc = null, mapaSectEncuadre = null, mapaSectZona = null, mapaSectPts = new Map(), hexEncima = null;
+let mapaSectP = null, mapaSectCapa = null, mapaSectLoc = null, mapaSectEncuadre = null, mapaSectCiudad = null, mapaSectRotulo = null, mapaSectPts = new Map(), hexEncima = null;
 function estiloHex(l) {
   const q = mapaSectPts.get(l._id);
   if (!q) return { opacity: 0, fillOpacity: 0 };  // invisible; sus eventos no hacen nada (setStyle no puede cambiar «interactive»)
-  const sel = q.id === zonaVista(), encima = q.id === hexEncima;
-  return { fillColor: colorReal(q.fill), fillOpacity: sel ? .95 : zonaVista() ? .4 : .6, color: colorReal(sel || encima ? "var(--marino)" : "var(--superficie)"),
-    weight: sel ? 4 : encima ? 3.5 : esZona() ? 1 : .6, opacity: 1 };
+  // ronda 15, 1b: el resto de zonas, gris claro opaco con borde fino (el gris medio se confundía con los edificios del fondo);
+  // las destacadas y la elegida (relleno oscuro y contorno grueso) se ven a primera vista
+  const sel = q.id === zonaVista(), encima = q.id === hexEncima, resto = q.fill === "var(--gris-medio)";
+  return { fillColor: colorReal(resto ? "var(--neutro)" : q.fill), fillOpacity: sel || resto ? 1 : .85,
+    color: colorReal(sel ? "var(--pt-buscado)" : encima ? "var(--marino)" : resto ? "var(--gris-medio)" : "var(--superficie)"),
+    weight: sel ? 3 : encima ? 3 : .8, opacity: 1 };
 }
 function resaltarHex(id) {
   hexEncima = id || null;
   mapaSectCapa?.eachLayer(l => l.setStyle(estiloHex(l)));
 }
+// encuadre del mapa de zonas: toda la ciudad (al abrir) o la zona a la vista y sus vecinas (solo con el botón; ronda 15, 1a)
+function encuadrarSect(m, a) {
+  if (a === "ciudad") { if (mapaSectCiudad) m.fitBounds(mapaSectCiudad, { padding: [12, 12] }); return; }
+  mapaSectCapa?.eachLayer(l => { if (l._id === zonaVista()) m.fitBounds(l.getBounds().pad(1.5), { maxZoom: 16 }); });
+}
 async function pintarMapaSectores(pts) {
-  const m = await (mapaSectP ||= mapaBase($("mapa-sectores"), null).then(m => { m?.on("click", e => tocarCerca(m, e)); return m; }));
+  const m = await (mapaSectP ||= mapaBase($("mapa-sectores"), null).then(m => { if (!m) return m;
+    m.on("click", e => tocarCerca(m, e));
+    const c = L.control({ position: "topright" });
+    c.onAdd = () => { const d = L.DomUtil.create("div", "control-zona");
+      d.innerHTML = `<button type="button" data-z="zona">Acercar a mi zona</button><button type="button" data-z="ciudad">Ver toda la ciudad</button>`;
+      L.DomEvent.disableClickPropagation(d);
+      d.onclick = ev => { const b = ev.target.closest("button"); if (b) encuadrarSect(m, b.dataset.z); };
+      return d; };
+    c.addTo(m);
+    return m; }));
   if (!m) return;
   mapaSectPts = new Map(pts.map(q => [q.id, q]));  // antes de crear la capa: su estilo inicial depende de qué zonas tienen punto
   if (mapaSectLoc !== ptsUnidad) {
@@ -3934,10 +3962,9 @@ async function pintarMapaSectores(pts) {
     mapaSectLoc = ptsUnidad; mapaSectEncuadre = null;
   }
   m.invalidateSize();  // el alto del mapa sigue al del gráfico
+  mapaSectRotulo && m.removeLayer(mapaSectRotulo); mapaSectRotulo = null;
   mapaSectCapa.eachLayer(l => { l.setStyle(estiloHex(l)); l.unbindTooltip();
-    if (l._id === zonaVista()) { l.bringToFront();
-      // con cursor, el nombre fijo sobre la zona; en pantallas táctiles no (tapaba el mapa): el nombre va en la tarjeta de abajo
-      if (!sinCursor()) l.bindTooltip(esc(mapaSectPts.get(l._id).nombre), { permanent: true, direction: "top", className: "tt-sector" }).openTooltip(); } });
+    if (l._id === zonaVista()) l.bringToFront(); });
   // zoom: a la localidad o al distrito elegido (solo cuando cambia el filtro)
   const clave = ptsUnidad + "|" + ptsDist;
   if (mapaSectEncuadre !== clave) {
@@ -3946,13 +3973,20 @@ async function pintarMapaSectores(pts) {
     if (cs.length) {
       const q_ = (xs, f) => { const o = [...xs].sort((a, b) => a - b); return o[Math.min(o.length - 1, Math.max(0, Math.round(f * (o.length - 1))))]; };
       const la = cs.map(c => c.lat), lo = cs.map(c => c.lng), recorte = cs.length > 40 ? (esZona() ? .1 : .03) : 0;  // zonas rurales grandes estiran el encuadre
-      m.invalidateSize(); m.fitBounds([[q_(la, recorte), q_(lo, recorte)], [q_(la, 1 - recorte), q_(lo, 1 - recorte)]], { padding: [12, 12] });
-      mapaSectEncuadre = clave; mapaSectZona = null;
+      mapaSectCiudad = L.latLngBounds([q_(la, recorte), q_(lo, recorte)], [q_(la, 1 - recorte), q_(lo, 1 - recorte)]);
+      m.invalidateSize(); encuadrarSect(m, "ciudad");
+      mapaSectEncuadre = clave;
     }
   }
-  // ronda 14, 3: el mapa encuadra la zona a la vista y sus vecinas (cuando cambia la zona)
-  if (mapaSectZona !== zonaVista()) mapaSectCapa.eachLayer(l => { if (l._id !== zonaVista()) return;
-    m.fitBounds(l.getBounds().pad(1.5), { maxZoom: 16 }); mapaSectZona = l._id; });
+  // ronda 15, 1d: el nombre de la zona a la vista, una sola vez: rótulo pequeño al costado de la zona, hacia el lado con más espacio
+  // del mapa (el globo al pasar el cursor no se abre sobre ella); se recoloca al mover o acercar el mapa
+  const rotular = () => { mapaSectRotulo && m.removeLayer(mapaSectRotulo); mapaSectRotulo = null;
+    mapaSectCapa.eachLayer(l => { if (l._id !== zonaVista()) return;
+      const b = l.getBounds(), c = b.getCenter(), der = m.latLngToContainerPoint(c).x < m.getSize().x / 2;
+      mapaSectRotulo = L.tooltip({ permanent: true, direction: der ? "right" : "left", offset: [der ? 6 : -6, 0], className: "tt-sector", interactive: false })
+        .setLatLng([c.lat, der ? b.getEast() : b.getWest()]).setContent(esc(mapaSectPts.get(l._id).nombre)).addTo(m); }); };
+  rotular();
+  if (!m._rotular) { m._rotular = true; m.on("moveend zoomend", () => rotular()); }
   pintarTarjeta();
   document.querySelector(".pts-mapa-ayuda").hidden = !esZona();  // ubicación y ayuda: solo con zonas censales (los hexágonos son el detalle)
   if (!esZona()) $("pts-ubic-msg").textContent = "";
@@ -4023,8 +4057,8 @@ async function ubicarEn(ll) {
   if (ptsDist && l.feature.properties.u !== ptsDist) { ptsDist = ""; $("f-pts-dist").value = ""; pintarRelacion(); await new Promise(r => setTimeout(r, 0)); }
   if (!mapaSectPts.has(l._id)) { msg.textContent = `Estás en ${nombre}, pero esa zona no tiene dato para este indicador (base menor de ${D.sectores.minimo}).`; return; }
   seleccionar(l._id);
-  m.setView(ll, Math.max(m.getZoom(), 15));
-  msg.textContent = hit ? `Estás en ${nombre}.` : `Estás a unos ${Math.round(dmin / 10) * 10} m de ${nombre}, la zona más cercana.`;
+  msg.textContent = (hit ? `Estás en ${nombre}.` : `Estás a unos ${Math.round(dmin / 10) * 10} m de ${nombre}, la zona más cercana.`)
+    + " Usa «Acercar a mi zona» en el mapa para verla de cerca.";
 }
 function iniciarUbicacion() {
   $("pts-ubicacion").onclick = () => {
