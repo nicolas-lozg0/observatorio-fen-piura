@@ -682,10 +682,27 @@
   .sugerencias [role=option] { padding: 8px 12px; cursor: pointer; min-height: 36px; }
   .sugerencias [role=option][aria-selected=true], .sugerencias [role=option]:hover { background: var(--acento-suave); }
   .lluvia-tres.modo-sector { grid-template-columns: 1fr; } .lluvia-tres.modo-sector .lluvia-izq { display: none; }
-  .pts-par { display: grid; grid-template-columns: 3fr 2fr; gap: var(--e3); align-items: start; }
+  .pts-par { display: grid; grid-template-columns: 3fr 2fr; gap: var(--e3); align-items: stretch; }
   .pts-par.sin-mapa { grid-template-columns: 1fr; } .pts-par.sin-mapa .pts-mapa-col { display: none; }
-  .mapa-sectores { height: 420px; }
-  @media (max-width: 760px) { .pts-par { grid-template-columns: 1fr; } .mapa-sectores { height: 340px; } }
+  /* el mapa ocupa el alto de la fila: el mismo del gráfico (sin espacio vacío debajo de ninguno) */
+  .pts-mapa-col { display: flex; flex-direction: column; } .pts-mapa-col .mapa-sectores { flex: 1 1 auto; height: auto; min-height: 340px; }
+  /* en PC la zona elegida ya está en la ficha; la tarjeta bajo el mapa queda para el celular (el mapa va antes que el gráfico) */
+  @media (min-width: 761px) { .pts-tarjeta { display: none; } }
+  @media (max-width: 760px) { .pts-par { grid-template-columns: 1fr; } .pts-mapa-col { order: -1; } .pts-mapa-col .mapa-sectores { height: 340px; flex: none; } }
+  .mi-zona { margin: var(--e2) 0 var(--e4); } .mi-zona .filtros-principal > .buscador { flex: 3 1 280px; }
+  .ficha-zona { margin-top: var(--e3); padding: 14px 16px; border: 1px solid var(--linea); border-left: 4px solid var(--pt-buscado); border-radius: 8px; background: var(--superficie); }
+  .ficha-zona .nom { margin: 0; font-weight: 700; font-size: 17px; } .ficha-zona .nom span { font-weight: 400; color: var(--texto-2); font-size: 15px; }
+  .ficha-zona .frase { margin: 6px 0 0; }
+  .ficha-zona .barras { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e2) var(--e5, 32px); margin-top: var(--e3); }
+  @media (max-width: 600px) { .ficha-zona .barras { grid-template-columns: 1fr; } }
+  .bp-tit { margin: 0; font-weight: 600; } .bp p { margin: 0; }
+  .pista-zona { position: relative; height: 8px; margin: 30px 10px 30px; border-radius: 4px; background: var(--pista); }
+  .pista-zona > span { position: absolute; top: 50%; translate: -50% -50%; }
+  .pista-zona .mz { width: 16px; height: 16px; border-radius: 50%; background: var(--pt-buscado); border: 2px solid var(--superficie); }
+  .pista-zona .mc { height: 22px; border-left: 2px dashed var(--texto-2); }
+  .pista-zona b, .pista-zona i { position: absolute; left: 50%; translate: var(--a, -50%) 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pista-zona b { bottom: 18px; font-size: 15px; } .pista-zona i { top: 22px; font-style: normal; font-size: 13px; color: var(--texto-2); }
+  .como-leer { margin-top: var(--e2); }
   .puntos-loc circle.encima { stroke: var(--texto); stroke-width: 2; }
   /* selección directa en el mapa: ayuda, ubicación y tarjeta fija bajo el mapa (no un globo que lo tape) */
   .pts-mapa-ayuda { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 6px; }
@@ -1259,13 +1276,21 @@
           <div class="lluvia-der">
             <h4 class="vul-sub" id="vul-comp-sub">Comparación entre localidades: la lluvia del año elegido y el indicador en cada una</h4>
             <!-- Tarea 25: controles principales (distrito y buscador solo con un punto por sector de la Ciudad de Piura) -->
-            <div class="filtros filtros-principal">
-              <label id="l-pts-dist">Distrito<select id="f-pts-dist"><option value="">Todos (Ciudad de Piura)</option><option value="200101">Piura</option>
-                <option value="200104">Castilla</option><option value="200115">Veintiséis de Octubre</option></select></label>
-              <div class="buscador" id="l-pts-busca"><label for="f-pts-busca">Buscar zona</label>
-                <input type="search" id="f-pts-busca" placeholder="Ej.: Ana María" autocomplete="off" role="combobox" aria-autocomplete="list"
-                  aria-expanded="false" aria-controls="pts-sugerencias">
-                <ul class="sugerencias" id="pts-sugerencias" role="listbox" hidden></ul></div>
+            <!-- ronda 14, 3: primero «mi zona» (buscador y ficha, a lo ancho); después el gráfico y el mapa -->
+            <div class="mi-zona" id="mi-zona">
+              <h4 class="vul-sub">Busca tu zona</h4>
+              <div class="filtros filtros-principal">
+                <div class="buscador" id="l-pts-busca"><label for="f-pts-busca">Escribe tu barrio, urbanización o asentamiento humano</label>
+                  <input type="search" id="f-pts-busca" placeholder="Ej.: Ana María" autocomplete="off" role="combobox" aria-autocomplete="list"
+                    aria-expanded="false" aria-controls="pts-sugerencias">
+                  <ul class="sugerencias" id="pts-sugerencias" role="listbox" hidden></ul></div>
+                <label id="l-pts-dist">Distrito<select id="f-pts-dist"><option value="">Todos (Ciudad de Piura)</option><option value="200101">Piura</option>
+                  <option value="200104">Castilla</option><option value="200115">Veintiséis de Octubre</option></select></label>
+              </div>
+              <div class="pts-mapa-ayuda"><p>¿No sabes cómo se llama tu zona? Toca el mapa o</p>
+                <button type="button" class="boton-ubic" id="pts-ubicacion">Usar mi ubicación</button></div>
+              <p class="nota pts-ubic-msg" id="pts-ubic-msg" role="status" aria-live="polite"></p>
+              <div class="ficha-zona" id="pts-ficha" hidden></div>
             </div>
             <div class="vista-comp" role="group" aria-label="Vista de la comparación">
               <button type="button" data-vista="puntos" aria-pressed="true">Gráfico de puntos</button><button type="button" data-vista="barras" aria-pressed="false">Barras</button>
@@ -1289,13 +1314,9 @@
               <div class="pts-par">
                 <div class="grafico puntos-loc" id="pts-grafico"></div>
                 <div class="pts-mapa-col" id="pts-mapa-col">
-                  <div class="pts-mapa-ayuda"><p>¿No sabes cómo se llama tu zona? Toca el mapa</p>
-                    <button type="button" class="boton-ubic" id="pts-ubicacion">Usar mi ubicación</button></div>
-                  <p class="nota pts-ubic-msg" id="pts-ubic-msg" role="status" aria-live="polite"></p>
                   <div id="mapa-sectores" class="mapa-l mapa-sectores" role="region"
                   aria-label="Mapa de las zonas con los mismos colores del gráfico: toca una zona para seleccionarla"></div>
-                  <div class="pts-tarjeta" id="pts-tarjeta" hidden aria-live="polite"></div>
-                  <p class="nota" id="pts-mapa-nota"></p></div>
+                  <div class="pts-tarjeta" id="pts-tarjeta" hidden aria-live="polite"></div></div>
               </div>
               <details class="detalle" id="pts-detalle-det">
                 <summary><span class="ver">Ver detalle</span><span class="ocultar">Ocultar detalle</span></summary>
@@ -1310,7 +1331,11 @@
               <button type="button" class="mas" id="vul-ver-todas" hidden></button>
               <p class="nota" id="vul-prom"></p>
             </div>
-            <p class="nota" id="vul-comp-nota"></p>
+            <p class="nota" id="pts-honesta"></p>
+            <details class="detalle como-leer">
+              <summary><span class="ver">Cómo leer este gráfico</span><span class="ocultar">Ocultar cómo leer este gráfico</span></summary>
+              <div class="cuerpo-detalle"><p class="nota" id="vul-comp-nota"></p><p class="nota" id="pts-mapa-nota"></p></div>
+            </details>
           </div>
         </div>
         <!-- detalle: una sola línea con los dos desplegables, la nota de cobertura y la fuente -->
@@ -1696,6 +1721,10 @@
             mismo Cuadro 2 del INEI.</li>
           <li><strong>10/12/2026.</strong> Vulnerabilidad: el mapa por manzana puede mostrar la pendiente del terreno (piloto; solo el
             norte de la Ciudad de Piura, donde hay curvas de nivel).</li>
+          <li><strong>11/12/2026.</strong> Dengue y Salud pasan a ser una sola pestaña, «Dengue y salud» (situación, capacidad de los hospitales
+            y vacunación), con un solo mapa por distrito; los establecimientos con camas son una capa que se enciende aparte.</li>
+          <li><strong>11/12/2026.</strong> Lluvia y localidades: primero se busca la zona y se ve su ficha (su posición entre las zonas y el valor
+            de toda la ciudad); el gráfico y el mapa la resaltan. Sin zona elegida se muestra una de ejemplo.</li>
           <li><strong>11/12/2026.</strong> Vulnerabilidad: la vista «Pendiente» del mapa pasa a «Zonas bajas» y «Pendiente» por zona
             censal (antes, por sector y manzana, donde casi todo salía sin dato).</li>
           <li><strong>11/12/2026.</strong> Obras en ejecución: una inversión con varias obras que repiten el mismo costo cuenta una sola vez
@@ -3717,6 +3746,9 @@ let vistaComp = "puntos", ptsCustom = false, ptsIniciado = false;
 // Sectores de 350 m (02/12/2026, pedido de Germán Vega): un punto por sector con nombre («Sector cerca de …»); se cargan al elegirlos
 // Tarea 26: la unidad por defecto es la zona censal del INEI con nombre; el hexágono de 350 m queda como detalle (solo Ciudad de Piura)
 let ptsUnidad = "zonas", ptsSel = null, ptsDist = "", sectoresP = null;
+// ronda 14, 3 (Q11): sin zona elegida se muestra una de ejemplo: la de más viviendas del cuadrante destacado
+let ptsDefecto = null;
+const zonaVista = () => ptsSel ?? ptsDefecto;
 const ptsLocSel = "metro";
 // nombre visible del sector (Tarea 25): sin «Sector»; si se repite en el mismo distrito, «(2)», «(3)»… por población
 function nombresSectores(d) {
@@ -3867,13 +3899,13 @@ function iniciarBuscador() {
 // color de CSS (var(), color-mix()) a un color que Leaflet pueda usar
 const colorReal = (() => { let s_; return c => { if (!s_) { s_ = document.createElement("span"); s_.hidden = true; document.body.append(s_); }
   s_.style.color = ""; s_.style.color = c; return getComputedStyle(s_).color; }; })();
-let mapaSectP = null, mapaSectCapa = null, mapaSectLoc = null, mapaSectEncuadre = null, mapaSectPts = new Map(), hexEncima = null;
+let mapaSectP = null, mapaSectCapa = null, mapaSectLoc = null, mapaSectEncuadre = null, mapaSectZona = null, mapaSectPts = new Map(), hexEncima = null;
 function estiloHex(l) {
   const q = mapaSectPts.get(l._id);
   if (!q) return { opacity: 0, fillOpacity: 0 };  // invisible; sus eventos no hacen nada (setStyle no puede cambiar «interactive»)
-  const sel = q.id === ptsSel, encima = q.id === hexEncima;
-  return { fillColor: colorReal(q.fill), fillOpacity: sel ? .95 : ptsSel ? .3 : .6, color: sel ? colorReal("var(--superficie)") : encima ? colorReal("var(--marino)") : colorReal("var(--superficie)"),
-    weight: sel ? 2.5 : encima ? 3.5 : esZona() ? 1 : .6, opacity: 1 };
+  const sel = q.id === zonaVista(), encima = q.id === hexEncima;
+  return { fillColor: colorReal(q.fill), fillOpacity: sel ? .95 : zonaVista() ? .4 : .6, color: colorReal(sel || encima ? "var(--marino)" : "var(--superficie)"),
+    weight: sel ? 4 : encima ? 3.5 : esZona() ? 1 : .6, opacity: 1 };
 }
 function resaltarHex(id) {
   hexEncima = id || null;
@@ -3891,18 +3923,19 @@ async function pintarMapaSectores(pts) {
       onEachFeature: (f, l) => { l._id = pref + f.id;
         l.on({ mouseover: e => { if (!mapaSectPts.has(l._id) || sinCursor(e)) return; hexEncima = l._id; l.setStyle(estiloHex(l));
                  const q = mapaSectPts.get(l._id), P = $("pts-grafico")._pintado;
-                 if (l._id !== ptsSel && P) l.bindTooltip(`<strong>${esc(q.nombre)}</strong><br>${esc(lugar(D.censo.distritos[q.u]?.nombre ?? ""))} · ${num(q.p)} personas<br>${
+                 if (l._id !== zonaVista() && P) l.bindTooltip(`<strong>${esc(q.nombre)}</strong><br>${esc(lugar(D.censo.distritos[q.u]?.nombre ?? ""))} · ${num(q.p)} personas<br>${
                    esc(ptsRotulo(P.X).replace(/ \(.*\)$/, ""))}: ${ptsFmt(P.X, q.x)}<br>${esc(ptsRotulo(P.Y).replace(/ \(.*\)$/, ""))}: ${ptsFmt(P.Y, q.y)}`,
                    { sticky: true, direction: "top", className: "tt-zona" }).openTooltip();
                  const c = document.querySelector(`#pts-grafico circle[data-loc="${CSS.escape(l._id)}"]`); c?.classList.add("encima"); ptsGlobo(c); },
-               mouseout: () => { hexEncima = null; l.setStyle(estiloHex(l)); if (l._id !== ptsSel) l.unbindTooltip(); document.querySelectorAll("#pts-grafico circle.encima").forEach(c => c.classList.remove("encima")); ptsGlobo(null); },
+               mouseout: () => { hexEncima = null; l.setStyle(estiloHex(l)); if (l._id !== zonaVista()) l.unbindTooltip(); document.querySelectorAll("#pts-grafico circle.encima").forEach(c => c.classList.remove("encima")); ptsGlobo(null); },
                click: e => { if (!mapaSectPts.has(l._id)) return; L.DomEvent.stopPropagation(e); l.unbindTooltip();
                  // con cursor, otro clic quita la selección; con el dedo, el toque siempre selecciona (se quita con la ×)
                  seleccionar(l._id === ptsSel && !sinCursor(e) ? null : l._id); } }); } }).addTo(m);
     mapaSectLoc = ptsUnidad; mapaSectEncuadre = null;
   }
+  m.invalidateSize();  // el alto del mapa sigue al del gráfico
   mapaSectCapa.eachLayer(l => { l.setStyle(estiloHex(l)); l.unbindTooltip();
-    if (l._id === ptsSel) { l.bringToFront();
+    if (l._id === zonaVista()) { l.bringToFront();
       // con cursor, el nombre fijo sobre la zona; en pantallas táctiles no (tapaba el mapa): el nombre va en la tarjeta de abajo
       if (!sinCursor()) l.bindTooltip(esc(mapaSectPts.get(l._id).nombre), { permanent: true, direction: "top", className: "tt-sector" }).openTooltip(); } });
   // zoom: a la localidad o al distrito elegido (solo cuando cambia el filtro)
@@ -3914,13 +3947,12 @@ async function pintarMapaSectores(pts) {
       const q_ = (xs, f) => { const o = [...xs].sort((a, b) => a - b); return o[Math.min(o.length - 1, Math.max(0, Math.round(f * (o.length - 1))))]; };
       const la = cs.map(c => c.lat), lo = cs.map(c => c.lng), recorte = cs.length > 40 ? (esZona() ? .1 : .03) : 0;  // zonas rurales grandes estiran el encuadre
       m.invalidateSize(); m.fitBounds([[q_(la, recorte), q_(lo, recorte)], [q_(la, 1 - recorte), q_(lo, 1 - recorte)]], { padding: [12, 12] });
-      mapaSectEncuadre = clave;
+      mapaSectEncuadre = clave; mapaSectZona = null;
     }
   }
-  // el seleccionado siempre a la vista
-  // el seleccionado siempre a la vista; si el mapa está muy lejos, se acerca a él
-  mapaSectCapa.eachLayer(l => { if (l._id !== ptsSel) return;
-    if (m.getZoom() < 13) m.setView(l.getBounds().getCenter(), 14); else m.panInside(l.getBounds().getCenter(), { padding: [40, 40] }); });
+  // ronda 14, 3: el mapa encuadra la zona a la vista y sus vecinas (cuando cambia la zona)
+  if (mapaSectZona !== zonaVista()) mapaSectCapa.eachLayer(l => { if (l._id !== zonaVista()) return;
+    m.fitBounds(l.getBounds().pad(1.5), { maxZoom: 16 }); mapaSectZona = l._id; });
   pintarTarjeta();
   document.querySelector(".pts-mapa-ayuda").hidden = !esZona();  // ubicación y ayuda: solo con zonas censales (los hexágonos son el detalle)
   if (!esZona()) $("pts-ubic-msg").textContent = "";
@@ -4040,6 +4072,38 @@ function iniciarPuntos() {
   new ResizeObserver(() => { if (el.clientWidth && el.clientWidth !== ancho) { ancho = el.clientWidth; if (vistaComp === "puntos") pintarRelacion(); } }).observe(el);
   pintarRelacion();
 }
+// Ficha de la zona (ronda 14, 3): una frase y dos barras con su posición entre las zonas del gráfico (siguen los ejes y el Niño
+// elegidos); la raya punteada es el valor de toda la ciudad (Q13 A): el del censo para los indicadores, el promedio ponderado por
+// viviendas de las zonas para la lluvia y el terreno
+function valorCiudad(V) {
+  if (V.tot) return null;
+  if (V.i) { const c = D.censo.localidades.find(x => x.id === "metro"); return c ? ptsValor(V, c) : null; }
+  let sv = 0, sw = 0;
+  for (const x of filasFinas()) { const v = ptsValor(V, x); if (v != null && x.v) { sv += v * x.v; sw += x.v; } }
+  return sw ? sv / sw : null;
+}
+function pintarFicha(X, Y, pts, cuad) {
+  const f = $("pts-ficha"), q = esSect() && esZona() && pts.find(x => x.id === zonaVista());
+  f.hidden = !q;
+  if (!q) return;
+  const nombreV = V => esc(ptsRotulo(V).replace(/ \(.*\)$/, ""));
+  const barra = (V, c) => {
+    const vals = pts.map(x => c === "x" ? x.x : x.y), v = q[c], ciudad = valorCiudad(V), lo = Math.min(...vals), hi = Math.max(...vals);
+    const pos = t => hi > lo ? Math.max(0, Math.min(100, 100 * (t - lo) / (hi - lo))) : 50, ancla = t => pos(t) < 15 ? "-12%" : pos(t) > 85 ? "-88%" : "-50%";
+    const pct = Math.round(100 * vals.filter(t => t < v).length / vals.length), iguales = V.lluvia ? vals.filter(t => t === v).length - 1 : 0;
+    return `<div class="bp"><p class="bp-tit">${nombreV(V)}</p>
+      <div class="pista-zona" role="img" aria-label="${nombreV(V)}: ${ptsFmt(V, v)}, más que en el ${pct} % de las zonas${ciudad != null ? `; toda la ciudad: ${ptsFmt(V, ciudad)}` : ""}">${
+        ciudad != null ? `<span class="mc" style="left:${pos(ciudad)}%"><i style="--a:${ancla(ciudad)}">ciudad ${ptsFmt(V, ciudad)}</i></span>` : ""}<span class="mz" style="left:${pos(v)}%"><b style="--a:${ancla(v)}">${ptsFmt(V, v)}</b></span></div>
+      <p>Más que en el ${pct}\u00a0% de las zonas${iguales > 0 ? `; igual que otras ${num(iguales)} ${iguales === 1 ? "zona" : "zonas"} (misma celda de lluvia)` : ""}.</p></div>`;
+  };
+  const parte = V => { const c = valorCiudad(V), v = q[V === X ? "x" : "y"];
+    return `${ptsNombre(V)} ${V.lluvia ? "fue de" : ptsGenero(V).pl ? "son" : "es"} <strong>${ptsFmt(V, v)}</strong>${c != null ? ` (en toda la ciudad, ${ptsFmt(V, c)})` : ""}`; };
+  const ejemplo = !ptsSel ? `<p class="nota">Zona de ejemplo: ${cuad.ids.has(q.id) ? `la de más viviendas entre las que están por encima del promedio en las dos
+    (${esc(rotCuad(X, Y).toLowerCase())})` : "la de más viviendas"}. Busca la tuya o tócala en el mapa.</p>` : "";
+  f.innerHTML = `<h4 class="vul-sub">Ficha de tu zona</h4>${ejemplo}<p class="nom">${esc(q.nombre)} <span>(${esc(lugar(D.censo.distritos[q.u]?.nombre ?? ""))}) · ${
+    num(q.v)} viviendas</span></p><p class="frase">En esta zona, ${parte(X)}; ${parte(Y)}.</p><div class="barras">${barra(X, "x")}${barra(Y, "y")}</div>
+    <p class="nota">Barras: posición de la zona entre las ${num(pts.length)} zonas del gráfico (a la izquierda, menos; a la derecha, más).</p>`;
+}
 function ptsGlobo(c) {
   const el = $("pts-grafico"), globo = el.querySelector(".globo"), P = el._pintado;
   if (!globo) return;
@@ -4073,7 +4137,7 @@ function pintarRelacion() {
   if (usaLluvia && !conLluvia) { $("vul-comp-titular").textContent = "Cargando la lluvia…"; return; }
   // la vista de barras sigue por localidad; los controles de sector solo se ven en la de puntos con sectores
   const sect = esSect();
-  $("l-pts-busca").hidden = $("l-pts-dist").hidden = !sect;
+  $("l-pts-busca").hidden = $("l-pts-dist").hidden = $("mi-zona").hidden = !sect;
   $("f-pts-x").querySelectorAll('option[value^="t:"]').forEach(o => o.disabled = !sect);  // sin terreno por localidad
   const tres = document.querySelector(".lluvia-tres"), eraSector = tres.classList.contains("modo-sector");
   tres.classList.toggle("modo-sector", sect);
@@ -4089,6 +4153,10 @@ function pintarRelacion() {
   // con terreno: altura relativa destaca lo más bajo que su entorno (a la izquierda); la pendiente no tiene cuadrante destacado
   let cuad = cuadrante(pts);
   if (X.terreno) cuad = { ...cuad, izq: X.terreno === "rel", ids: X.terreno === "rel" ? new Set(pts.filter(q => q.x < cuad.mx && q.y > cuad.my).map(q => q.id)) : new Set() };
+  ptsDefecto = sect && esZona() ? ([...pts].filter(q => cuad.ids.has(q.id)).sort((p_, q) => q.v - p_.v)[0] ?? [...pts].sort((p_, q) => q.v - p_.v)[0])?.id ?? null : null;
+  pintarFicha(X, Y, pts, cuad);
+  $("pts-honesta").textContent = "Cruce descriptivo: no muestra causalidad." + (sect && usaLluvia
+    ? ` ${esZona() ? "Zonas cercanas comparten" : "Hexágonos cercanos comparten"} el mismo dato de lluvia porque el satélite mide en celdas de unos 5 km.` : "");
   const a = X.lluvia ? X.anio : Y.anio;
   $("vul-comp-titular").innerHTML = titularRelacion(X, Y, pts, cuad)
     + (usaLluvia && String(a) === "1983" ? ` En 1983 el satélite subestima mucho la lluvia de la costa: compárese con cuidado.` : "");
@@ -4127,7 +4195,7 @@ function pintarPuntos(X, Y, pts, cuad) {
   if (!pts.length) { $("pts-grafico").innerHTML = `<p class="sin-datos">No hay datos para esta combinación.</p>`; $("pts-grafico")._pintado = null; $("pts-leyenda").innerHTML = ""; return; }
   // margen derecho para «promedio» (fuera del área de datos) y superior para el rótulo vertical o el del cuadrante si no cabe
   const el = $("pts-grafico"), W = Math.max(300, el.clientWidth || 640), celular = W < 500, H = celular ? 340 : 420;
-  const m = { l: 46, r: 64, t: 24, b: 46 }, prov = $("f-pts-prov").checked;
+  const zonas = esSect() && esZona(), m = { l: 46, r: zonas ? 80 : 64, t: 24, b: 46 }, prov = $("f-pts-prov").checked;
   const pasoEje = (max, lim = celular ? 4 : 6) => [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000].find(p => max / p <= lim) || 500000;
   const tope = (V, max, paso) => { const t = Math.max(paso, Math.ceil(max * 1.03 / paso) * paso); return V.i && !esMag(V.i) ? Math.min(100, t) : t; };
   const maxX = Math.max(0, ...pts.map(q => q.x)), maxY = Math.max(0, ...pts.map(q => q.y)), minX = Math.min(...pts.map(q => q.x));
@@ -4148,12 +4216,12 @@ function pintarPuntos(X, Y, pts, cuad) {
   for (let v = x0e; v <= tX + 1e-9; v += px) svg += `<line class="rejilla" y1="${m.t}" y2="${H - m.b}" x1="${sx(v)}" x2="${sx(v)}"/><text class="tick" x="${sx(v)}" y="${H - m.b + 16}" text-anchor="middle">${fmtEje(v)}</text>`;
   // líneas de referencia en el promedio simple de cada eje; «promedio», fuera del área de datos (a la derecha y arriba)
   if (cuad.mx != null) svg += `<line class="prom" x1="${x0}" x2="${x0}" y1="${m.t}" y2="${H - m.b}"/><line class="prom" x1="${m.l}" x2="${W - m.r}" y1="${y0}" y2="${y0}"/>
-    <text class="prom-rot" x="${W - m.r + 4}" y="${y0 + 4}">promedio</text>`;
+    <text class="prom-rot" x="${W - m.r + 4}" y="${y0 + 4}">promedio${zonas ? `<tspan x="${W - m.r + 4}" dy="13">de las zonas</tspan>` : ""}</text>`;
   svg += `<text class="eje" x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle">${esc(ptsRotulo(X))}</text>`;
   // puntos: área según viviendas (raíz cuadrada, tope 16 px); los del cuadrante, en el color del indicador y 2 px más grandes
   const orden = [...new Set(D.censo.localidades.map(x => x.u.slice(0, 4)))].sort();
   const colorProv = q => `var(${CATEG[orden.indexOf(q.u.slice(0, 4)) % CATEG.length]})`;
-  const sect = esSect(), hallado = q => sect && q.id === ptsSel;
+  const sect = esSect(), hallado = q => sect && q.id === zonaVista();
   const ancho = W - m.l - m.r - 2 * pad;
   for (const q of pts) {
     q.sx = sx(q.x) + (sect && X.lluvia ? jitter(q.id) * .01 * ancho : 0); q.sy = sy(q.y);
@@ -4179,7 +4247,7 @@ function pintarPuntos(X, Y, pts, cuad) {
   const prioridad = q => q.id === vulLoc ? 0 : q.id === "metro" ? 1 : cuad.ids.has(q.id) ? 2 : 3;
   const choca = (r, cs) => cs.some(c => r[0] < c[2] && r[2] > c[0] && r[1] < c[3] && r[3] > c[1]);
   const cajas = pts.map(q => [q.sx - q.r, q.sy - q.r, q.sx + q.r, q.sy + q.r]), etiquetas = [];
-  if (cuad.mx != null) cajas.push([W - m.r + 2, y0 - 9, W, y0 + 7], [x0 - 30, m.t - 20, x0 + 30, m.t - 2]);  // los dos «promedio»
+  if (cuad.mx != null) cajas.push([W - m.r + 2, y0 - 9, W, y0 + (zonas ? 20 : 7)], [x0 - (zonas ? 70 : 30), m.t - 20, x0 + (zonas ? 70 : 30), m.t - 2]);  // los dos «promedio»
   // sectores buscados (hasta 3): nombre al costado con una línea guía corta, sin tapar puntos ni salirse del área del gráfico
   for (const q of marcados.slice(0, 3)) {
     let nombre = q.nombre.replace(/^Sector (cerca de )?/, "").replace(/^cerca de /, "");
@@ -4228,7 +4296,7 @@ function pintarPuntos(X, Y, pts, cuad) {
     if (libre) rotulo = `<text class="cuad-rot">${tspans(libre[0], libre[1], ls)}</text>`;
     else { arriba = true; rotulo = `<text class="cuad-rot" text-anchor="end"><tspan x="${W - m.r}" y="${m.t - 8}">${esc(rot)}</tspan></text>`; }
     // «promedio» de la línea vertical, arriba del área de datos, si el rótulo del cuadrante no está ahí
-    if (!arriba || anchoTexto(rot) + 60 < W - m.r - x0) svg += `<text class="prom-rot" x="${x0}" y="${m.t - 8}" text-anchor="${arriba ? "start" : "middle"}">promedio</text>`;
+    if (!arriba || anchoTexto(rot) + 60 < W - m.r - x0) svg += `<text class="prom-rot" x="${x0}" y="${m.t - 8}" text-anchor="${arriba ? "start" : "middle"}">promedio${zonas ? " de las zonas" : ""}</text>`;
   }
   const resumen = `${ptsRotulo(Y)} contra ${ptsRotulo(X)}: ${pts.length} ${sect ? "sectores" : "localidades"}. ${$("vul-comp-titular").textContent}`;
   el.innerHTML = `<p class="eje-y">${esc(ptsRotulo(Y))}</p><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(resumen)}">${svg}${etiquetas.join("")}${rotulo}</svg><div class="globo"></div>`;
@@ -4238,7 +4306,7 @@ function pintarPuntos(X, Y, pts, cuad) {
     : X.terreno ? `<span class="sin-muestra">Color: lluvia ${LL_EV(anioLluvia())}, de ${lluviaTxt(llMin)} (claro) a ${lluviaTxt(llMax)} (oscuro)</span>${
       cuad.izq ? `<span class="caja" style="--c:color-mix(in srgb, var(${tono}) 25%, transparent)">${esc(rot)}</span>` : ""}`
     : `<span class="circulo" style="--c:var(${tono})">${esc(rot)}</span><span class="circulo" style="--c:var(--gris-medio)">Resto de ${sect ? UNIDAD_FINA().pl : "localidades"}</span>`)
-    + (marcados.length ? `<span class="circulo buscado-ley" style="--c:var(${ptsColorBusca})">${esc(marcados[0].nombre)} (seleccionado)</span>`
+    + (marcados.length ? `<span class="circulo buscado-ley" style="--c:var(${ptsColorBusca})">${esc(marcados[0].nombre)} (${ptsSel ? "seleccionada" : "zona de ejemplo"})</span>`
       : sect && ptsSel ? `<span class="sin-muestra">${esZona() ? "La zona seleccionada" : "El sector seleccionado"} no está en esta vista (sin dato o fuera del filtro)</span>` : "");
   if (sect) pintarMapaSectores(pts);
 }

@@ -240,7 +240,7 @@ def main():
                 # Todo var(--token) usado en la página (estilos y SVG generados) debe estar definido
                 sin_definir = pg.evaluate("""() => { const css = getComputedStyle(document.documentElement);
                     const usados = new Set([...document.documentElement.outerHTML.matchAll(/var\\((--[\\w-]+)[),]/g)].map(m => m[1]));
-                    return [...usados].filter(v => !['--c', '--x', '--p', '--n', '--prom', '--t', '--fade'].includes(v) && !css.getPropertyValue(v).trim()); }""")
+                    return [...usados].filter(v => !['--c', '--x', '--p', '--n', '--prom', '--t', '--fade', '--a'].includes(v) && !css.getPropertyValue(v).trim()); }""")
                 revisar(not sin_definir, f"{ancho}px: tokens sin definir: {sin_definir}")
                 revisar(not errores, f"{ancho}px: errores en la consola: {errores[:3]}")
                 pg.close()
@@ -644,7 +644,11 @@ def main():
                   && D.zonas.features.reduce((s_, f) => s_ + f.properties.p, 0) === Object.values(D.censo.distritos).reduce((s_, d) => s_ + d.p, 0)
                   && /incluidas las\s+dispersas \(código 9999\)/.test($('vul-comp-nota').textContent) && /^(En|Entre) las /.test($('vul-comp-titular').textContent)
                   && [...document.querySelectorAll('#vul-lluvia-panel label')].filter(l => /^Eje horizontal/.test(l.textContent.trim())).length === 1
-                  && !document.getElementById('f-pts-loc') && !$('l-pts-dist').hidden;
+                  && !document.getElementById('f-pts-loc') && !$('l-pts-dist').hidden
+                  // ronda 14, 3: sin zona elegida, ficha de la zona de ejemplo (la de más viviendas del cuadrante), resaltada en el gráfico
+                  && !ptsSel && !$('pts-ficha').hidden && /Zona de ejemplo/.test($('pts-ficha').textContent) && document.querySelectorAll('#pts-ficha .pista-zona').length === 2
+                  && ptsDefecto === S.pts.filter(q => cuadrante(S.pts).ids.has(q.id)).sort((a, b) => b.v - a.v)[0].id
+                  && document.querySelector('#pts-grafico circle.buscado')?.dataset.loc === ptsDefecto;
                 // buscador: por nombre de zona o por un barrio que cae dentro («Rosales de Miraflores» → La Primavera 3ª Etapa y alrededores)
                 $('f-pts-busca').value = 'Rosales de Mira'; $('f-pts-busca').dispatchEvent(new Event('input')); await espera(200);
                 const sug = [...document.querySelectorAll('#pts-sugerencias [role=option]')];
@@ -654,7 +658,7 @@ def main():
                 const cs = [...document.querySelectorAll('#pts-grafico circle')], bus = cs.filter(c => c.classList.contains('buscado'));
                 r.sectores &&= !!nombreSel && bus.length === 1 && cs.at(-1).classList.contains('buscado') && document.querySelectorAll('#pts-grafico .guia-busca').length === 1
                   && cs.filter(c => !c.classList.contains('buscado')).every(c => c.getAttribute('fill-opacity') === '0.3')
-                  && $('pts-leyenda').textContent.includes(nombreSel + ' (seleccionado)');
+                  && $('pts-leyenda').textContent.includes(nombreSel + ' (seleccionada)');
                 // mapa de zonas: el seleccionado con su nombre; todas las zonas con punto, dibujadas
                 for (let k = 0; k < 50 && !document.querySelector('#mapa-sectores .tt-sector'); k++) await espera(100);
                 r.mapaSectores = (document.querySelector('#mapa-sectores .tt-sector')?.textContent || '') === nombreSel && mapaSectPts.size === S.pts.length;
