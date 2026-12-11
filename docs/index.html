@@ -47,6 +47,9 @@
        vecinos con ΔE ≥ 13,7 con daltonismo y ≥ 16,6 con visión normal. Falla a propósito dos reglas (aprobado): la crema
        casi no contrasta con el mapa (cada hexágono lleva un borde gris) y el tono pasa de amarillo a rojo */
     --v1: #fbf2d0; --v2: #eab151; --v3: #d36800; --v4: #a71a00; --v5: #5f0000;
+    /* pendiente del terreno (mapa por manzana): verde de claro a oscuro; validado con dataviz (ΔE con daltonismo ≥ 13,5 y
+       ≥ 16,5 con visión normal entre clases vecinas); las dos claras no llegan a 3:1: el hexágono lleva borde y hay globo */
+    --tp1: #f6f5c6; --tp2: #9fd283; --tp3: #4fa456; --tp4: #1d6f3e; --tp5: #06381f;
     /* sector buscado en el gráfico de puntos (Tarea 23): marino del design-system (en modo oscuro, su versión clara) */
     --pt-buscado: #002856;
     /* Población (menores de 15, 65 o más, sin EsSalud ni seguro privado): morados de claro a oscuro, neutros (no son una
@@ -573,10 +576,12 @@
     .par-barra .barra { width: calc((100% - 4.5rem) * var(--p) / 100); }
     .par-barra b { left: calc((100% - 4.5rem) * var(--p) / 100 + 6px); } }
   /* Gráfico de puntos (Lluvia y localidades): SVG con un punto por localidad; el globo, encima */
-  .vista-comp { display: inline-flex; border: 1px solid var(--linea); border-radius: var(--r-control); overflow: hidden; align-self: flex-start; }
-  .vista-comp button { min-height: 44px; padding: 0 var(--e4); border: 0; background: var(--superficie); font: inherit; font-size: var(--t-sm); color: var(--texto-2); cursor: pointer; }
-  .vista-comp button + button { border-left: 1px solid var(--linea); }
-  .vista-comp button[aria-pressed="true"] { background: var(--marino); color: #fff; font-weight: 700; }
+  .capa-vul { margin-bottom: var(--e2); }
+  .capa-vul[hidden] { display: none; }
+  .vista-comp, .capa-vul { display: inline-flex; border: 1px solid var(--linea); border-radius: var(--r-control); overflow: hidden; align-self: flex-start; }
+  .vista-comp button, .capa-vul button { min-height: 44px; padding: 0 var(--e4); border: 0; background: var(--superficie); font: inherit; font-size: var(--t-sm); color: var(--texto-2); cursor: pointer; }
+  .vista-comp button + button, .capa-vul button + button { border-left: 1px solid var(--linea); }
+  .vista-comp button[aria-pressed="true"], .capa-vul button[aria-pressed="true"] { background: var(--marino); color: #fff; font-weight: 700; }
   .filtros-pregunta { max-width: 560px; margin-bottom: var(--e1); }
   .personalizar > summary { cursor: pointer; color: var(--acento); font-size: var(--t-sm); min-height: 32px; }
   .personalizar .filtros { margin-top: var(--e2); }
@@ -1105,6 +1110,9 @@
           </div>
           <!-- mapa, con su leyenda de colores pegada arriba -->
           <div class="vul-col-mapa" id="vul-mapa">
+            <div class="capa-vul" id="capa-vul" role="group" aria-label="Capa del mapa">
+              <button type="button" data-capa="censo" aria-pressed="true">Indicador del censo</button><button type="button" data-capa="pend" aria-pressed="false">Pendiente</button>
+            </div>
             <div id="vul-leyenda"></div>
             <div id="mapa-vul" class="mapa-l" role="region" aria-label="Mapa de la ciudad de Piura o de la localidad elegida por sectores (hexágonos) coloreados según el indicador elegido"
               aria-busy="true"></div>
@@ -1453,7 +1461,9 @@
             manzana; altura relativa = altitud menos la mediana del terreno en 500 m a la redonda (si al menos la mitad del círculo
             tiene dato). Con 300 m el resultado es parecido (correlación 0,89), pero el rango es más angosto, cerca de la precisión de
             curvas cada 1 m. <em>Por sector:</em> promedio de sus manzanas ponderado por población, solo si las manzanas con dato reúnen
-            al menos el 80 % de la población del sector: 126 de los 599 sectores de la Ciudad de Piura. <em>Control:</em> la UDEP sale
+            al menos el 80 % de la población del sector: 126 de los 599 sectores de la Ciudad de Piura. <em>En el mapa por manzana</em>
+            (botón «Pendiente»): la pendiente media de cada manzana (974 con dato), de cada hexágono de 130 m (con la misma regla del 80 %)
+            y de cada sector, en cinco clases fijas: menos de 0,5 %, 0,5 a 1 %, 1 a 2 %, 2 a 5 % y 5 % o más. <em>Control:</em> la UDEP sale
             a 33,8 m; un modelo de elevación por satélite (SRTM, 30 m) da entre 2 y 5 m más en cuatro puntos, lo esperable porque
             mide techos y árboles. Con el eje de terreno, el color del punto es la lluvia del año del mapa, y el cuadrante destacado
             es el de los sectores más bajos que su entorno y por encima del promedio en el indicador; la pendiente no tiene cuadrante
@@ -1576,7 +1586,8 @@
             dispersas (código 9999), que antes quedaban fuera (39.567 personas), entran en el total de su zona.</li>
           <li><strong>10/12/2026.</strong> Inflación: además de la variación mensual y la anual (12 meses, frente al mismo mes del año
             anterior), se muestra la acumulada en el año (frente a diciembre del año anterior), para Piura y para el país, leída del
-            mismo Cuadro 2 del INEI.</li>
+            mismo Cuadro 2 del INEI. En Vulnerabilidad, el mapa por manzana puede mostrar la pendiente del terreno (norte de la Ciudad de
+            Piura).</li>
         </ul>
         <h3>Glosario</h3>
         <dl id="glosario" class="metodo"></dl>
@@ -2852,6 +2863,18 @@ const TEXTO_NIVEL = { h9: "Cada hexágono es un sector de unos 350 m.", h10: "He
 let vulVista = "pct";
 const vulNum = () => vulVista === "num";
 let vulCapas = {};  // capas de Leaflet del nivel de la localidad actual
+// Capa «Pendiente del terreno» del mapa por manzana (Tarea 12): solo Ciudad de Piura, donde hay curvas de nivel (norte de la
+// ciudad). Datos de scripts/terreno_curvas.py: por manzana, hexágono de 130 m (sectores10) y sector de 350 m (sectores).
+let vulCapa = "censo", terrenoP = null, TER = null;
+const CORTES_PEND = [0.5, 1, 2, 5];  // %, cada clase incluye su límite inferior
+const TONOS_PEND = ["--tp1", "--tp2", "--tp3", "--tp4", "--tp5"];
+const NOMBRES_PEND = ["Casi plana", "Muy suave", "Suave", "Moderada", "Más empinada"];
+const cargarTerreno = () => terrenoP ||= cargar("terreno_sectores.json").then(d => TER = d).catch(() => null);
+const enPend = () => vulCapa === "pend" && vulLoc === "metro" && !!TER;
+const pendDe = f => f.centro ? (TER.sectores[f.id]?.pend ?? TER.sectores10?.[f.id] ?? null) : (TER.manzanas?.[f.id] ?? null);
+const tonoPend = v => v == null ? colores().neutro : token(TONOS_PEND[CORTES_PEND.filter(c => v >= c).length]);
+const rangoPend = k => k === 0 ? `menos de ${num(CORTES_PEND[0], 1)} %` : k === CORTES_PEND.length ? `${num(CORTES_PEND.at(-1))} % o más`
+  : `${num(CORTES_PEND[k - 1], 1)} a ${num(CORTES_PEND[k], 1)} %`;
 const vulDatos = {};  // por localidad: { h9, h10, mz } con { minimo, features }
 async function pintarVul() {
   if (vulP) return (await vulP)?.invalidateSize();
@@ -2883,6 +2906,7 @@ async function crearVul() {
   s.onchange = cambiarVul;
   sl.onchange = cambiarLoc;
   $("f-vista-vul").onchange = () => { vulVista = $("f-vista-vul").value; cambiarVul(); };
+  document.querySelectorAll("#capa-vul button").forEach(b => b.onclick = () => cambiarCapa(b.dataset.capa));
   pintarVulTextos();
   pintarVulDetalle();
   const m = await mapaBase($("mapa-vul"), null);
@@ -3107,11 +3131,26 @@ async function vulNivel(m) {
   $("vul-zoom").textContent = TEXTO_NIVEL[nivel] + (nivel === "mz" ? " Aleja el mapa para volver a los sectores." :
     " Acerca el mapa para ver " + (nivel === "h9" && vulLoc === "metro" ? "sectores más chicos." : "las manzanas."));
 }
+// Capa del mapa: indicador del censo o pendiente del terreno (solo Ciudad de Piura)
+async function cambiarCapa(capa) {
+  vulCapa = capa;
+  document.querySelectorAll("#capa-vul button").forEach(x => x.setAttribute("aria-pressed", x.dataset.capa === capa));
+  if (capa === "pend" && !await cargarTerreno()) { $("vul-zoom").textContent = "No se pudo cargar el terreno; vuelve a cargar la página."; vulCapa = "censo"; return cambiarCapa("censo"); }
+  const m = await vulP;
+  if (!m) return;
+  for (const n of ["h9", "h10", "mz"]) vulCapas[n]?.setStyle(n === "mz" ? vulEstilo : hexEstilo);
+  vulCapas.terreno ||= TER && L.geoJSON(TER.contorno, { interactive: false, style: { color: token("--texto"), weight: 1.5, dashArray: "5 5", fill: false } });
+  vulCapas.terreno?.[enPend() ? "addTo" : "remove"](m);
+  m.closePopup();
+  vulLeyenda(nivelDe(m));
+}
 async function cambiarLoc() {
   vulLoc = $("f-loc").value;
+  $("capa-vul").hidden = vulLoc !== "metro";  // el terreno solo existe en la Ciudad de Piura
+  if (vulLoc !== "metro" && vulCapa !== "censo") await cambiarCapa("censo");
   const m = await vulP;
   if (m) { for (const n of ["h9", "h10", "mz"]) if (vulCapas[n]) m.removeLayer(vulCapas[n]); quitarResalte(m); }
-  vulCapas = { lienzo: vulCapas.lienzo, limites: vulCapas.limites };
+  vulCapas = { lienzo: vulCapas.lienzo, limites: vulCapas.limites, terreno: vulCapas.terreno };
   await datosNivel(vulLoc, "h9");
   pintarVulTextos();
   if (m) { m.closePopup(); m._movido = false; encuadrar(m); await vulNivel(m); }
@@ -3125,6 +3164,7 @@ function colores() {
 }
 function hexEstilo(h) {
   const i = vulInd(), c = colores();
+  if (enPend()) return { weight: .6, color: c.borde, opacity: .7, fillOpacity: 1, fillColor: tonoPend(pendDe(h)) };
   // relleno opaco con un borde gris fino: así un hexágono de la clase más baja (crema) no se confunde con un lugar sin hexágono
   return { weight: .6, color: c.borde, opacity: .7, fillOpacity: 1, fillColor: c.tonos[claseVul(i, h)] };
 }
@@ -3132,6 +3172,7 @@ function vulEstilo(f) {
   const i = vulInd(), d = f.properties[i.k][1], c = colores();
   // manzana extensa (campus, aeropuerto, chacras): solo contorno punteado, sin relleno
   if (f.properties.km2) return { stroke: true, weight: 1.5, color: c.borde, dashArray: "4 4", fill: false };
+  if (enPend()) return { stroke: false, fill: true, fillOpacity: 1, fillColor: tonoPend(pendDe(f)) };
   // sin borde: en manzanas pequeñas un borde tapa el relleno (las calles ya las separan)
   return { stroke: false, fill: true, fillOpacity: 1, fillColor: vulPocos(i, d) ? c.neutro : c.tonos[claseVul(i, f)] };
 }
@@ -3141,6 +3182,12 @@ const lugarDe = f => vulLoc === "metro" ? esc(lugar(D.censo.distritos[f.properti
 const vulGlobo = f => vulGloboBase(f) + lluviaGlobo(f);
 function vulGloboBase(f) {
   const i = vulInd(), v = f.properties[i.k], u = UNIDAD[i.tipo], dist = lugarDe(f);
+  if (enPend() && !f.properties.km2) {
+    const pv = pendDe(f), cab = f.centro ? `<strong>${nombreSector(f)}</strong> (${dist})<br>${num(f.properties.m)} manzanas<br>`
+      : `<strong>${dist}</strong><br>Manzana <span class="cod">${esc(f.id)}</span><br>`;
+    return cab + (pv == null ? `Sin dato de terreno: las curvas de nivel solo cubren el norte de la ciudad${f.centro ? " (o sus manzanas con dato no reúnen el 80 % de la población)" : ""}.`
+      : `Pendiente media del terreno: <strong>${num(pv, 1)} %</strong> (${NOMBRES_PEND[CORTES_PEND.filter(c => pv >= c).length].toLowerCase()})`);
+  }
   if (f.centro) return vulGloboDato(`<strong>${nombreSector(f)}</strong> (${dist})<br>${num(f.properties.m)} manzanas<br>${esc(i.rotulo)}: `, i, v, u, f)
     + ("n" in f.properties ? `<br><span class="nota-globo">${esc(DEFINICIONES.sector[1].split(".")[0])}.</span>` : "");
   const cab = `<strong>${dist}</strong><br>Manzana <span class="cod">${esc(f.id)}</span><br>`;
@@ -3325,7 +3372,15 @@ function fraseBarra(i, base) {
 }
 // Leyenda: título, frase, barra apilada sin cifras y debajo una grilla de 5 columnas del mismo ancho (etiqueta, rango y %);
 // en menos de 640 px, una lista de 5 filas con una barrita cada una. El cursor sobre un segmento o una columna atenúa las demás
+function leyendaPend(nivel) {
+  const prom = { h9: "de cada sector de 350 m", h10: "de cada hexágono de 130 m", mz: "de cada manzana" }[nivel];
+  $("vul-leyenda").innerHTML = `<p class="leyenda cajas leyenda-pob">${TONOS_PEND.map((t, k) => `<span style="--c:var(${t})">${NOMBRES_PEND[k]}: ${rangoPend(k)}</span>`).join("")}
+      <span style="--c:var(--neutro)">Sin dato de terreno</span><span class="punto-sin">Zona con curvas de nivel</span></p>
+    <p class="nota leyenda-nota">Color: ${g("pendiente", "pendiente")} media del terreno (%) ${prom}. Solo hay curvas de nivel en el norte de la
+      ciudad (contorno punteado). ${nivel === "mz" ? `${g("extensa", "Manzana muy extensa")}, solo contorno. ` : ""}El resumen sigue con el indicador del censo.</p>`;
+}
 function vulLeyenda(nivel = "h9") {
+  if (enPend()) return leyendaPend(nivel);
   const c = D.censo, i = vulInd(), u = UNIDAD[i.tipo], loc = esc(nombreTexto(locActual())), gr = grupoVul(i);
   const et = etiquetasVul(i), rg = rangosVul(i), color = j => `--c:var(${gr.tonos[j]})`;
   const min = nivel === "mz" ? null : (vulDatos[vulLoc]?.[nivel] || c.hexagonos).minimo;

@@ -177,8 +177,12 @@ def main():
                       && /^El precio del? /.test($('prod-tit').textContent) && /más que en 2024 y 2025|menos que en 2024|menos que en 2025/.test($('prod-tit').textContent)
                       && /^Los alimentos de los mercados de Piura (bajaron|subieron) en promedio/.test($('panel-canasta-est').querySelector('h3').textContent)
                       && /2026: [+−]?[0-9]+ %/.test($('g-diesel').textContent);
-                    out.ipc = document.querySelectorAll('#panel-ipc .grafico').length === 1 && !!$('f-ipc-graf') && document.querySelectorAll('#panel-ipc .cifras-ipc .cifra').length === 2;
-                    elegir('f-ipc-graf', 'mensual'); out.ipcMensual = !!document.querySelector('#g-ipc rect'); elegir('f-ipc-graf', 'anual');
+                    out.ipc = document.querySelectorAll('#panel-ipc .grafico').length === 1 && !!$('f-ipc-graf') && document.querySelectorAll('#panel-ipc .cifras-ipc .cifra').length === 3
+                      && [...document.querySelectorAll('#panel-ipc .cifras-ipc [data-g]')].map(x => x.dataset.g).join() === 'mensual,acum,doce';
+                    elegir('f-ipc-graf', 'mensual'); out.ipcMensual = !!document.querySelector('#g-ipc rect');
+                    // acumulada en el año (Tarea 12): dos líneas, Piura y Nacional
+                    elegir('f-ipc-graf', 'acumulada'); out.ipcAcum = document.querySelectorAll('#g-ipc polyline').length >= 2 && /Nacional/.test($('ipc-leyenda').textContent);
+                    elegir('f-ipc-graf', 'anual');
                     out.infografia = !!document.querySelector('#precios a[href="infografia/precios_quincena.html"]');
                     out.tablas = document.querySelectorAll('#tabla-canasta tbody tr').length === D.canasta.correspondencia.length
                       && document.querySelectorAll('#tabla-canasta-res tbody tr').length === M.anios.length + 1;
@@ -763,9 +767,21 @@ def main():
                   && ['h9', 'h10', 'mz'].filter(n => vulCapas[n] && m.hasLayer(vulCapas[n])).length === 1;
                 m.setZoom(15); await espera(300); await vulNivel(m);
                 r.sin130 = m.hasLayer(vulCapas.mz) && !vulCapas.h10 && !vulDatos.catacaos.h10;
+                r.capaOculta = $('capa-vul').hidden;  // el terreno solo existe en la Ciudad de Piura
                 $('f-loc').value = 'metro'; await cambiarLoc();
+                // capa de pendiente (Tarea 12): colores de su escala, contorno, leyenda y globo; al volver, el censo
+                await espera(800); await cambiarCapa('pend'); m.setView([-5.150, -80.637], 17, { animate: false }); await espera(300); await vulNivel(m);
+                let conP, sinP; vulCapas.mz.eachLayer(l => { if (l.feature.properties.km2) return; pendDe(l.feature) == null ? sinP ||= l.feature : conP ||= l.feature; });
+                const pv = pendDe(conP), k = CORTES_PEND.filter(c => pv >= c).length;
+                r.pend = !!conP && !!sinP && vulEstilo(conP).fillColor === token(TONOS_PEND[k]) && vulEstilo(sinP).fillColor === token('--neutro')
+                  && m.hasLayer(vulCapas.terreno) && /Casi plana: menos de 0,5 %/.test($('vul-leyenda').textContent)
+                  && vulGlobo(conP).includes(`${num(pv, 1)} %`) && vulGlobo(sinP).includes('Sin dato de terreno')
+                  && [0.4, 0.5, 1.9, 2, 5].map(v => CORTES_PEND.filter(c => v >= c).length).join() === '0,1,2,3,4';
+                await cambiarCapa('censo');
+                const e = vulEstilo(conP).fillColor;
+                r.censo = !m.hasLayer(vulCapas.terreno) && (e === token('--neutro') || e === token(grupoVul().tonos[claseVul(vulInd(), conP)]));
                 return r; }""")
-            revisar(rz == {"h10": True, "mz": True, "sinCero": True, "extensa": True, "gris": True, "globo": True, "num": True, "claseNum": [0, 1, 4, 0], "loc": True, "sin130": True, "clic": True},
+            revisar(rz == {"h10": True, "mz": True, "sinCero": True, "extensa": True, "gris": True, "globo": True, "num": True, "claseNum": [0, 1, 4, 0], "loc": True, "sin130": True, "capaOculta": True, "pend": True, "censo": True, "clic": True},
                     f"vulnerabilidad, zoom y vista: {rz}")
             revisar(r["sal"] == r["esperado"] and r["regla"] and r["desfasada"],
                     f"título de salud «{r['sal']}», esperado «{r['esperado']}», regla {r['regla']}, serie desfasada {r['desfasada']}")

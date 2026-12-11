@@ -15,8 +15,9 @@ Pasos:
      menos la mediana de las celdas con dato a menos de R (300 y 500 m), si al menos la mitad del círculo tiene dato.
   4. Por sector (hexágono H3 de resolución 9, el mismo de censo_inei.py: centroide de la manzana, sin las extensas): promedio
      ponderado por población, solo si las manzanas con dato reúnen al menos el 80 % de la población del sector.
-Salidas: docs/data/terreno_sectores.json (liviana) y data/procesado/terreno_manzana.csv (no se publica).
-Uso: python3 scripts/terreno_curvas.py (entorno con requirements-local.txt; ver README)
+Salidas: docs/data/terreno_sectores.json (liviana: sectores de 350 m, hexágonos de resolución 10 y pendiente por manzana)
+y data/procesado/terreno_manzana.csv (no se publica).
+Uso: python3 scripts/terreno_curvas.py [--solo-capas | --solo-contorno] (entorno con requirements-local.txt; ver README)
 """
 import json
 import time
@@ -113,7 +114,8 @@ def manzanas(xs, ys, Z, P):
         i, j = int((cy - y0) // PASO), int((cx - x0) // PASO)
         dentro = 0 <= i < Z.shape[0] and 0 <= j < Z.shape[1]
         alt = Z[i, j] if dentro else np.nan
-        fila = {"codigo": f["id"], "hex": h3.latlng_to_cell(cen.y, cen.x, 9), "p": f["properties"]["p"], "alt": alt,
+        fila = {"codigo": f["id"], "hex": h3.latlng_to_cell(cen.y, cen.x, 9), "hex10": h3.latlng_to_cell(cen.y, cen.x, 10),
+                "p": f["properties"]["p"], "alt": alt,
                 "pend": np.nan, **{f"rel{r}": np.nan for r in RADIOS}}
         if np.isfinite(alt):
             # pendiente media: celdas cuyo centro cae dentro del polígono (o la del centroide, si la manzana es muy chica)
@@ -143,10 +145,11 @@ def manzanas(xs, ys, Z, P):
     return df
 
 
-def sectores(df):
-    """Promedio por sector ponderado por población, si las manzanas con dato suman al menos el 80 % de su población."""
+def sectores(df, col="hex"):
+    """Promedio por sector (col: hexágono de resolución 9, «hex», o 10, «hex10») ponderado por población, si las manzanas
+    con dato suman al menos el 80 % de su población."""
     out = {}
-    for hx, s in df[~df.extensa].groupby("hex"):
+    for hx, s in df[~df.extensa].groupby(col):
         w = s.p.clip(lower=1)  # una manzana sin población registrada pesa 1 para no desaparecer
         con = s.alt.notna()
         cob = float(w[con].sum() / w.sum())
@@ -167,11 +170,30 @@ def contorno(xs, ys, Z):
     return json.loads(shapely.to_geojson(shapely.set_precision(geo, 1e-5)))
 
 
+def capas_mapa(df):
+    """Pendiente (%) para el mapa por manzana de Vulnerabilidad (Tarea 12): por manzana y por hexágono de resolución 10
+    (solo los que tienen dato; sin dato = falta en el diccionario)
+    (los de resolución 9 ya están en «sectores»)."""
+    df = df.assign(extensa=df.extensa.fillna(False).astype(bool))
+    return {"manzanas": {c: round(float(v), 2) for c, v in zip(df.codigo, df.pend) if np.isfinite(v)},
+            "sectores10": {h: round(v["pend"], 2) for h, v in sectores(df, "hex10").items() if v.get("pend") is not None}}
+
+
 GRILLA = RAIZ / "data" / "procesado" / "terreno_grilla.npz"
 
 
 def main():
     import sys
+    if "--solo-capas" in sys.argv:  # rehace solo las capas del mapa por manzana con terreno_manzana.csv (sin el TIN)
+        df = pd.read_csv(RAIZ / "data" / "procesado" / "terreno_manzana.csv", dtype={"codigo": str})
+        if "hex10" not in df:
+            fc = json.loads((DATOS / "censo_manzanas.json").read_text(encoding="utf-8"))
+            cen = {f["id"]: shapely.geometry.shape(f["geometry"]).centroid for f in fc["features"]}  # igual que manzanas()
+            df["hex10"] = [h3.latlng_to_cell(cen[c].y, cen[c].x, 10) for c in df.codigo]
+            df.to_csv(RAIZ / "data" / "procesado" / "terreno_manzana.csv", index=False)
+        d = json.loads((DATOS / "terreno_sectores.json").read_text(encoding="utf-8"))
+        guardar("terreno_sectores.json", {**d, **capas_mapa(df)})
+        return
     if "--solo-contorno" in sys.argv:  # rehace solo el contorno con la grilla guardada (el TIN tarda unos 9 minutos)
         z = np.load(GRILLA)
         d = json.loads((DATOS / "terreno_sectores.json").read_text(encoding="utf-8"))
@@ -190,7 +212,7 @@ def main():
         "fuente": "Curvas de nivel del núcleo Piura–Castilla (CurvasPIU, una curva por metro, EPSG:32717), entregadas por la UDEP",
         "metodo": {"tin": f"triangulación lineal de Delaunay sobre los vértices de las curvas, grilla de {PASO} m",
                    "dmax_m": DMAX, "radios_m": list(RADIOS), "cobertura_minima": MIN_COBERTURA, "excluidas": 44},
-        "contorno": contorno(xs, ys, Z), "sectores": s})
+        "contorno": contorno(xs, ys, Z), "sectores": s, **capas_mapa(df)})
 
 
 PUNTOS = {"UDEP (campus)": (-5.1716, -80.6380), "Ejidos de Huan": (-5.1290, -80.6430),
