@@ -122,6 +122,16 @@ def main():
                 rm = pg.evaluate("""() => ({ defecto: $('f-anio').value === String(Math.max(...D.dh.filas.map(f => f[0]))),
                   clases: [0, 1, 9, 10, 99, 100, 499, 500, 1999, 2000, 19626].map(claseCasos).join(),
                   leyenda: [...document.querySelectorAll('#leyenda-mapa span')].map(x => x.textContent).filter(t => / a \\d|o más/.test(t)).length === 5 })""")
+                # tabla de gasto (ronda 13, C15-C16): avance financiero acumulado junto al físico; clic en la cabecera ordena
+                rg = pg.evaluate("""() => { location.hash = '#gasto'; const b = document.querySelector('#t-cabecera [data-orden="fin"] button');
+                  if (!b) return { boton: false };
+                  b.click(); const v = [...document.querySelectorAll('#t-cuerpo tr')].map(tr => tr.children[6].textContent).filter(t => t !== '—')
+                    .map(t => +t.replace(/[^\\d,]/g, '').replace(',', '.'));
+                  const r = { boton: true, orden: v.length > 1 && v.every((x, j) => !j || v[j - 1] >= x), aria: b.parentElement.getAttribute('aria-sort'),
+                    tramos: TRAMOS.map(t => t[1]).join('|') };
+                  ordenGasto = { k: 'pim', dir: -1 }; pintarTabla(); location.hash = '#dengue'; return r; }""")
+                revisar(rg == {"boton": True, "orden": True, "aria": "descending", "tramos": "Menos de 1 año|De 1 a 2 años|De 2 a 3 años|De 3 a 5 años|Más de 5 años"},
+                        f"{ancho}px: tabla de gasto ordenable {rg}")
                 revisar(rm == {"defecto": True, "clases": "-1,0,0,1,1,2,2,3,3,4,4", "leyenda": True}, f"{ancho}px: mapa de dengue por distrito {rm}")
                 # Rótulos del gráfico semanal: cajas reales, sin choques entre ellas ni fuera del gráfico
                 pg.evaluate("location.hash = '#dengue'")

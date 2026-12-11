@@ -189,6 +189,12 @@
   .panel { background: var(--superficie); border-radius: var(--r-panel); padding: var(--e5); display: flex; flex-direction: column;
     gap: var(--e2); min-width: 0; }
   .panel.ancho { grid-column: 1 / -1; }
+  /* Tabla de gasto (ronda 13, C15-C16): grupos de columnas y cabeceras ordenables */
+  th.grupo-col { text-align: center; font-size: var(--t-xs); color: var(--texto-2); border-bottom: 1px solid var(--linea); }
+  th.desde, td.desde { border-left: 2px solid var(--linea); }
+  .orden-col { all: unset; cursor: pointer; font-weight: inherit; }
+  .orden-col:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  [aria-sort="descending"] .orden-col::after { content: " ↓"; } [aria-sort="ascending"] .orden-col::after { content: " ↑"; }
   .panel h3 { font-size: var(--t-base); color: var(--texto-2); }
   .panel .cifra { font-size: var(--t-2xl); font-weight: 800; line-height: 1; color: var(--titulo); margin-top: var(--e1); }
   .panel .ud { color: var(--texto-2); font-size: var(--t-sm); margin-top: calc(-1 * var(--e1)); }
@@ -344,8 +350,8 @@
   .panel.una-linea { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: var(--e1) var(--e3); padding: var(--e4) var(--e5); }
   .panel.una-linea h3 { margin: 0; } .panel.una-linea .frase { flex: 1 1 320px; } .panel.una-linea .pie { margin: 0; padding: 0; }
   @media (min-width: 700px) { .panel.doble { grid-column: span 2; } }
-  .provincias { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--e5); align-items: start; }
-  @media (max-width: 760px) { .provincias { grid-template-columns: minmax(0, 1fr); } }
+  .provincias { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e4); }
+  .provincias > :first-child { max-width: 760px; }
 
   /* Mapas con Leaflet: el contexto de apilamiento propio evita que el mapa tape la barra fija */
   .mapa-l { position: relative; z-index: 0; isolation: isolate; height: 420px; border-radius: var(--r-control); background: var(--neutro);
@@ -1037,8 +1043,10 @@
         </div>
         <p id="t-resumen-tabla"></p>
         <div class="tabla"><table class="ancha min-900">
-          <thead><tr><th>Código</th><th class="nombre">Nombre</th><th>Entidad</th><th class="n">PIM (S/)</th><th class="n">Devengado (S/)</th>
-            <th class="n">Avance del año</th><th class="n">Avance físico</th><th>Distrito</th></tr></thead>
+          <thead id="t-cabecera"><tr><th rowspan="2">Código</th><th rowspan="2" class="nombre">Nombre</th><th rowspan="2">Entidad</th>
+            <th colspan="3" class="grupo-col">Este año</th><th colspan="2" class="grupo-col desde">Desde el inicio (solo proyectos)</th><th rowspan="2">Distrito</th></tr>
+            <tr><th class="n" data-orden="pim">PIM (S/)</th><th class="n" data-orden="devengado">Devengado (S/)</th><th class="n" data-orden="anio">Avance del año</th>
+            <th class="n desde" data-orden="fin">Avance financiero</th><th class="n" data-orden="fis">Avance físico</th></tr></thead>
           <tbody id="t-cuerpo"></tbody>
         </table></div>
         <button type="button" class="mas" id="t-cuerpo-mas" hidden></button>
@@ -2056,21 +2064,30 @@ function pintarTabla() {
     const x = grupos.get(k) || { codigo: r.codigo, tipo: r.tipo, nombre, entidad: n.entidad[r.entidad] || r.entidad, pim: 0, devengado: 0 };
     x.pim += r.pim; x.devengado += r.devengado; grupos.set(k, x);
   }
-  const lista_ = [...grupos.values()].sort((a, b) => b.pim - a.pim);
+  // orden elegido con un clic en la cabecera (ronda 13, C16); sin dato, siempre al final
+  const val = x => ({ pim: x.pim, devengado: x.devengado, anio: pct(x.devengado, x.pim), fin: invDe(x)?.avance_financiero, fis: invDe(x)?.avance_fisico })[ordenGasto.k];
+  const lista_ = [...grupos.values()].sort((a, b) => (val(a) == null) - (val(b) == null) || ordenGasto.dir * ((val(a) ?? 0) - (val(b) ?? 0)));
+  document.querySelectorAll("#t-cabecera [data-orden]").forEach(th => th.setAttribute("aria-sort", th.dataset.orden === ordenGasto.k ? (ordenGasto.dir < 0 ? "descending" : "ascending") : "none"));
   const pim = suma(lista_, "pim"), dev = suma(lista_, "devengado");
   $("t-resumen-tabla").innerHTML =
     `${num(lista_.length)} filas. PIM: ${millones(pim)}; devengado: ${millones(dev)}; avance: <strong>${pctTxt(pct(dev, pim))}</strong>`;
   limite["t-cuerpo"] = LIMITE;
   llenar("t-cuerpo", lista_, x => {
-    const inv = x.tipo === "2" ? D.inv?.[x.codigo] : null;
+    const inv = invDe(x);
     const dist = inv ? (inv.departamento === "PIURA" ? `${esc(lugar(inv.distrito))} (${esc(lugar(inv.provincia))})` : `Fuera de Piura: ${esc(lugar(inv.departamento))}`) : "—";
-    return `<tr><td class="cod" translate="no">${esc(x.codigo)}</td><td>${esc(x.nombre)}</td><td>${esc(x.entidad)}</td>
+    // nombre en oración y sin «distrito de…, provincia de…» (la regla de Obras); el original completo, al pasar el cursor (C16)
+    return `<tr><td class="cod" translate="no">${esc(x.codigo)}</td><td title="${esc(x.nombre)}">${esc(D.obras ? nombreCorto(x.nombre) : x.nombre)}</td><td>${esc(x.entidad)}</td>
       <td class="n">${num(x.pim)}</td><td class="n">${num(x.devengado)}</td><td class="n">${pctTxt(pct(x.devengado, x.pim))}</td>
-      <td class="n">${fisTxt(inv?.avance_fisico)}</td><td>${dist}</td></tr>`;
+      <td class="n desde">${fisTxt(inv?.avance_financiero)}</td><td class="n">${fisTxt(inv?.avance_fisico)}</td><td>${dist}</td></tr>`;
   }, 8, "Sin resultados con estos filtros.");
   $("fuente-tabla").innerHTML = fuente(gs) +
-    (D.invMeta ? ` Avance físico (acumulado) y distrito: ${enlace(D.invMeta)}. Datos MEF al ${fecha(D.invMeta.fecha_corte)}. Solo para proyectos; las actividades no tienen avance físico.` : "");
+    (D.invMeta ? ` «Este año»: PIM y devengado de ${anioGasto()}. «Desde el inicio»: avance financiero (devengado acumulado sobre el costo actualizado) y
+      avance físico, los dos acumulados, para compararlos entre sí; no se compara el avance del año con el físico. Fuente: ${enlace(D.invMeta)}.
+      Datos MEF al ${fecha(D.invMeta.fecha_corte)}. Solo para proyectos; las actividades no tienen avance físico.` : "");
 }
+let ordenGasto = { k: "pim", dir: -1 };
+const invDe = x => x.tipo === "2" ? D.inv?.[x.codigo] : null;
+const anioGasto = () => String(D.gasto?.fecha_corte ?? "").slice(0, 4);
 
 function pintarFen() {
   const el = $("fen");
@@ -2619,7 +2636,8 @@ function causas(par) {
 }
 
 // Tiempo paralizada: desde la fecha de paralización de Infobras hasta la fecha de los datos (no el campo "días paralizado")
-const TRAMOS = [[183, "Menos de 6 meses"], [365, "De 6 a 12 meses"], [730, "De 1 a 2 años"], [Infinity, "Más de 2 años"]];
+// ronda 13, C17: en años (casi todas pasan de 2 años; con «más de 2 años» 48 de 55 quedaban en un solo grupo)
+const TRAMOS = [[365, "Menos de 1 año"], [730, "De 1 a 2 años"], [1096, "De 2 a 3 años"], [1826, "De 3 a 5 años"], [Infinity, "Más de 5 años"]];
 const diasParalizada = x => { const f = aFecha(x.fecha_paralizacion), c = aFecha(D.obras.fecha_corte);
   return f && c ? Math.max(0, Math.round((c - f) / 864e5)) : null; };
 // Duración en años y meses completos: "4 años", "1 año y 9 meses", "8 meses"
@@ -4288,9 +4306,7 @@ function pintarObras() {
     panelBrecha(pie) +
     panel({ titulo: "Obras en ejecución", cifra: num(eje.length), ud: `costo total ${millones(suma(porInversion(eje), "costo_et"))} (cada inversión cuenta una vez)`, clase: "ancho", vence: ["obras", "inv"],
       frase: `${num(conMef.length)} de ${num(eje.length)} tienen ${g("fisico", "avance físico")} en el MEF (por código único de
-        inversión).`, extra: (o.ultimo_avance ? distintivo("desactualizado",
-        `Archivo de Infobras sin avances desde ${MESES[o.ultimo_avance.mes - 1]} de ${o.ultimo_avance.anio}`) : "") +
-        `<p class="nota antes-lista">Las 5 de mayor costo, con el avance físico de su inversión según el MEF:</p>
+        inversión).`, extra: `<p class="nota antes-lista">Las 5 de mayor costo, con el avance físico de su inversión según el MEF:</p>
         <ol class="lista-corta">${porCosto(porInversion(eje)).slice(0, 5).map(x => `<li><strong>${avanceObra(x)}</strong>: <span title="${esc(x.obra)}">${esc(nombreObra(x))}</span>,
         ${distritoTxt(x)}, ${x.costo_et == null ? "costo no registrado" : millones(x.costo_et)}.</li>`).join("")}</ol>`,
       pie: `${pie}${D.invMeta ? `; avance físico: MEF, datos al ${fecha(D.invMeta.fecha_corte)}` : ""}` });
@@ -5728,6 +5744,10 @@ const arranque = new Promise(r => listo = r);  // se cumple cuando D tiene los d
     $("f-vista").onchange = () => { ambito = +$("f-vista").value; pintarFiltros(); pintarTabla(); };
     ["f-tipo", "f-nivel", "f-entidad", "f-programa"].forEach(id => $(id).onchange = pintarTabla);
     $("f-texto").oninput = pintarTabla;
+    // cabeceras ordenables: botón dentro de cada <th> (teclado y lector de pantalla); otro clic invierte el orden
+    document.querySelectorAll("#t-cabecera [data-orden]").forEach(th => {
+      th.innerHTML = `<button type="button" class="orden-col">${th.innerHTML}</button>`;
+      th.firstChild.onclick = () => { ordenGasto = { k: th.dataset.orden, dir: ordenGasto.k === th.dataset.orden ? -ordenGasto.dir : -1 }; pintarTabla(); }; });
     pintarFiltros(); pintarTabla();
   } else $("t-gasto").insertAdjacentHTML("afterend", `<p class="revisar">No se pudieron cargar los datos del gasto público. Vuelve a intentarlo en unos minutos.</p>`);
 
