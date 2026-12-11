@@ -29,10 +29,10 @@ import shapely
 from scipy.spatial import cKDTree
 
 import censo_inei as ci
-from comun import RAIZ, guardar
+from comun import DATOS, RAIZ, guardar
 
 METRO = {"200101": "Piura", "200104": "Castilla", "200115": "Veintiséis de Octubre"}
-CIERRE, SIMPLIFICA, RADIO_PUNTO, MIN_TERRENO = 10, 5, 250, 0.8
+CIERRE, SIMPLIFICA, RADIO_PUNTO, MIN_TERRENO, BAJA = 10, 5, 250, 0.8, 0.5
 NO_BARRIO = r"^(Depósito|Entel|Granja|Fundo |Zona \d|[A-Z]{1,2}\d*$|Manzana )"  # lugares con nombre que no son un barrio
 HUECO_MIN, PIEZA_MIN = 2500, 300  # m²: huecos interiores más chicos se rellenan (calles anchas, patios); piezas más chicas se quitan
 ANIOS = [1983, 1998, 2017, 2023]
@@ -260,11 +260,17 @@ def main():
     lluvia = {z: [int(round(np.average(g[f"lluvia_efma_{a}"], weights=w[g.index]))) for a in ANIOS] for z, g in ll.groupby("zid")}
     te = pd.read_csv(RAIZ / "data" / "procesado" / "terreno_manzana.csv", dtype={"codigo": str})
     te["zid"] = te.codigo.str[:11]
+    viv = {f["id"]: f["properties"]["v"] for f in json.loads((DATOS / "censo_manzanas.json").read_text(encoding="utf-8"))["features"]}
+    te["v"] = te.codigo.map(viv).fillna(0)
     terreno = {}
     for z, g in te[te.zid.isin(zonas.index)].groupby("zid"):
         wt, con = g.p.clip(lower=1), g.alt.notna()
         if wt[con].sum() / wt.sum() >= MIN_TERRENO:
             terreno[z] = {c: round(float(np.average(g.loc[con & g[c].notna(), c], weights=wt[con & g[c].notna()])), 2) for c in ("alt", "pend", "rel500")}
+            # ronda 14, 2: «zonas bajas» = % de viviendas en manzanas al menos BAJA m más bajas que el terreno a 500 m (con curvas
+            # cada 1 m, medio metro es lo mínimo que se distingue); el promedio de la zona diluía las hondonadas
+            r5 = g[g.rel500.notna()]
+            terreno[z]["baja"] = round(100 * float(r5.loc[r5.rel500 <= -BAJA, "v"].sum()) / max(1.0, float(r5.v.sum())), 1)
 
     # todos los barrios de OpenStreetMap que caen dentro de cada zona (a 50 m de su polígono): el buscador los encuentra aunque no le
     # den el nombre (p. ej. «Los Rosales de Miraflores» cae en «La Primavera 3ª Etapa y alrededores»)

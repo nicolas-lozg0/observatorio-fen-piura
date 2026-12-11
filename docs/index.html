@@ -644,6 +644,7 @@
   /* Gráfico de puntos (Lluvia y localidades): SVG con un punto por localidad; el globo, encima */
   .capa-vul { margin-bottom: var(--e2); }
   .capa-vul[hidden] { display: none; }
+  .capa-vul .corto { display: none; } @media (max-width: 600px) { .capa-vul .largo { display: none; } .capa-vul .corto { display: inline; } }
   .vista-comp, .capa-vul { display: inline-flex; border: 1px solid var(--linea); border-radius: var(--r-control); overflow: hidden; align-self: flex-start; }
   .vista-comp button, .capa-vul button { min-height: 44px; padding: 0 var(--e4); border: 0; background: var(--superficie); font: inherit; font-size: var(--t-sm); color: var(--texto-2); cursor: pointer; }
   .vista-comp button + button, .capa-vul button + button { border-left: 1px solid var(--linea); }
@@ -1184,7 +1185,7 @@
           <!-- mapa, con su leyenda de colores pegada arriba -->
           <div class="vul-col-mapa" id="vul-mapa">
             <div class="capa-vul" id="capa-vul" role="group" aria-label="Capa del mapa">
-              <button type="button" data-capa="censo" aria-pressed="true">Indicador del censo</button><button type="button" data-capa="pend" aria-pressed="false">Pendiente</button>
+              <button type="button" data-capa="censo" aria-pressed="true"><span class="largo">Indicador del censo</span><span class="corto">Censo</span></button><button type="button" data-capa="baja" aria-pressed="false">Zonas bajas</button><button type="button" data-capa="pend" aria-pressed="false">Pendiente</button>
             </div>
             <!-- ronda 13 (B5): la leyenda flota en una esquina del mapa; la nota del color va debajo -->
             <div class="mapa-envoltura">
@@ -1538,9 +1539,12 @@
             manzana; altura relativa = altitud menos la mediana del terreno en 500 m a la redonda (si al menos la mitad del círculo
             tiene dato). Con 300 m el resultado es parecido (correlación 0,89), pero el rango es más angosto, cerca de la precisión de
             curvas cada 1 m. <em>Por sector:</em> promedio de sus manzanas ponderado por población, solo si las manzanas con dato reúnen
-            al menos el 80 % de la población del sector: 126 de los 599 sectores de la Ciudad de Piura. <em>En el mapa por manzana</em>
-            (botón «Pendiente»): la pendiente media de cada manzana (974 con dato), de cada hexágono de 130 m (con la misma regla del 80 %)
-            y de cada sector, en cinco clases fijas: menos de 0,5 %, 0,5 a 1 %, 1 a 2 %, 2 a 5 % y 5 % o más. Por debajo de 1 % la
+            al menos el 80 % de la población del sector: 126 de los 599 sectores de la Ciudad de Piura. <em>En el mapa de Vulnerabilidad</em>
+            (botones «Zonas bajas» y «Pendiente»), por zona censal, con la misma regla del 80 %: 21 de las 136 zonas tienen dato. «Zonas
+            bajas»: % de las viviendas de la zona en manzanas al menos 0,5 m más bajas que la mediana del terreno a 500 m (con curvas cada
+            1 m, medio metro es lo mínimo que se distingue), en cuatro clases fijas: menos de 10 %, 10 a 25 %, 25 a 50 % y 50 % o más. El
+            promedio de la altura relativa de la zona no sirve para esto: las hondonadas se diluyen y casi ninguna zona sale baja.
+            «Pendiente»: media de la zona en cinco clases fijas: menos de 0,5 %, 0,5 a 1 %, 1 a 2 %, 2 a 5 % y 5 % o más. Por debajo de 1 % la
             pendiente está cerca del límite de curvas cada 1 m, y las mesetas de la triangulación dan 0 %: las dos clases más bajas
             indican «casi plano», no una diferencia confiable entre ellas. <em>Control:</em> la UDEP sale
             a 33,8 m; un modelo de elevación por satélite (SRTM, 30 m) da entre 2 y 5 m más en cuatro puntos, lo esperable porque
@@ -1689,6 +1693,8 @@
             mismo Cuadro 2 del INEI.</li>
           <li><strong>10/12/2026.</strong> Vulnerabilidad: el mapa por manzana puede mostrar la pendiente del terreno (piloto; solo el
             norte de la Ciudad de Piura, donde hay curvas de nivel).</li>
+          <li><strong>11/12/2026.</strong> Vulnerabilidad: la vista «Pendiente» del mapa pasa a «Zonas bajas» y «Pendiente» por zona
+            censal (antes, por sector y manzana, donde casi todo salía sin dato).</li>
           <li><strong>11/12/2026.</strong> Obras en ejecución: una inversión con varias obras que repiten el mismo costo cuenta una sola vez
             (antes, los 11 puentes de la PE-1NR sumaban 3 veces S/ 595,1 millones). La lista de las 5 de mayor costo muestra una fila por inversión.</li>
           <li><strong>11/12/2026.</strong> Dengue: la cifra grande de la pestaña es la última semana completa, no la preliminar. Desde la sala de la
@@ -2999,16 +3005,27 @@ const TEXTO_NIVEL = { h9: "Cada hexágono es un sector de unos 350 m.", h10: "He
 let vulVista = "pct";
 const vulNum = () => vulVista === "num";
 let vulCapas = {};  // capas de Leaflet del nivel de la localidad actual
-// Capa «Pendiente del terreno» del mapa por manzana (Tarea 12): solo Ciudad de Piura, donde hay curvas de nivel (norte de la
-// ciudad). Datos de scripts/terreno_curvas.py: por manzana, hexágono de 130 m (sectores10) y sector de 350 m (sectores).
+// Terreno por zona censal (ronda 14, 2; antes, pendiente por sector y manzana, casi todo «sin dato»): solo Ciudad de Piura,
+// donde hay curvas de nivel. «Zonas bajas» (principal): % de viviendas en manzanas al menos 0,5 m más bajas que el terreno a
+// 500 m; «Pendiente»: media de la zona. Datos de scripts/zonas_censales.py (campo «terr»); contorno de scripts/terreno_curvas.py
 let vulCapa = "censo", terrenoP = null, TER = null;
+const CORTES_BAJA = [10, 25, 50], TONOS_BAJA = ["--q2", "--q3", "--q4", "--q5"];
 const CORTES_PEND = [0.5, 1, 2, 5];  // %, cada clase incluye su límite inferior
 const TONOS_PEND = ["--tp1", "--tp2", "--tp3", "--tp4", "--tp5"];
 const NOMBRES_PEND = ["Casi plana", "Muy suave", "Suave", "Moderada", "Más empinada"];
-const cargarTerreno = () => terrenoP ||= cargar("terreno_sectores.json").then(d => TER = d).catch(() => null);
-const enPend = () => vulCapa === "pend" && vulLoc === "metro" && !!TER;
-const pendDe = f => f.centro ? (TER.sectores[f.id]?.pend ?? TER.sectores10?.[f.id] ?? null) : (TER.manzanas?.[f.id] ?? null);
-const tonoPend = v => v == null ? colores().neutro : token(TONOS_PEND[CORTES_PEND.filter(c => v >= c).length]);
+const cargarTerreno = () => terrenoP ||= cargarSectores().then(() => D.zonas && (TER = D.terreno)).catch(() => null);
+const enTerr = () => vulCapa !== "censo" && vulLoc === "metro" && !!TER;
+const terrDe = f => f.properties.terr?.[vulCapa === "baja" ? "baja" : "pend"] ?? null;
+const claseTerr = v => (vulCapa === "baja" ? CORTES_BAJA : CORTES_PEND).filter(c => v >= c).length;
+const tonoTerr = v => v == null ? token("--gris-medio") : token((vulCapa === "baja" ? TONOS_BAJA : TONOS_PEND)[claseTerr(v)]);
+const zonaEstilo = f => ({ weight: .8, color: token("--superficie"), opacity: 1, fillOpacity: terrDe(f) == null ? .45 : .9, fillColor: tonoTerr(terrDe(f)) });
+function zonaGlobo(f) {
+  const t = f.properties.terr, d = esc(lugar(D.censo.distritos[f.properties.u]?.nombre ?? ""));
+  return `<strong>${esc(f.properties.n)}</strong> (${d})<br>${num(f.properties.v)} viviendas<br>` + (!t
+    ? "Sin dato de terreno: las curvas de nivel no cubren la zona (o cubren menos del 80 % de su población)."
+    : `Viviendas en manzanas más bajas que su entorno: <strong>${num(t.baja, 1)}\u00a0%</strong><br>Pendiente media: ${num(t.pend, 1)}\u00a0%
+      <br>Altura relativa promedio: ${t.rel500 > 0 ? "+" : ""}${num(t.rel500, 1)} m`);
+}
 const rangoPend = k => k === 0 ? `menos de ${num(CORTES_PEND[0], 1)}\u00a0%` : k === CORTES_PEND.length ? `${num(CORTES_PEND.at(-1))}\u00a0% o más`
   : `${num(CORTES_PEND[k - 1], 1)} a ${num(CORTES_PEND[k], 1)}\u00a0%`;
 const vulDatos = {};  // por localidad: { h9, h10, mz } con { minimo, features }
@@ -3265,6 +3282,7 @@ async function datosNivel(loc, nivel) {
 }
 async function vulNivel(m) {
   const nivel = nivelDe(m), loc = vulLoc;
+  if (enTerr()) return vulLeyenda(nivel);  // en terreno se ven las zonas censales a cualquier zoom
   if (!vulDatos[loc]?.[nivel]) {
     $("vul-zoom").textContent = "Cargando…";
     if (!await datosNivel(loc, nivel)) { $("vul-zoom").textContent = "No se pudo cargar este nivel de detalle; aleja el mapa o vuelve a cargar la página."; return; }
@@ -3287,14 +3305,18 @@ async function vulNivel(m) {
 async function cambiarCapa(capa) {
   vulCapa = capa;
   document.querySelectorAll("#capa-vul button").forEach(x => x.setAttribute("aria-pressed", x.dataset.capa === capa));
-  if (capa === "pend" && !await cargarTerreno()) { $("vul-zoom").textContent = "No se pudo cargar el terreno; vuelve a cargar la página."; vulCapa = "censo"; return cambiarCapa("censo"); }
+  if (capa !== "censo" && !await cargarTerreno()) { $("vul-zoom").textContent = "No se pudo cargar el terreno; vuelve a cargar la página."; vulCapa = "censo"; return cambiarCapa("censo"); }
   const m = await vulP;
   if (!m) return;
-  for (const n of ["h9", "h10", "mz"]) vulCapas[n]?.setStyle(n === "mz" ? vulEstilo : hexEstilo);
-  tamanoHex();
+  const t = enTerr();
+  if (t && !vulCapas.zonas) { const c = L.geoJSON(D.zonas.features.filter(f => f.geometry), { style: zonaEstilo });
+    vulCapas.zonas = L.Browser.mobile ? c.bindPopup(l => zonaGlobo(l.feature)) : c.bindTooltip(globoDentro({ sticky: true }).setContent(l => zonaGlobo(l.feature))); }
+  vulCapas.zonas?.setStyle(zonaEstilo)[t ? "addTo" : "remove"](m);
   vulCapas.terreno ||= TER && L.geoJSON(TER.contorno, { interactive: false, style: { color: token("--texto"), weight: 1.5, dashArray: "5 5", fill: false } });
-  vulCapas.terreno?.[enPend() ? "addTo" : "remove"](m);
-  vulCapas.numeros?.[enPend() ? "remove" : "addTo"](m);  // los números 1–5 son sectores del indicador del censo, no del terreno
+  vulCapas.terreno?.[t ? "addTo" : "remove"](m);
+  vulCapas.numeros?.[t ? "remove" : "addTo"](m);  // los números 1–5 son sectores del indicador del censo, no del terreno
+  if (t) for (const n of ["h9", "h10", "mz"]) vulCapas[n] && m.removeLayer(vulCapas[n]);
+  else await vulNivel(m);
   m.closePopup();
   vulLeyenda(nivelDe(m));
 }
@@ -3331,7 +3353,6 @@ const globoDentro = op => new (GloboDentro ||= L.Tooltip.extend({ _setPosition(p
 } }))(op);
 function hexEstilo(h) {
   const i = vulInd(), c = colores();
-  if (enPend()) return { weight: .6, color: c.borde, opacity: .7, fillOpacity: 1, fillColor: tonoPend(pendDe(h)) };
   // relleno opaco con un borde gris fino: así un hexágono de la clase más baja (crema) no se confunde con un lugar sin hexágono
   return { weight: .6, color: c.borde, opacity: .7, fillOpacity: 1,
     fillColor: c.tonos[claseVul(i, h)] };
@@ -3340,7 +3361,6 @@ function vulEstilo(f) {
   const i = vulInd(), d = f.properties[i.k][1], c = colores();
   // manzana extensa (campus, aeropuerto, chacras): solo contorno punteado, sin relleno
   if (f.properties.km2) return { stroke: true, weight: 1.5, color: c.borde, dashArray: "4 4", fill: false };
-  if (enPend()) return { stroke: false, fill: true, fillOpacity: 1, fillColor: tonoPend(pendDe(f)) };
   // sin borde: en manzanas pequeñas un borde tapa el relleno (las calles ya las separan)
   return { stroke: false, fill: true, fillOpacity: 1, fillColor: vulPocos(i, d) ? c.neutro : c.tonos[claseVul(i, f)] };
 }
@@ -3350,12 +3370,6 @@ const lugarDe = f => vulLoc === "metro" ? esc(lugar(D.censo.distritos[f.properti
 const vulGlobo = f => vulGloboBase(f) + lluviaGlobo(f);
 function vulGloboBase(f) {
   const i = vulInd(), v = f.properties[i.k], u = UNIDAD[i.tipo], dist = lugarDe(f);
-  if (enPend() && !f.properties.km2) {
-    const pv = pendDe(f), cab = f.centro ? `<strong>${nombreSector(f)}</strong> (${dist})<br>${num(f.properties.m)} manzanas<br>`
-      : `<strong>${dist}</strong><br>Manzana <span class="cod">${esc(f.id)}</span><br>`;
-    return cab + (pv == null ? `Sin dato de terreno: las curvas de nivel solo cubren el norte de la ciudad${f.centro ? " (o sus manzanas con dato no reúnen el 80 % de la población)" : ""}.`
-      : `Pendiente media del terreno: <strong>${num(pv, 1)}\u00a0%</strong> (${NOMBRES_PEND[CORTES_PEND.filter(c => pv >= c).length].toLowerCase()})`);
-  }
   if (f.centro) return vulGloboDato(`<strong>${nombreSector(f)}</strong> (${dist})<br>${num(f.properties.m)} manzanas<br>${esc(i.rotulo)}: `, i, v, u, f)
     + ("n" in f.properties ? `<br><span class="nota-globo">${esc(DEFINICIONES.sector[1].split(".")[0])}.</span>` : "");
   const cab = `<strong>${dist}</strong><br>Manzana <span class="cod">${esc(f.id)}</span><br>`;
@@ -3507,12 +3521,20 @@ function fraseBarra(i, base) {
 }
 // Leyenda: título, frase, barra apilada sin cifras y debajo una grilla de 5 columnas del mismo ancho (etiqueta, rango y %);
 // en menos de 640 px, una lista de 5 filas con una barrita cada una. El cursor sobre un segmento o una columna atenúa las demás
-function leyendaPend(nivel) {
-  const prom = { h9: "de cada sector de 350 m", h10: "de cada hexágono de 130 m", mz: "de cada manzana" }[nivel];
-  $("vul-leyenda").innerHTML = `<p class="leyenda cajas leyenda-pob">${TONOS_PEND.map((t, k) => `<span style="--c:var(${t})">${NOMBRES_PEND[k]}: ${rangoPend(k)}</span>`).join("")}
-      <span style="--c:var(--neutro)">Sin dato de terreno</span><span class="punto-sin">Zona con curvas de nivel</span></p>`;
-  $("vul-leyenda-nota").innerHTML = `Color: ${g("pendiente", "pendiente")} media del terreno (%) ${prom}. Solo hay curvas de nivel en el norte de la
-      ciudad (contorno punteado). ${nivel === "mz" ? `${g("extensa", "Manzana muy extensa")}, solo contorno. ` : ""}El resumen sigue con el indicador del censo.`;
+function leyendaTerr() {
+  const baja = vulCapa === "baja", n = CORTES_BAJA, zs = D.zonas.features, con = zs.filter(f => f.properties.terr);
+  const cl = baja ? TONOS_BAJA.map((t, k) => [t, `${k ? n[k - 1] : 0}–${k < n.length ? n[k] : 100}\u00a0%`])
+    : TONOS_PEND.map((t, k) => [t, `${NOMBRES_PEND[k]}: ${rangoPend(k)}`]);
+  $("vul-leyenda").innerHTML = `<p class="leyenda-tit">${baja ? "% de viviendas en manzanas más bajas que su entorno" : "Pendiente media del terreno"}</p>
+    <p class="leyenda cajas leyenda-pob">${cl.map(([t, e]) => `<span style="--c:var(${t})">${e}</span>`).join("")}
+      <span style="--c:color-mix(in srgb, var(--gris-medio) 45%, transparent)">Sin dato de terreno</span><span class="punto-sin">Área con curvas de nivel</span></p>`;
+  $("vul-zoom").textContent = "Cada forma es una zona censal: sus manzanas unidas.";
+  $("vul-leyenda-nota").innerHTML = (baja
+    ? `Color: % de las viviendas de cada ${g("zona_censal", "zona censal")} que están en manzanas al menos 0,5 m más bajas que el terreno a 500 m a la redonda
+      (${g("altura_relativa", "altura relativa")}): ahí el agua de lluvia tiende a juntarse.`
+    : `Color: ${g("pendiente", "pendiente")} media del terreno de cada ${g("zona_censal", "zona censal")} (%), promedio de sus manzanas.`)
+    + ` Solo hay curvas de nivel en parte de la ciudad (contorno punteado): tienen dato ${con.length} de ${zs.length} zonas, con el
+      ${num(100 * suma(con.map(f => f.properties), "v") / suma(zs.map(f => f.properties), "v"))}\u00a0% de las viviendas. El resumen sigue con el indicador del censo.`;
   ayudas($("vul-leyenda-nota"));
 }
 // Nombre de cada clase con el indicador (ronda 13, B6): «0–5 % sin desagüe por red pública», no «Casi ninguna», que se leía al revés
@@ -3524,11 +3546,11 @@ const TAM_VIV = [[500, 1], [250, .85], [100, .7], [0, .55]];
 const tamViv = v => TAM_VIV.find(([c]) => v >= c)[1];
 function tamanoHex() {
   vulCapas.h9?.eachLayer(l => { const p = l.feature.properties, c = l._c0 ||= l.getBounds().getCenter(); l._ll0 ||= l.getLatLngs();
-    const f = !vulNum() && !enPend() && "n" in p ? tamViv(p.v) : 1, e = x => L.latLng(c.lat + (x.lat - c.lat) * f, c.lng + (x.lng - c.lng) * f);
+    const f = !vulNum() && "n" in p ? tamViv(p.v) : 1, e = x => L.latLng(c.lat + (x.lat - c.lat) * f, c.lng + (x.lng - c.lng) * f);
     l.setLatLngs(l._ll0.map(r => Array.isArray(r) ? r.map(e) : e(r))); });
 }
 function vulLeyenda(nivel = "h9") {
-  if (enPend()) return leyendaPend(nivel);
+  if (enTerr()) return leyendaTerr();
   const c = D.censo, i = vulInd(), u = UNIDAD[i.tipo], loc = esc(nombreTexto(locActual())), gr = grupoVul(i);
   const et = etiquetasVul(i), rg = rangosVul(i), color = j => `--c:var(${gr.tonos[j]})`;
   const min = nivel === "mz" ? null : (vulDatos[vulLoc]?.[nivel] || c.hexagonos).minimo;
@@ -3657,7 +3679,7 @@ function pintarCriticos(i) {
     vulCapas.numeros = L.layerGroup(crit.map((h, j) => L.marker(h.centro, { keyboard: false, title: `${j + 1}. ${h.properties.n || "Sector"}`,
       icon: L.divIcon({ className: "", html: `<span class="marca-crit" data-hex="${h.id}">${j + 1}</span>`, iconSize: [22, 22] }) })
       .on("click", () => irASector(h.id))));
-    if (!enPend()) vulCapas.numeros.addTo(m);
+    if (!enTerr()) vulCapas.numeros.addTo(m);
   });
   ayudas($("vul-criticos-sub"));
 }

@@ -812,17 +812,22 @@ def main():
                 r.sin130 = m.hasLayer(vulCapas.mz) && !vulCapas.h10 && !vulDatos.catacaos.h10;
                 r.capaOculta = $('capa-vul').hidden;  // el terreno solo existe en la Ciudad de Piura
                 $('f-loc').value = 'metro'; await cambiarLoc();
-                // capa de pendiente (Tarea 12): colores de su escala, contorno, leyenda y globo; al volver, el censo
-                await espera(800); await cambiarCapa('pend'); m.setView([-5.150, -80.637], 17, { animate: false }); await espera(300); await vulNivel(m);
-                let conP, sinP; vulCapas.mz.eachLayer(l => { if (l.feature.properties.km2) return; pendDe(l.feature) == null ? sinP ||= l.feature : conP ||= l.feature; });
-                const pv = pendDe(conP), k = CORTES_PEND.filter(c => pv >= c).length;
-                r.pend = !!conP && !!sinP && vulEstilo(conP).fillColor === token(TONOS_PEND[k]) && vulEstilo(sinP).fillColor === token('--neutro')
-                  && m.hasLayer(vulCapas.terreno) && /Casi plana: menos de 0,5\s%/.test($('vul-leyenda').textContent)
-                  && vulGlobo(conP).includes(`${num(pv, 1)}\u00a0%`) && vulGlobo(sinP).includes('Sin dato de terreno')
-                  && [0.4, 0.5, 1.9, 2, 5].map(v => CORTES_PEND.filter(c => v >= c).length).join() === '0,1,2,3,4';
+                // terreno por zona censal (ronda 14, 2): zonas en vez de hexágonos, colores de su escala, «sin dato» en gris,
+                // contorno, leyenda y globo; pendiente con su escala; al volver, el censo
+                await espera(800); await cambiarCapa('baja'); await espera(300);
+                const zs = []; vulCapas.zonas.eachLayer(l => zs.push(l.feature));
+                const con = zs.find(f => f.properties.terr), sin = zs.find(f => !f.properties.terr), b = con.properties.terr.baja;
+                r.pend = m.hasLayer(vulCapas.zonas) && m.hasLayer(vulCapas.terreno) && !['h9', 'h10', 'mz'].some(n => vulCapas[n] && m.hasLayer(vulCapas[n]))
+                  && zonaEstilo(con).fillColor === token(TONOS_BAJA[CORTES_BAJA.filter(c => b >= c).length]) && zonaEstilo(sin).fillColor === token('--gris-medio')
+                  && /0–10\s%/.test($('vul-leyenda').textContent) && /Sin dato de terreno/.test($('vul-leyenda').textContent)
+                  && /21 de 136 zonas/.test($('vul-leyenda-nota').textContent)
+                  && zonaGlobo(con).includes(`${num(b, 1)}\u00a0%`) && zonaGlobo(sin).includes('Sin dato de terreno')
+                  && [9.9, 10, 24.9, 25, 50].map(v => CORTES_BAJA.filter(c => v >= c).length).join() === '0,1,1,2,3';
+                await cambiarCapa('pend');
+                r.pend = r.pend && zonaEstilo(con).fillColor === token(TONOS_PEND[CORTES_PEND.filter(c => con.properties.terr.pend >= c).length])
+                  && /Casi plana: menos de 0,5\s%/.test($('vul-leyenda').textContent);
                 await cambiarCapa('censo');
-                const e = vulEstilo(conP).fillColor;
-                r.censo = !m.hasLayer(vulCapas.terreno) && (e === token('--neutro') || e === token(grupoVul().tonos[claseVul(vulInd(), conP)]));
+                r.censo = !m.hasLayer(vulCapas.terreno) && !m.hasLayer(vulCapas.zonas) && ['h9', 'h10', 'mz'].some(n => vulCapas[n] && m.hasLayer(vulCapas[n]));
                 return r; }""")
             revisar(rz == {"h10": True, "mz": True, "sinCero": True, "extensa": True, "gris": True, "globo": True, "num": True, "claseNum": [0, 1, 4, 0], "loc": True, "sin130": True, "capaOculta": True, "pend": True, "censo": True, "clic": True},
                     f"vulnerabilidad, zoom y vista: {rz}")
