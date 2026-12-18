@@ -17,7 +17,6 @@ Para: el equipo que continúa el proyecto (UBC). Escrito el 17/12/2026, al cierr
   - 15 de las 17 fuentes están al día.
     - SISAP está vencido: el portal del MIDAGRI respondía «500» el 17/12.
     - Infobras no publica avances nuevos desde marzo de 2026.
-  - La lluvia satelital (IMERG) dejó de actualizarse porque venció el token de NASA (ver §7).
   - Lleva el rótulo «Prototipo, no oficial». Más adelante se incrustará como bloque o `iframe` en https://www.udep.edu.pe/fen/
     (WordPress con Elementor; lo administra DIRCOM).
 
@@ -140,6 +139,21 @@ python3.12 -m venv .venv
 
   Los pasos de los tres primeros están en `mantenimiento/actualizacion_local.md`.
 
+### Renovar el token de NASA Earthdata
+
+`imerg.yml` lee la lluvia satelital con el secreto `EARTHDATA_TOKEN`. Cuando el token vence, el workflow falla con «401» y
+GitHub manda un correo; la página muestra «Dato no actualizado» a los 2 días.
+
+1. **Dónde se genera:** entrar con la cuenta del equipo a https://urs.earthdata.nasa.gov → «Generate Token» (pestaña de
+   tokens del perfil) → «Generate Token». La cuenta debe tener autorizada la aplicación de datos de GES DISC (lo pide la
+   primera descarga).
+2. **Cada cuánto vence:** según Earthdata, cada token dura 60 días. La misma página muestra la fecha de vencimiento de
+   cada token: anótala en `actualizacion_local.md` («Secretos, accesos y avisos») y pon un recordatorio una semana antes.
+3. **Dónde se cambia en GitHub:** en el repositorio, Settings → Secrets and variables → Actions → `EARTHDATA_TOKEN` →
+   «Update secret», pegar el token nuevo y guardar.
+4. **Probar:** Actions → «Lluvia por satélite (IMERG)» → «Run workflow», o `gh workflow run imerg.yml`. Debe terminar en
+   verde y el paso «Descargar y sumar IMERG» debe decir «48 de 48 medias horas».
+
 ## 5. Reglas de diseño y de redacción
 
 El detalle está en `mantenimiento/design-system.md`. Lo esencial:
@@ -205,11 +219,8 @@ El detalle está en `mantenimiento/design-system.md`. Lo esencial:
 
 ## 7. Pendientes, en orden de prioridad
 
-1. **Renovar el token de NASA Earthdata.** `imerg.yml` falla con «401» y la lluvia satelital está detenida desde el
-   15/12/2026.
-   - Crear una cuenta propia en https://urs.earthdata.nasa.gov, «Generate Token», y pegarlo en Settings → Secrets and
-     variables → Actions → `EARTHDATA_TOKEN`.
-   - Anotar quién es el titular y cuándo vence.
+1. **Token de NASA Earthdata (resuelto el 18/12/2026, vuelve a vencer).** Se renovó el secreto y `imerg.yml` volvió a
+   funcionar. El próximo vencimiento hay que anotarlo y renovarlo antes (ver «Renovar el token de NASA Earthdata» en §4).
 2. **Pasar el script diario del Senamhi a una computadora del equipo.** Hoy corre en la Mac de Rodrigo (launchd, 8:00 y 20:00).
    Si no corre, se pierden los datos de ríos de ese día. Instrucciones en `actualizacion_local.md`.
 3. **Exportar el SISAP** (vencido desde el 23/11/2026) en cuanto el portal vuelva a responder, y luego correr
@@ -251,7 +262,7 @@ exista una organización de la UDEP (o DIRCOM la indique), transferir antes de i
 la dirección final no cambie después. Los permisos los cambia Rodrigo; este documento no cambió ninguno.
 
 **Secretos de Actions:** solo hay uno, `EARTHDATA_TOKEN`. Al transferir no se pierde, pero conviene reemplazarlo por un token
-de una cuenta del equipo (ver §7.1). No hay otras claves: los demás datos son públicos.
+de una cuenta del equipo (ver «Renovar el token de NASA Earthdata» en §4). No hay otras claves: los demás datos son públicos.
 
 ## 9. Datos que no están en el repositorio
 
