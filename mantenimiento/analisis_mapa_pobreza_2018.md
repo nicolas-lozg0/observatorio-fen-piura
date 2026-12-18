@@ -21,6 +21,46 @@ los microdatos oficiales y se puede rehacer con `scripts/mapa_pobreza_2018.py`.
 5. **Publicado en la página:** un panel en Vulnerabilidad, rotulado «Pobreza monetaria 2018, INEI (Censo 2017)», con el mapa
    distrital, el cruce con la lluvia del Niño 2017 y la tabla de las 26 localidades.
 
+## Aclaraciones (18/12/2026)
+
+**¿Qué son los 74 intervalos, si Piura tiene 65 distritos?** Son 74 unidades: 1 departamento, 8 provincias y 65 distritos,
+todas con su intervalo de 95 % en el Anexo 2 de la publicación del INEI (pp. 141 a 143). De los 65 distritos, 28 no tienen
+cifra propia: el INEI los publica en 11 grupos de 2 a 4 distritos vecinos, y cada distrito agrupado lleva la cifra y el
+intervalo de su grupo. Por ejemplo, Sullana, Bellavista y Salitral comparten 19,4 %. Por eso, de las 74 cifras solo 57 son
+distintas (1 + 8 + 37 distritos con cifra propia + 11 grupos). La réplica compara las 74, una por unidad.
+
+**¿A qué nivel se calculó la correlación de +0,77, con cuántas unidades y con qué carencia?**
+
+- **Nivel:** las **26 localidades urbanas** del Censo 2025 que tiene el observatorio (n = 26), no los 65 distritos.
+- **Pobreza:** a cada localidad se le asigna la pobreza **urbana** 2018 de su distrito. Para la Ciudad de Piura se usa el
+  promedio ponderado de Piura, Castilla y Veintiséis de Octubre (14,1 %).
+- **Carencia:** un **índice de 10 carencias**. Es el promedio de los 10 indicadores estandarizados: sin desagüe por red
+  pública, sin agua por red pública, piso de tierra, paredes precarias, techos precarios, cocinan con leña, carbón o bosta,
+  sin teléfono celular, no sabe leer ni escribir, sin educación superior completa y sin EsSalud ni seguro privado (claves `a`,
+  `b`, `h`, `i`, `q`, `t`, `x`, `le`, `an`, `z` de `docs/data/censo_piura.json`).
+- **Medida:** Spearman, +0,77 (intervalo bootstrap de 0,50 a 0,91). La carencia sola que más se le parece es el piso de
+  tierra (+0,78).
+- **Pobreza total:** con la pobreza total del distrito, en vez de la urbana, la correlación baja a +0,65.
+
+**¿Qué localidades rompen el patrón?** Se ordenaron las 26 localidades por pobreza urbana 2018 y por el índice de carencias
+2025 (puesto 1 = la más pobre o con más carencias). Las que más se apartan, a 5 puestos o más:
+
+| Localidad | Pobreza urbana 2018 (puesto) | Índice de carencias 2025 (puesto) | Lectura |
+| --- | --- | --- | --- |
+| Nuevo Sullana | 18,6 % (18.°) | 3.° | **Más carencias que su pobreza.** Hereda la cifra del distrito de Sullana, que comparte grupo con Bellavista y Salitral, pero el 97 % de sus viviendas no tiene agua por red pública. Es el caso más claro de que el promedio distrital esconde la periferia |
+| Huancabamba | 14,2 % (25.°) | 17.° | **Más carencias que su pobreza.** Su pobreza urbana es baja, pero la del distrito es 43,5 %; la localidad está a medio camino |
+| Los Órganos | 15,6 % (22.°) | 15.° | **Más carencias que su pobreza.** Lleva la cifra del grupo de Talara (4 distritos) y el 36 % de sus viviendas no tiene agua por red pública |
+| San Lucas (Colán) | 29,7 % (9.°) | 4.° | Algo más de carencias que su pobreza (5 puestos) |
+| Tambogrande | 34,0 % (3.°) | 13.° | **Menos carencias que su pobreza.** Es la tercera localidad más pobre en 2018, pero queda en la mitad de la tabla en carencias |
+| Chulucanas | 27,2 % (11.°) | 19.° | **Menos carencias que su pobreza.** Lleva la cifra del grupo con Buenos Aires y Morropón |
+
+Las otras 20 localidades se apartan 4,5 puestos o menos. Las tres que tienen más carencias de lo esperado llevan una cifra de
+pobreza de grupo o de un distrito mucho más grande que la localidad. Por eso conviene leer la tabla del panel con la nota de
+que la pobreza 2018 es del distrito, no de la localidad.
+
+**Panel de Vulnerabilidad:** no cambia ninguna cifra. El panel no muestra la correlación ni el índice; solo muestra la pobreza
+2018 por distrito, el cruce con la lluvia y la tabla de las 26 localidades, que no cambian con estas aclaraciones.
+
 ## 1. Los archivos (código 676, módulos 1487 a 1489)
 
 Descargados de `http://proyectos.inei.gob.pe/iinei/srienaho/descarga/STATA/676-ModuloNNNN.zip` a
@@ -52,7 +92,7 @@ personas; la estimación es el promedio de las 300 simulaciones y el intervalo, 
 - **Validación:** `data/pobreza_2018_inei.csv` trae los intervalos del Anexo N.° 2 del libro del INEI (págs. 141 a 143). El
   script se detiene si alguno de los 74 (departamento, provincias y distritos) difiere en más de 0,15 puntos. Hoy coinciden
   todos.
-- **Distritos agrupados:** el INEI publica 28 de los 65 distritos de Piura en 12 grupos, porque solos no tenían precisión
+- **Distritos agrupados:** el INEI publica 28 de los 65 distritos de Piura en 11 grupos, porque solos no tenían precisión
   suficiente. El JSON y la página les dan la cifra del grupo, como en la publicación.
 - **Área urbana y rural por distrito:** el INEI no la publica. Sale de unir `area` del censo por `idhogar`. Su error estándar
   es de 2 a 8 puntos: sirve para comparar, no para afirmar una cifra exacta por distrito.
@@ -103,7 +143,7 @@ promedio ponderado de Piura, Castilla y Veintiséis de Octubre: 14,1 %). Spearma
 
 **Respuesta:** sí, en general las localidades de los distritos más pobres en 2018 siguen siendo las de más carencias en 2025,
 sobre todo en piso de tierra, conectividad, educación y combustible para cocinar. El agua y los materiales precarios no siguen
-ese orden: hay localidades poco pobres con mucha falta de agua por red pública (no se revisó cada caso).
+ese orden: hay localidades poco pobres con mucha falta de agua por red pública (ver «Aclaraciones»).
 
 **No se pudo hacer por zona censal:** la pobreza 2018 solo llega al distrito. Dentro de la Ciudad de Piura solo hay 3
 distritos, así que las 136 zonas censales quedan con apenas 3 valores de pobreza distintos.
