@@ -1,6 +1,6 @@
 # Inventario de fuentes: Observatorio FEN Piura
 
-**Fecha de verificación: 30 de octubre de 2026.** Es el primer entregable y se conserva como registro. **Cómo se actualiza hoy cada fuente** (y las que se sumaron después: Senamhi, NOAA, IMERG, Open-Meteo, IPC, Osinergmin, ENFEN, CHIRPS, Censo 2025, agro y líneas de pobreza) está en la tabla de scripts del `README.md`, que es la lista vigente.
+**Fecha de verificación: 30 de octubre de 2026.** Es el primer entregable y se conserva como registro. **Cómo se actualiza hoy cada fuente** (y las que se sumaron después: Senamhi, NOAA, IMERG, Open-Meteo, IPC, Osinergmin, ENFEN, CHIRPS, Censo 2025, agro y líneas de pobreza) está en la tabla de `scripts.md`, que es la lista vigente.
 
 Cambios desde la verificación: Infobras y SUSALUD **no** se pueden automatizar desde GitHub (no responden a sus servidores; se actualizan desde una computadora); el archivo de Infobras **no trae avances desde marzo de 2026**; el SISAP **ya se publica**, con exportación a mano cada semana.
 

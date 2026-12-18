@@ -8,7 +8,7 @@ base del MIDAGRI, en otro formato, solo necesitará otro adaptador como leer_bcr
 Limpieza (mantenimiento/avance_tarea24.md): dos filas del mismo mes, distrito y cultivo son dos productos y se SUMAN; se descartan las copias
 exactas; vacíos → 0; negativos → 0.
 Salidas: docs/data/agro_campanas.json y docs/data/agro_distritos.json.
-Uso: python3 scripts/agro_midagri.py (entorno con requirements-local.txt; ver README)
+Uso: python3 scripts/agro_midagri.py (entorno con requirements-local.txt; ver mantenimiento/scripts.md)
 """
 import pandas as pd
 

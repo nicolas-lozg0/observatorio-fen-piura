@@ -17,7 +17,7 @@ Pasos:
      ponderado por población, solo si las manzanas con dato reúnen al menos el 80 % de la población del sector.
 Salidas: docs/data/terreno_sectores.json (liviana: sectores de 350 m, hexágonos de resolución 10 y pendiente por manzana)
 y data/procesado/terreno_manzana.csv (no se publica).
-Uso: python3 scripts/terreno_curvas.py [--solo-capas | --solo-contorno] (entorno con requirements-local.txt; ver README)
+Uso: python3 scripts/terreno_curvas.py [--solo-capas | --solo-contorno] (entorno con requirements-local.txt; ver mantenimiento/scripts.md)
 """
 import json
 import time
