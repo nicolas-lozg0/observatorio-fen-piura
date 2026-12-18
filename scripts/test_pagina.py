@@ -803,6 +803,12 @@ def main():
                 return { combinaciones, fallas }; }""")
             print(f"Sincronía de la pestaña Vulnerabilidad: {rs['combinaciones']} combinaciones, {len(rs['fallas'])} con fallas")
             revisar(rs["combinaciones"] == 23 * 26 and not rs["fallas"], f"vulnerabilidad, sincronía: {rs['fallas'][:10]}")
+            # ronda 16: panel de pobreza 2018 (INEI): título generado, las 26 localidades, rotulado como dato de 2018 y con su fuente
+            rp = pg.evaluate("""async () => { await pintarPob18(); const t = s => document.querySelector(s)?.textContent || '';
+                return { titulo: /^En 2018, /.test(t('#pob18-titulo')), filas: document.querySelectorAll('#pob18-tabla tr').length,
+                  rotulo: /Dato de 2018/.test(t('#pob18-panel')), pie: /Mapa de pobreza monetaria provincial y distrital 2018/.test(t('#pob18-pie')),
+                  lluvia: /distritos tenían en 2018/.test(t('#pob18-lluvia')) }; }""")
+            revisar(rp == {"titulo": True, "filas": 26, "rotulo": True, "pie": True, "lluvia": True}, f"{ancho}px: pobreza 2018 {rp}")
             # Zoom 15: hexágonos de 130 m (mínimo 20); zoom 16: manzanas (denominador 0 no se dibuja, extensas sin relleno, gris con
             # pocos casos); vista de número: densidad por hectárea de manzana en el mismo nivel; localidades sin el nivel de 130 m
             rz = pg.evaluate("""async () => { const m = await vulP, espera = ms => new Promise(r => setTimeout(r, ms));

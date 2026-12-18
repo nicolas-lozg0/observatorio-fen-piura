@@ -1382,6 +1382,30 @@
         <p class="pie" id="vul-pie"></p>
         <div id="vul-calculo"></div>
       </div>
+      <!-- ronda 16: pobreza monetaria 2018 del INEI por distrito, cruzada con la lluvia y con las carencias del Censo 2025 -->
+      <div class="panel ancho" id="pob18-panel">
+        <h3 id="pob18-titulo">Pobreza monetaria 2018, INEI (Censo 2017)</h3>
+        <p class="frase" id="pob18-frase"></p>
+        <p class="nota">Dato de 2018, el último mapa distrital del INEI: no mide la situación de hoy. Porcentaje de personas en hogares
+          con gasto por persona menor que la línea de pobreza, estimado por el INEI con el Censo 2017 y la ENAHO.</p>
+        <div class="leyenda cajas" id="pob18-leyenda"></div>
+        <div id="mapa-pob18" class="mapa-l" role="region" aria-label="Mapa de la pobreza monetaria 2018 por distrito de Piura"></div>
+        <h4 class="vul-sub">Pobreza y lluvia: distritos con las dos cosas a la vez</h4>
+        <p class="frase" id="pob18-lluvia"></p>
+        <h4 class="vul-sub">¿Las localidades más pobres en 2018 son las de más carencias en 2025?</h4>
+        <p class="frase" id="pob18-censo"></p>
+        <details class="detalle">
+          <summary><span class="ver">Ver las 26 localidades</span><span class="ocultar">Ocultar las 26 localidades</span></summary>
+          <div class="cuerpo-detalle"><div class="tabla"><table class="tabla-640">
+            <thead><tr><th>Localidad</th><th class="n">Pobreza urbana 2018 del distrito (%)</th><th class="n">Piso de tierra 2025 (%)</th>
+              <th class="n">Sin desagüe por red pública 2025 (%)</th><th class="n">Lluvia del Niño 2017 (mm)</th></tr></thead>
+            <tbody id="pob18-tabla"></tbody></table></div>
+            <p class="nota">La pobreza es la del área urbana del distrito en 2018 (Ciudad de Piura: Piura, Castilla y Veintiséis de
+              Octubre juntos); las carencias, las de las manzanas de la localidad en 2025. Son años, fuentes y ámbitos distintos: la
+              comparación muestra si el orden se parece, no cuánto cambió la pobreza.</p></div>
+        </details>
+        <p class="pie" id="pob18-pie"></p>
+      </div>
     </div>
   </section>
 
@@ -2263,7 +2287,7 @@ function frasesDengue() {
   const d = D.d26;
   const semana = fraseTendencia(tendenciaDengue(d));
   let anio = "";
-  if (D.dh) {
+  if (D.dh && d?.totales) {
     const { comp, mas, menos } = frenteABrotes();
     anio = `${!mas.length ? "La cifra más alta de estos años" : !menos.length ? "La cifra más baja de estos años" :
         `Menos que en ${lista(mas.map(String))} y más que en ${lista(menos.map(String))}`}: a la misma semana iban
@@ -2276,8 +2300,9 @@ function frasesDengue() {
 const importados = d => d?.distritos?.find(x => x.provincia === "IMPORTADO")?.total ?? 0;
 function pintarDenguePaneles() {
   const d = D.d26, el = $("dengue-paneles");
-  if (!d?.totales) { el.innerHTML = `<p class="nota">No hay datos validados de la sala situacional de la DIRESA.</p>`; return; }
-  const t = d.totales, df = d.defunciones, pie = `DIRESA Piura, ${g("se", `semana ${d.se}`)}, datos al ${fecha(d.fecha_corte)}`;
+  if (!d) { el.innerHTML = `<p class="nota">No hay datos validados de la sala situacional de la DIRESA.</p>`; return; }
+  // sin la tabla «según Provincias» (pasó en la semana 48), el total de respaldo sale de la tabla por distritos de la misma sala
+  const t = d.totales, tot = t?.casos ?? d.distritos_total?.total, df = d.defunciones, pie = `DIRESA Piura, ${g("se", `semana ${d.se}`)}, datos al ${fecha(d.fecha_corte)}`;
   const fr = frasesDengue();
   // ronda 13 (A7): la cifra grande es la última semana completa, nunca una preliminar; sin serie semanal, no hay panel de semana
   const sc = d.serie?.find(x => x[0] === d.se - PRELIMINAR);
@@ -2288,14 +2313,15 @@ function pintarDenguePaneles() {
       frase: fr.semana, pie }) : "") +
     (D.cdc?.fecha_corte.startsWith(anioD())
       ? panel({ titulo: "Casos en el año", cifra: num(D.cdc.totales.casos), ud: `${g("cp")}, al ${fecha(D.cdc.fecha_corte)}`, vence: "cdc",
-          frase: `Respaldo: la sala de la DIRESA Piura da ${num(t.casos)} hasta la semana ${d.se}${importados(d) ? `, con ${num(importados(d))} importados de otras regiones` : ""}
+          frase: `Respaldo: la sala de la DIRESA Piura da ${tot == null ? "sin total validado" : num(tot)} hasta la semana ${d.se}${importados(d) ? `, con ${num(importados(d))} importados de otras regiones` : ""}
             (no se suman: son dos conteos del mismo dato con distinta fecha de corte). ${fr.anio}`,
           pie: `CDC-Minsa, sala diaria, datos al ${fecha(D.cdc.fecha_corte)} · ${pie}` })
-      : panel({ titulo: "Casos en el año", cifra: num(t.casos), ud: `hasta la semana ${d.se}`, vence: "d26", frase: fr.anio, pie })) +
+      : panel({ titulo: "Casos en el año", cifra: tot == null ? "—" : num(tot), ud: `hasta la semana ${d.se}`, vence: "d26", frase: fr.anio, pie })) +
     panel({ titulo: "Fallecidos en el año", cifra: df ? num(df.total) : "—", vence: "d26",
       ud: df ? `${num(df.confirmadas)} confirmados y ${num(df.probables)} probables` : "sin dato validado",
-      frase: `Casos de ${g("grave", "dengue grave")} en el año: ${num(t.grave)}.`, pie });
-  $("dengue-formas").innerHTML = [["Confirmados", t.confirmados], ["Probables", t.probables], ["Sin signos de alarma", t.sin_alarma],
+      frase: t ? `Casos de ${g("grave", "dengue grave")} en el año: ${num(t.grave)}.` : "", pie });
+  $("dengue-formas").innerHTML = !t ? `<tr><td colspan="3" class="nota">La sala de la semana ${d.se} no trae la tabla por provincias; sin
+    reparto por forma clínica. ${fuenteDiresa(d)}</td></tr>` : [["Confirmados", t.confirmados], ["Probables", t.probables], ["Sin signos de alarma", t.sin_alarma],
     ["Con signos de alarma", t.con_alarma], ["Dengue grave", t.grave]].map(([k, v]) =>
     `<tr><td>${k}</td><td class="n">${num(v)}</td><td class="n">${pctTxt(pct(v, t.casos))}</td></tr>`).join("") +
     `<tr><td colspan="3" class="nota">${fuenteDiresa(d)} Porcentaje sobre ${num(t.casos)} casos.</td></tr>`;
@@ -3086,7 +3112,67 @@ function zonaGlobo(f) {
 const rangoPend = k => k === 0 ? `menos de ${num(CORTES_PEND[0], 1)}\u00a0%` : k === CORTES_PEND.length ? `${num(CORTES_PEND.at(-1))}\u00a0% o más`
   : `${num(CORTES_PEND[k - 1], 1)} a ${num(CORTES_PEND[k], 1)}\u00a0%`;
 const vulDatos = {};  // por localidad: { h9, h10, mz } con { minimo, features }
+/* ---------- Vulnerabilidad: pobreza monetaria 2018 del INEI por distrito (ronda 16) ---------- */
+// pobreza_2018.json: recalculado con las 300 simulaciones del INEI (scripts/mapa_pobreza_2018.py), igual a lo publicado.
+// Cortes fijos (% de personas pobres) con la escala de Vulnerabilidad. Se cruza con la lluvia por distrito (lluvia_sectores.json)
+// y con dos carencias del Censo 2025 por localidad (censo_piura.json), sin índices: cada indicador por separado.
+const POB18 = { fuente: "INEI, Mapa de pobreza monetaria provincial y distrital 2018", url: "https://proyectos.inei.gob.pe/microdatos/",
+  fecha_corte: "2018 (publicado en 2020)" };
+const CORTES_POB = [15, 25, 35, 50], ROT_POB = ["Menos de 15 %", "15 a 25 %", "25 a 35 %", "35 a 50 %", "50 % o más"];
+const clasePob = v => CORTES_POB.filter(c => v >= c).length;
+const dec1 = v => `${num(v, 1)} %`;
+let pob18P;
+const pintarPob18 = () => pob18P ||= crearPob18();
+async function crearPob18() {
+  const [p, ll, censo] = await Promise.all([cargar("pobreza_2018.json"), cargar("lluvia_sectores.json"), D.censo ?? cargar("censo_piura.json"), arranque]);
+  if (!p) { $("pob18-panel").innerHTML = sinDatos("Pobreza monetaria 2018", POB18.fuente); return null; }
+  const por = Object.fromEntries(p.distritos.map(d => [d.ubigeo, d]));
+  // promedio ponderado por personas de varios distritos (la Ciudad de Piura; Piura con Veintiséis de Octubre en los límites de 2007)
+  const junto = (us, area) => { const xs = us.map(u => area ? por[u]?.[area] : por[u]).filter(Boolean);
+    return xs.reduce((a, x) => a + x.pobreza * x.personas, 0) / xs.reduce((a, x) => a + x.personas, 0); };
+  const valMapa = u => u === "200101" ? junto(["200101", "200115"]) : por[u]?.pobreza;
+  const nombre = u => lugar(por[u] && D.mapa?.distritos[u]?.nombre || (u === "200115" ? "Veintiséis de Octubre" : u));
+  const dep = p.departamento, orden = [...p.distritos].sort((a, b) => b.pobreza - a.pobreza);
+  $("pob18-titulo").textContent = `En 2018, ${fraccionTxt(dep.pobreza).replace(/^./, c => c.toLowerCase())} personas de Piura eran pobres`;
+  $("pob18-frase").innerHTML = `${dec1(dep.pobreza)} de la población (entre ${dec1(dep.li)} y ${dec1(dep.ls)}): ${dec1(p.urbana.pobreza)} en el área
+    urbana y ${dec1(p.rural.pobreza)} en la rural. Los distritos más pobres: ${orden.slice(0, 3).map(d => `${esc(nombre(d.ubigeo))} (${dec1(d.pobreza)})`).join(", ")}.`;
+  $("pob18-leyenda").innerHTML = ROT_POB.map((t, i) => `<span style="--c:var(${TONOS_V[i]})">${t}</span>`).join("");
+  mapaBase($("mapa-pob18"), u => valMapa(u) == null ? { fillOpacity: 0, dashArray: "3 3" } : { fillColor: token(TONOS_V[clasePob(valMapa(u))]), fillOpacity: .75 },
+    u => { const filas = (u === "200101" ? ["200101", "200115"] : [u]).filter(x => por[x]).map(x => { const d = por[x];
+      return `<strong>${esc(nombre(x))}</strong>: ${dec1(d.pobreza)} (entre ${dec1(d.li)} y ${dec1(d.ls)})${d.grupo
+        ? `<br><span class="nota">Cifra del grupo de ${d.grupo.length} distritos que el INEI publica junto</span>` : ""}`; });
+      const lv = ll?.distritos.find(d => d.u === u)?.v[ll.anios.indexOf(2017)];
+      return `Pobreza monetaria 2018<br>${filas.join("<br>") || "Sin dato"}${lv != null ? `<br>Lluvia del Niño 2017: ${num(lv)} mm (dic. a jun.)` : ""}`; });
+  // pobreza y lluvia por distrito: más pobreza que el departamento y más lluvia que la mitad de los distritos en el Niño de 2017
+  const j = ll ? ll.anios.indexOf(2017) : -1;
+  if (j >= 0) {
+    const lluv = ll.distritos.filter(d => por[d.u] && d.v[j] != null), med = [...lluv.map(d => d.v[j])].sort((a, b) => a - b)[Math.floor(lluv.length / 2)];
+    const ambos = lluv.filter(d => por[d.u].pobreza > dep.pobreza && d.v[j] >= med).sort((a, b) => b.v[j] - a.v[j]);
+    $("pob18-lluvia").innerHTML = `${num(ambos.length)} de ${num(lluv.length)} distritos tenían en 2018 más pobreza que el promedio de Piura y
+      recibieron en el Niño de 2017 más lluvia que la mitad de los distritos (${num(med)} mm o más de diciembre a junio)${ambos.length
+        ? `. Los de más lluvia: ${ambos.slice(0, 5).map(d => `${esc(nombre(d.u))} (${dec1(por[d.u].pobreza)}; ${num(d.v[j])} mm)`).join(", ")}${
+          ambos.length > 5 ? `, y ${num(ambos.length - 5)} más (toca el mapa para ver cada distrito)` : ""}` : ""}.`;
+  } else $("pob18-lluvia").textContent = "No se pudo cargar la lluvia por distrito.";
+  // carencias del Censo 2025 por localidad frente a la pobreza urbana 2018 de su distrito
+  const locs = (censo?.localidades || []).map(L => ({ L, pob: L.id === "metro" ? junto(["200101", "200104", "200115"], "urbana") : por[L.u]?.urbana?.pobreza,
+    piso: pct(...L.i), desague: pct(...L.a), lluvia: j >= 0 ? ll.localidades?.[L.id]?.prom?.[j] : null })).filter(x => x.pob != null);
+  if (locs.length) {
+    const n = Math.round(locs.length / 3), top = (k) => new Set([...locs].sort((a, b) => b[k] - a[k]).slice(0, n).map(x => x.L.id));
+    const tp = top("pob"), tpiso = top("piso"), comun = [...tp].filter(x => tpiso.has(x)).length;
+    $("pob18-censo").innerHTML = `De las ${num(n)} localidades cuyos distritos eran más pobres en el área urbana en 2018, ${num(comun)} están también
+      entre las ${num(n)} con más viviendas con piso de tierra en 2025. El orden se parece, pero no es el mismo: la pobreza de 2018 no reemplaza a
+      las carencias de hoy.`;
+    $("pob18-tabla").innerHTML = [...locs].sort((a, b) => b.pob - a.pob).map(x => `<tr><td>${esc(x.L.nombre)}</td><td class="n">${num(x.pob, 1)}</td>
+      <td class="n">${x.piso == null ? "—" : num(x.piso, 1)}</td><td class="n">${x.desague == null ? "—" : num(x.desague, 1)}</td>
+      <td class="n">${x.lluvia == null ? "—" : num(x.lluvia)}</td></tr>`).join("");
+  }
+  $("pob18-pie").innerHTML = `Fuente: ${enlace(POB18)} (microdatos; recalculado con sus 300 simulaciones, igual a los intervalos publicados).
+    Datos de 2018. Carencias: ${enlace(CENSO)}. Lluvia: ${ll ? enlace(ll) : "CHIRPS v3.0"}. Límites distritales: INEI 2007 (Veintiséis de
+    Octubre va con Piura en el mapa).`;
+  return true;
+}
 async function pintarVul() {
+  pintarPob18();
   if (vulP) return (await vulP)?.invalidateSize();
   vulP = crearVul();
 }
@@ -5178,26 +5264,29 @@ function pintarResumen() {
   const gasto = D.gasto && { p: pct(t.dev, t.pim), trans: esperadoGasto() };
   $("hoy").innerHTML = `<h3 class="pregunta">¿Cómo está Piura frente a El&nbsp;Niño?</h3>${tarjetaNino()}`;
   // Cada panel: título con el hallazgo (reglas en "Fuentes y método"), cifra, mini-gráfica, una frase, enlace y fuente con su fecha
-  if (d?.totales) {
+  if (d?.totales || d?.distritos_total) {  // sin tabla por provincias (semana 48), el total sale de la tabla por distritos
     // la sala de la SE 46-2026 no trajo la tabla semanal y salió sin serie: el Resumen se rompía (30/11/2026)
     const s0 = d.serie?.[0], s1 = d.serie?.at(-1);
     let anio = "";
-    if (D.dh) {
+    if (D.dh && d.totales) {
       const { mas, menos } = frenteABrotes(), txt = xs => lista(xs.map(String));
       anio = `En el año va ${mas.length && menos.length ? `por debajo de ${txt(mas)} y por encima de ${txt(menos)}`
         : mas.length ? `por debajo de ${txt(mas)}` : `por encima de ${txt(menos)}`} a la misma semana.`;
     }
-    // sin serie semanal no se sabe cuál es la última semana completa: el acumulado del año, nunca una semana preliminar (ronda 13, A7)
+    // sin serie semanal no se sabe cuál es la última semana completa: el acumulado del año, nunca una semana preliminar (ronda 13, A7);
+    // el acumulado es el mismo de la pestaña Dengue: el CDC si tiene corte de este año, si no la DIRESA (ronda 16, 1d)
+    const cdcAnio = !tend && D.cdc?.fecha_corte.startsWith(anioD());
     ps.dengue = (panel({ titulo: tend ? `El dengue ${tend.dir} en las últimas 4 semanas completas` : "¿Cómo está el dengue?", clase: "destacado",
-      cifra: !tend ? num(d.totales.casos) : tend.cambio == null ? `${num(tend.act)} casos`
+      cifra: !tend ? num(cdcAnio ? D.cdc.totales.casos : d.totales?.casos ?? d.distritos_total?.total) : tend.cambio == null ? `${num(tend.act)} casos`
         : `${Math.round(tend.cambio) > 0 ? "+" : Math.round(tend.cambio) < 0 ? "−" : ""}${num(Math.abs(tend.cambio), 0)}\u00a0%`,
-      ud: !tend ? `casos en el año, hasta la semana ${d.se}` : `${num(tend.act)} casos en las semanas ${tend.fin - 3} a ${tend.fin}${
-        tend.cambio == null ? "" : `, frente a ${num(tend.ant)} en las semanas ${tend.fin - 7} a ${tend.fin - 4}`}`, vence: "d26",
+      ud: !tend ? (cdcAnio ? `casos en el año, al ${fecha(D.cdc.fecha_corte)}` : `casos en el año, hasta la semana ${d.se}`) : `${num(tend.act)} casos en las semanas ${tend.fin - 3} a ${tend.fin}${
+        tend.cambio == null ? "" : `, frente a ${num(tend.ant)} en las semanas ${tend.fin - 7} a ${tend.fin - 4}`}`, vence: cdcAnio ? "cdc" : "d26",
       mini: d.serie?.length ? chispa(d.serie.map(x => x[1]), `Casos por semana en ${anioD()}; las ${PRELIMINAR} últimas, preliminares (punteadas)`,
         { ini: `SE ${s0[0]}: ${num(s0[1])}`, fin: `SE ${s1[0]} (preliminar)`, periodo: `Semanas ${s0[0]} a ${s1[0]} de ${anioD()}`,
           prelim: PRELIMINAR }) : "",
       // ronda 20: la explicación de las semanas preliminares va a «Cómo se calcula» (el gráfico ya las marca punteadas)
-      frase: anio, ver: ["#dengue", "Ver dengue"], calc: ["tendencia", "preliminar"], pie: `DIRESA Piura, semana ${d.se}, datos al ${fecha(d.fecha_corte)}` }));
+      frase: anio, ver: ["#dengue", "Ver dengue"], calc: ["tendencia", "preliminar"], pie: cdcAnio ? `CDC-Minsa, sala diaria, datos al ${fecha(D.cdc.fecha_corte)}`
+        : `DIRESA Piura, semana ${d.se}, datos al ${fecha(d.fecha_corte)}` }));
   } else ps.dengue = (sinDatos("¿Cómo está el dengue?", "dengue de la DIRESA Piura").replace('class="panel ', 'class="panel destacado '));
   if (gasto) {
     const { p, trans } = gasto, r = ritmo(p, trans), sm = semaforo(p, trans);
@@ -5773,6 +5862,7 @@ function pintarFuentes() {
       "Mensual; se procesa a mano"],
     ["Límites distritales del mapa", D.mapa && { ...D.mapa, fecha_corte: "límites de 2007" }, "Fijo"],
     ["Vulnerabilidad por manzana (Censo 2025, Ciudad de Piura y localidades)", CENSO, "Fijo: se procesa a mano una sola vez"],
+    ["Pobreza monetaria 2018 por distrito (Vulnerabilidad)", POB18, "Fijo: dato de 2018"],
   ];
   const filaF = ([ind, d, frec, clave]) =>
     `<tr><td>${ind}</td><td>${d ? enlace(d) : `<span class="revisar">no se pudo cargar</span>`}</td><td>${frec}${clave ?
@@ -5801,7 +5891,7 @@ function pintarFuentes() {
   const d = D.d26;
   if (d?.defunciones) $("m-fallecidos").textContent = `Fallecidos: se usa la tabla de defunciones por tipo de diagnóstico de la sala
     (semana ${d.se}: ${d.defunciones.confirmadas} confirmadas y ${d.defunciones.probables} probables, ${d.defunciones.total} en
-    total). La tabla por provincias de la misma sala suma ${d.totales.fallecidos}.`;
+    total).${d.totales ? ` La tabla por provincias de la misma sala suma ${d.totales.fallecidos}.` : ""}`;
   if (d) $("m-validaciones").innerHTML = `Validación de la sala de la semana ${d.se}: ` + Object.entries(d.validaciones).map(([k, v]) =>
     `${esc(k.replace("_", " "))}, ${v === "ok" ? "cuadra" : `<span class="revisar">${esc(v)}</span>`}`).join("; ") + "." +
     (d.avisos?.length ? ` Avisos: ${d.avisos.map(esc).join("; ")}.` : "");
