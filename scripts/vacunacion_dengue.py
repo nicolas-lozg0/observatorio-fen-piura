@@ -33,7 +33,8 @@ def leer(texto):
             errores.append(f"línea {k}: número no válido ({e})")
             continue
         for dosis, cob, n in ((d1, c1, "1.ª"), (d2, c2, "2.ª")):
-            calc = 100 * dosis / meta if meta else 0
+            # el tablero topa la cobertura en 100 % cuando las dosis pasan la meta (Piura y Bellavista, corte 16/12/2026)
+            calc = min(100, 100 * dosis / meta) if meta else 0
             if abs(calc - cob) > TOLERANCIA:
                 errores.append(f"línea {k} ({f['distrito']}): {n} dosis {dosis} / meta {meta} = {calc:.1f} %, pero se copió {cob} %")
         if d2 > d1:
@@ -53,6 +54,7 @@ if __name__ == "__main__":
     # prueba mínima: una cobertura mal copiada se detecta; una bien copiada pasa
     base = "fecha_corte,fecha_captura,provincia,distrito,meta,dosis_1,cob_1,dosis_2,cob_2\n"
     assert leer(base + "2026-12-10,2026-12-11,PIURA,PIURA,1000,500,50.0,100,10.0")["totales"]["dosis_1"] == 500
+    assert leer(base + "2026-12-10,2026-12-11,PIURA,PIURA,1000,1050,100.0,100,10.0")["totales"]["dosis_1"] == 1050  # tope de 100 %
     try:
         leer(base + "2026-12-10,2026-12-11,PIURA,PIURA,1000,500,55.0,100,10.0")
         sys.exit("la prueba debía detectar la cobertura mal copiada")
