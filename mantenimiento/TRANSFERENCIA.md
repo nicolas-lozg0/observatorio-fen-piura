@@ -233,26 +233,31 @@ El detalle está en `mantenimiento/design-system.md`. Lo esencial:
      minutos) y correr `test_precios_sisap.py` y `precios_sisap.py`;
    - revisar que la pestaña Precios y la tarjeta de precios del Resumen muestren la fecha nueva, y subir.
    Si sigue caído más de un mes, preguntar a la mesa de ayuda del MIDAGRI; no usar las llamadas internas de la página.
-4. **Tareas a mano al día:**
+4. **Estadística agrícola del MIDAGRI (prioritario).** El MIDAGRI respondió el 17/12/2026 (expediente 2026-0034722) con
+   un Excel en Google Drive: superficie sembrada **mensual por distrito**, por campaña de 2020-2021 a 2026-2027 (hasta
+   octubre de 2026), y producción, cosecha, precio en chacra y rendimiento mensuales de 2021 a 2026. No trae superficie
+   perdida. El enlace está en el memorando de la respuesta. Bajarlo a `data/raw/` (no se versiona), compararlo con la
+   pestaña Agro y decidir si la reemplaza o complementa.
+5. **Tareas a mano al día:**
    - vacunación, cada lunes;
    - ENFEN, próximo comunicado el 30/12/2026, y leer su Informe Técnico N.° 22 para el dato de Paita;
    - `actualizar_local.sh`, a inicios de enero.
-5. **Revisar la próxima sala de la DIRESA.** Si sigue sin la tabla por provincias, ajustar `dengue_diresa.py` para leer el
+6. **Revisar la próxima sala de la DIRESA.** Si sigue sin la tabla por provincias, ajustar `dengue_diresa.py` para leer el
    nuevo formato. La página ya lo tolera.
-6. **Accesos:** dar acceso al repositorio (ver §8) y anotar en `actualizacion_local.md` quién recibe los correos de falla.
-7. **Pendientes que debe decidir Germán** (auditoría del 10/12/2026, `mantenimiento/auditoria_2026-12-10.md`):
+7. **Accesos:** dar acceso al repositorio (ver §8) y anotar en `actualizacion_local.md` quién recibe los correos de falla.
+8. **Pendientes que debe decidir Germán** (auditoría del 10/12/2026, `mantenimiento/auditoria_2026-12-10.md`):
    - canasta estimada en la portada;
    - recorte de alcance y Vulnerabilidad como pestaña aparte;
    - scripts de tesis;
    - IMERG y fuentes del mar duplicadas.
-8. **Mejoras conocidas:**
+9. **Mejoras conocidas:**
    - carga inicial (4 archivos pesados en la portada);
    - referencia histórica de 1997-98 y 2017 en la tarjeta de El Niño (falta fuente verificada);
    - revisar los nombres de zonas dudosos (`privado/revision_nombres_zonas.md`);
    - Safari y modo oscuro sin revisar.
-9. **Integración con https://www.udep.edu.pe/fen/:** coordinar con DIRCOM un bloque HTML o `iframe`. La página ya admite
-   enlaces por pestaña (`#dengue`, `#gasto`…).
-10. **Censo 2025 por manzana de toda la región:** se pidió al INEI. Si llega, ampliar Vulnerabilidad más allá de las 26
+10. **Integración con https://www.udep.edu.pe/fen/:** coordinar con DIRCOM un bloque HTML o `iframe`. La página ya admite
+    enlaces por pestaña (`#dengue`, `#gasto`…).
+11. **Censo 2025 por manzana de toda la región:** se pidió al INEI. Si llega, ampliar Vulnerabilidad más allá de las 26
     localidades.
 
 ## 8. Accesos en GitHub
