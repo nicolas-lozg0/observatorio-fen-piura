@@ -1,83 +1,95 @@
-"""Dengue por distrito de Piura desde la sala situacional diaria del CDC-Minsa (ronda 15).
+"""Dengue por distrito de Piura desde la sala situacional diaria del CDC-Minsa (ronda 15; reescrito en la ronda 16).
 
-La página pública https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html trae los datos dentro del mismo HTML, en tablas
-(htmlwidgets «reactable»): no se usa ningún servicio interno. Se leen la tabla por distrito (casos, incidencia,
-fallecidos), la de forma clínica por distrito (grave, con y sin signos de alarma) y la fecha de corte («Acumulado al …»).
+Desde el 13/12/2026 la sala es una aplicación Shiny (https://app7.dge.gob.pe/maps2/shiny_sala_diaria_web/?enf=dengue) y
+ya no trae los datos dentro del HTML. Se abre con un navegador sin ventana (Playwright), se elige el departamento de Piura,
+se descarga el Excel de la pestaña Indicadores > Por distrito (el mismo botón que usaría una persona) y se lee la fecha de
+«Corte diario» y el total de casos del departamento, que sirve para validar. No se usa ningún servicio interno.
 Casos = confirmados + probables, la misma definición de la DIRESA. Los fallecidos del CDC no son comparables con los
 de la DIRESA (el CDC suma «relacionados» e «en investigación»): la página los muestra solo de la DIRESA.
+Navegador: $NAVEGADOR, Brave o Chrome si existen; si no, el Chromium de Playwright (`python -m playwright install chromium`).
 Guarda docs/data/dengue_cdc.json (solo el último corte; unos 6 KB).
 """
-import json
+import io
+import os
 import re
+from pathlib import Path
 
-from comun import abrir, guardar, verificar_espacio
+import pandas as pd
 
-URL = "https://app7.dge.gob.pe/maps2/sala_diaria_dengue.html"
+from comun import guardar, verificar_espacio
+
+URL = "https://app7.dge.gob.pe/maps2/shiny_sala_diaria_web/?enf=dengue"
 FUENTE = "CDC-Minsa, Sala situacional diaria de dengue"
+NAVEGADORES = [os.environ.get("NAVEGADOR"), "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+               "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
 
 
-def tablas(html):
-    """Datos (columna → lista) de cada tabla reactable incrustada en la página."""
-    def buscar(o):
-        if isinstance(o, dict):
-            if isinstance(o.get("data"), dict) and "columns" in o:
-                return o["data"]
-            o = list(o.values())
-        if isinstance(o, list):
-            for v in o:
-                if (r := buscar(v)) is not None:
-                    return r
-        return None
-    out = []
-    for js in re.findall(r'<script type="application/json" data-for="[^"]+">(.*?)</script>', html, re.S):
+def descargar():
+    """(Excel por distrito en bytes, texto de la página) tras elegir Piura en la sala."""
+    from playwright.sync_api import sync_playwright
+    ruta = next((r for r in NAVEGADORES if r and Path(r).exists()), None)
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=ruta, headless=True) if ruta else p.chromium.launch(headless=True)
         try:
-            if (d := buscar(json.loads(js))) is not None:
-                out.append(d)
-        except ValueError:
-            continue
-    return out
+            pg = b.new_page(viewport={"width": 1400, "height": 1000}, accept_downloads=True)
+            pg.goto(URL, timeout=180_000)
+            pg.wait_for_function("!!(window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected())", timeout=120_000)
+            pg.wait_for_timeout(8000)  # la app termina de cargar sus listas después de conectarse
+            pg.evaluate("Shiny.setInputValue('tab-sel_dep', 'PIURA', {priority: 'event'})")
+            pg.wait_for_timeout(4000)
+            pg.click("#tab-run")
+            pg.wait_for_timeout(15000)
+            texto = pg.inner_text("body")
+            pg.click("a[data-value='Indicadores']")
+            pg.click("a[data-value='Por distrito']")
+            pg.wait_for_timeout(10000)
+            with pg.expect_download(timeout=120_000) as d:
+                pg.click("#tab-dl_tbl_dis")
+            return Path(d.value.path()).read_bytes(), texto
+        finally:
+            b.close()
 
 
-def filas(tabs, columnas):
-    """Filas (dict) de la primera tabla que tiene todas las columnas pedidas, solo del departamento de Piura."""
-    t = next((t for t in tabs if all(c in t for c in columnas)), None)
-    if t is None:
-        raise SystemExit(f"La sala del CDC ya no trae una tabla con {columnas}: revisar la página.")
-    return [r for r in (dict(zip(t, v)) for v in zip(*t.values())) if str(r["Departamento"]).strip().upper() == "PIURA"]
-
-
-def corte(html):
-    """Fecha de corte (aaaa-mm-dd) del texto «Acumulado al dd-mm-aaaa»."""
-    m = re.search(r"Acumulado al (\d{2})-(\d{2})-(\d{4})", html)
+def corte(texto):
+    """Fecha de corte (aaaa-mm-dd) del texto «Corte diario: dd-mm-aaaa»."""
+    m = re.search(r"Corte diario:\s*(\d{2})-(\d{2})-(\d{4})", texto)
     if not m:
-        raise SystemExit("No se encontró la fecha de corte («Acumulado al …») en la sala del CDC.")
+        raise SystemExit("No se encontró la fecha de corte («Corte diario: …») en la sala del CDC.")
     return f"{m[3]}-{m[2]}-{m[1]}"
 
 
-def procesar(html):
-    tabs = tablas(html)
-    dist = filas(tabs, ["Departamento", "Provincia", "Distrito", "Casos*", "Incidencia* x100mil", "Fallecidos*"])
-    forma = {(r["Provincia"], r["Distrito"]): r for r in filas(tabs, ["Departamento", "Distrito", "Grave", "Con signos de alarma"])}
-    dep = filas(tabs, ["Departamento", "Confirmados", "Probables"])
-    n = lambda v: int(v or 0)
+def total_departamento(texto):
+    """Casos totales que la sala muestra en su tablero, después de elegir Piura (número antes de «CASOS TOTALES»)."""
+    m = re.search(r"([\d  ]+)\s*\n\s*CASOS TOTALES", texto)
+    return int(re.sub(r"\D", "", m[1])) if m else None
+
+
+def procesar(xlsx, texto):
+    t = pd.read_excel(io.BytesIO(xlsx), dtype=str)
+    t.columns = [" ".join(str(c).replace("*", " ").split()) for c in t.columns]  # «Incidencia** x100mil» → «Incidencia x100mil»: las llamadas a notas cambian
+    falta = {"Departamento", "Provincia", "Distrito", "Casos", "Incidencia x100mil", "Grave", "Con signos de alarma",
+             "Sin signos de alarma"} - set(t.columns)
+    if falta:
+        raise SystemExit(f"El Excel por distrito del CDC ya no trae las columnas {sorted(falta)}: revisar la sala.")
+    t = t[t["Departamento"].str.strip().str.upper() == "PIURA"]
+    n = lambda v: int(float(v)) if str(v).strip() not in ("", "nan", "None") else 0
     distritos = []
-    for r in sorted(dist, key=lambda r: -n(r["Casos*"])):
-        f = forma.get((r["Provincia"], r["Distrito"]), {})
-        # la sala marca algunos distritos con «**» (llamada a una nota de la página); se quita del nombre y se guarda aparte
+    for r in sorted(t.to_dict("records"), key=lambda r: -n(r["Casos"])):
+        # la sala marca algunos distritos con asteriscos (llamada a una nota de la página); se quita del nombre y se guarda aparte
         nombre = str(r["Distrito"]).strip()
         marca = re.search(r"\s*(\*+)$", nombre)
-        distritos.append({"provincia": r["Provincia"].strip(), "distrito": nombre[:marca.start()] if marca else nombre, "casos": n(r["Casos*"]),
+        distritos.append({"provincia": r["Provincia"].strip(), "distrito": nombre[:marca.start()] if marca else nombre, "casos": n(r["Casos"]),
                           **({"marca": marca[1]} if marca else {}),
-                          "incidencia": r["Incidencia* x100mil"], "grave": n(f.get("Grave")),
-                          "con_alarma": n(f.get("Con signos de alarma")), "sin_alarma": n(f.get("Sin signos de alarma"))})
-    total = n(dep[0]["Confirmados"]) + n(dep[0]["Probables"]) if dep else None
+                          "incidencia": float(r["Incidencia x100mil"]), "grave": n(r["Grave"]),
+                          "con_alarma": n(r["Con signos de alarma"]), "sin_alarma": n(r["Sin signos de alarma"])})
+    total = total_departamento(texto)
     suma = sum(d["casos"] for d in distritos)
     # validación: los distritos suman el total del departamento (si no, la tabla cambió o viene incompleta)
     if total is not None and suma != total:
         raise SystemExit(f"Los distritos suman {suma} y el total de Piura es {total}: revisar la sala del CDC.")
     if len(distritos) < 20:
         raise SystemExit(f"Solo {len(distritos)} distritos de Piura en la sala del CDC: revisar la página.")
-    return {"fuente": FUENTE, "url": URL, "fecha_corte": corte(html),
+    return {"fuente": FUENTE, "url": URL, "fecha_corte": corte(texto),
             "nota": "Casos confirmados y probables, acumulados del año, por distrito; los distritos que no figuran no tienen casos. "
                     "Incidencia por 100 mil habitantes, calculada por el CDC. Las cifras se depuran en cortes posteriores.",
             "totales": {"casos": suma, "grave": sum(d["grave"] for d in distritos),
@@ -87,9 +99,7 @@ def procesar(html):
 
 def main():
     verificar_espacio()
-    with abrir(URL, timeout=300) as r:  # unos 19 MB; se lee en memoria y no se guarda
-        html = r.read().decode("utf-8")
-    d = procesar(html)
+    d = procesar(*descargar())
     guardar("dengue_cdc.json", d)
     print(f"Dengue CDC: {d['totales']['casos']} casos en {len(d['distritos'])} distritos de Piura, corte {d['fecha_corte']}")
 

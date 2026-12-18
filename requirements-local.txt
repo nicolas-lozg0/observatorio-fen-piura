@@ -14,5 +14,5 @@ numpy==1.26.4
 # terreno_curvas.py y zonas_censales.py: interpolación del terreno y procesamiento de imágenes
 scipy>=1.13,<1.14
 scikit-image>=0.24,<0.25
-# test_pagina.py: prueba de la página en un navegador sin ventana (después: python3 -m playwright install chromium)
+# test_pagina.py y dengue_cdc.py (sala del CDC, aplicación Shiny): navegador sin ventana (después: python3 -m playwright install chromium)
 playwright>=1.64,<2

@@ -30,9 +30,12 @@ jobs:
       - run: python scripts/test_dengue.py
       - run: python scripts/dengue_diresa.py
       # Sala diaria del CDC (ronda 15): casos por distrito al día anterior. Opcional: si falla, se guardan igual los datos
-      # de la DIRESA y el último paso pone la ejecución en rojo para que GitHub avise
+      # de la DIRESA y el último paso pone la ejecución en rojo para que GitHub avise.
+      # Desde el 13/12/2026 la sala es una aplicación Shiny: se lee con un navegador sin ventana (Playwright + Chromium).
       - id: cdc
-        run: python scripts/test_dengue_cdc.py && python scripts/dengue_cdc.py
+        run: |
+          pip install "playwright>=1.64,<2" && python -m playwright install --with-deps chromium
+          python scripts/test_dengue_cdc.py && python scripts/dengue_cdc.py
         continue-on-error: true
       - name: Guardar datos nuevos
         run: scripts/guardar_y_subir.sh "Actualiza dengue $(date -u +%F)" docs/data
