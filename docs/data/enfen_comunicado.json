@@ -1,18 +1,18 @@
 {
   "fuente": "ENFEN, comunicado oficial",
-  "numero": "21-2026",
-  "fecha_corte": "2026-11-30",
+  "numero": "22-2026",
+  "fecha_corte": "2026-12-14",
   "estado": "Alerta de El Niño costero",
   "magnitud": "Extraordinaria",
-  "horizonte": "Extraordinaria hasta febrero de 2027, luego fuerte hasta mayo; se extendería hasta julio de 2027",
+  "horizonte": "Extraordinaria hasta marzo de 2027, luego fuerte entre abril y mayo; terminaría entre julio y agosto de 2027",
   "puntos": [
-    "Lluvias sobre lo normal en la costa norte hasta el verano de 2027: episodios moderados a fuertes, posibles récords.",
-    "Caudales muy superiores a lo normal en el río Piura; Poechos podría descargar importantes cantidades de agua por el Chira.",
-    "Temperatura del aire muy superior a lo habitual en la costa, con nuevos récords en primavera y verano."
+    "Lluvias muy superiores a lo normal en la costa hacia el verano de 2027; nuevos récords en la costa norte.",
+    "Caudales muy sobre lo normal en ríos de la costa norte hasta marzo; Poechos seguiría descargando al Chira.",
+    "Temperatura del aire muy superior, con nuevos récords hasta el verano de 2027, principalmente en la costa."
   ],
-  "url_pdf": "https://enfen.imarpe.gob.pe/download/comunicado-oficial-enfen-n-21-2026/?wpdmdl=2225",
+  "url_pdf": "https://enfen.imarpe.gob.pe/download/comunicado-oficial-enfen-n-22-2026/?wpdmdl=2253",
   "url": "https://enfen.imarpe.gob.pe/comunicados/",
-  "proximo": "2026-12-14",
+  "proximo": "2026-12-30",
   "paita_costera": {
     "anomalia": 8.6,
     "periodo": "del 1 al 9 de noviembre de 2026 (anomalía mensual parcial)",
@@ -20,5 +20,5 @@
     "fuente": "IMARPE, estación costera de Paita, citada en el Informe Técnico ENFEN N.° 20-2026 (pág. 18)",
     "url": "https://enfen.imarpe.gob.pe/download/informe-tecnico-enfen-ano-12-n20-al-11-noviembre-2026/?wpdmdl=2219"
   },
-  "actualizado_a_mano": "2026-11-30"
+  "actualizado_a_mano": "2026-12-17"
 }
