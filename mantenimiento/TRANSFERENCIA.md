@@ -15,7 +15,8 @@ Para: el equipo que continúa el proyecto (UBC). Escrito el 17/12/2026, al cierr
 - **Estado al 17/12/2026.**
   - En línea, con 9 pestañas: Resumen, Clima, Dengue y salud, Gasto, Obras, Vulnerabilidad, Precios, Agro, y Fuentes y método.
   - 15 de las 17 fuentes están al día.
-    - SISAP está vencido: el portal del MIDAGRI respondía «500» el 17/12.
+    - SISAP está vencido (dato al 23/11/2026): el portal del MIDAGRI responde «500 Internal Server Error». Último
+      intento: 18/12/2026, 17:18.
     - Infobras no publica avances nuevos desde marzo de 2026.
   - Lleva el rótulo «Prototipo, no oficial». Más adelante se incrustará como bloque o `iframe` en https://www.udep.edu.pe/fen/
     (WordPress con Elementor; lo administra DIRCOM).
@@ -223,8 +224,15 @@ El detalle está en `mantenimiento/design-system.md`. Lo esencial:
    funcionar. El próximo vencimiento hay que anotarlo y renovarlo antes (ver «Renovar el token de NASA Earthdata» en §4).
 2. **Pasar el script diario del Senamhi a una computadora del equipo.** Hoy corre en la Mac de Rodrigo (launchd, 8:00 y 20:00).
    Si no corre, se pierden los datos de ríos de ese día. Instrucciones en `actualizacion_local.md`.
-3. **Exportar el SISAP** (vencido desde el 23/11/2026) en cuanto el portal vuelva a responder, y luego correr
-   `precios_sisap.py`.
+3. **Exportar el SISAP** (vencido desde el 23/11/2026; el portal da «500» desde el 17/12, último intento el 18/12/2026 a
+   las 17:18). Cómo reintentarlo:
+   - abrir https://sistemas.midagri.gob.pe/sisap/portal2/ciudades/ en el navegador (o
+     `curl -s -o /dev/null -w '%{http_code}' https://sistemas.midagri.gob.pe/sisap/portal2/ciudades/`: «200» es que volvió;
+     ojo, por `http://` da 200 aunque esté caído, porque solo redirige a `https://`);
+   - si carga, exportar como dice «Precios de alimentos del SISAP» en `actualizacion_local.md` (pasos 1 a 6, unos 3
+     minutos) y correr `test_precios_sisap.py` y `precios_sisap.py`;
+   - revisar que la pestaña Precios y la tarjeta de precios del Resumen muestren la fecha nueva, y subir.
+   Si sigue caído más de un mes, preguntar a la mesa de ayuda del MIDAGRI; no usar las llamadas internas de la página.
 4. **Tareas a mano al día:**
    - vacunación, cada lunes;
    - ENFEN, próximo comunicado el 30/12/2026, y leer su Informe Técnico N.° 22 para el dato de Paita;
