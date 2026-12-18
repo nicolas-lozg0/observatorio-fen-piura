@@ -130,6 +130,7 @@ Sí. GitHub Actions puede descargar el archivo diario en flujo y filtrar Piura. 
 
 ## 5. CDC-Minsa: Vigilancia epidemiológica de dengue (datos abiertos)
 
+- **Página del conjunto de datos:** https://www.datosabiertos.gob.pe/dataset/vigilancia-epidemiol%C3%B3gica-de-dengue
 - **URL del archivo:** https://www.datosabiertos.gob.pe/sites/default/files/datos_abiertos_vigilancia_dengue_2000_2025_0.csv (118 MB, modificado el 22/10/2026). El nombre indica que ahora cubre **2000-2025**, no 2000-2024.
 - **Columnas:** `departamento, provincia, distrito, localidad, enfermedad, ano, semana, diagnostic, tipo_dx, diresa, ubigeo, localcod, edad, tipo_edad, sexo`. Hay una fila por caso. No hay columna de fallecido.
 - **Bloqueo:** `www.datosabiertos.gob.pe` responde **418** a cualquier descarga que no venga de un navegador. Es el mismo bloqueo que impide leer el dataset de camas F500.2 posterior a 2021 (sección 7). Las columnas de arriba se leyeron una sola vez con una cabecera de navegador. Después **dejé de hacerlo**, porque equivale a saltarse un bloqueo puesto a propósito.

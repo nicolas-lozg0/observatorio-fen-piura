@@ -32,7 +32,7 @@ Este archivo da el contexto del proyecto y las reglas de trabajo. Léelo complet
 
 1. **El pedido empieza con `/grill-me`** (skill `grilling`): antes de tocar nada, Claude junta en una sola ronda las preguntas que de verdad cambian lo que va a hacer, y luego trabaja sin detenerse salvo bloqueos reales.
 2. **Rama propia, nunca directo en `main`.** Trabaja en una rama (o un worktree) `ronda-N`. Ojo: `scripts/actualizar_senamhi.sh` corre con launchd en la copia principal y hace pull, commit y push sobre la rama en la que esté; no dejes esa copia en otra rama.
-3. **No hagas push a `main` sin revisión humana.** Claude deja los commits locales; la persona responsable revisa y sube. Tampoco se crean repositorios, se cambian permisos ni se tocan secretos sin pedirlo.
+3. **No hagas push a ninguna rama ni cambies la visibilidad del repositorio sin autorización explícita.** Claude deja los commits locales; la persona responsable revisa y sube (o autoriza el push por escrito en el pedido). Nunca `--force`. Tampoco se crean repositorios, se cambian permisos ni se tocan secretos sin pedirlo.
 4. **Cierra cada ronda con:**
    - las pruebas corridas: `test_contrato.py`, `revisar_plazos.py`, los `test_*.py` de lo que cambió y `test_pagina.py` si cambió `docs/index.html`;
    - capturas a 375 px y a 1280 px de lo que cambió (en `privado/capturas_tareaN/`, no se suben);
